@@ -2,7 +2,7 @@
 
 How harbor looks and how a request flows. New features, and later modules, follow it. The rules that keep files and secrets safe live in `AGENTS.md`; this file links to them rather than repeating them.
 
-The four pages (harbor's, built from `harbor/ui/`, and the pages of cbz-webp, dl-queue and cbz-shelf) share these colours and pieces. A change here is made in all four.
+The five pages (harbor's, built from `harbor/ui/`, and the pages of cbz-webp, dl-queue, cbz-shelf and rpgm-shelf) share these colours and pieces. A change here is made in all five; each tool's `AGENTS.md` notes where its page differs.
 
 ## Front end
 
