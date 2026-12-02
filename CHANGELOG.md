@@ -2,6 +2,13 @@
 
 Each release has a `## <version>` section. The release pipeline publishes that section as the GitHub release notes, and refuses to release a version without one.
 
+## Unreleased
+
+Pins rpgm-shelf 0.3.0 (cbz-webp 0.5.1, dl-queue 0.6.2 and cbz-shelf 0.6.0 unchanged).
+
+- **Games: favourites, last played, time played and tags** ([rpgm-shelf](https://github.com/syahmizainudin/rpgm-shelf) 0.3.0). Favourites and play time are kept per account; tags are shared and set by users with `games.manage`.
+- Tag changes are recorded in the audit log (`games tags changed`, with the game's title and its new tags).
+
 ## 0.2.11
 
 Pins cbz-webp 0.5.1, dl-queue 0.6.2, cbz-shelf 0.6.0 and rpgm-shelf 0.2.0.

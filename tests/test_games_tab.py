@@ -61,6 +61,19 @@ class GamesTabTests(HttpBase):
         log = self.acc.audit_log(10, 0, "games folder removed")["items"]
         self.assertEqual((log[0]["target"], log[0]["detail"]), (root["path"], "saves kept"))
 
+    def test_tags_are_audited_and_favourites_are_per_user(self):
+        self.add_folder()
+        gid = self.games[0].games()[0]["id"]
+        status, res = self.req("Ann", "POST", "/api/games/tags", {"id": gid, "tags": ["RPG", " short "]})
+        self.assertEqual((status, res), (200, {"tags": ["RPG", "short"]}), res)
+        log = self.acc.audit_log(10, 0, "games tags changed")["items"]
+        self.assertEqual((log[0]["target"], log[0]["detail"]), ("Quest", "RPG, short"))
+        self.assertEqual(self.req("Mo", "POST", "/api/games/tags", {"id": gid, "tags": []})[0], 403)
+        self.assertEqual(self.req("Mo", "POST", "/api/games/favourite", {"id": gid, "on": True})[0], 200)
+        mo = self.req("Mo", "GET", "/api/state")[1]["games"][0]
+        self.assertEqual((mo["favourite"], mo["tags"]), (True, ["RPG", "short"]))
+        self.assertFalse(self.req("Ann", "GET", "/api/state")[1]["games"][0]["favourite"])
+
     def test_reader_and_guest_cant_play(self):
         self.add_folder()
         rea = self.req("Rea", "GET", "/api/state")[1]

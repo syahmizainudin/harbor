@@ -1,6 +1,6 @@
 # Plan: an RPG Maker MV/MZ library and player
 
-Status: phase 1 released 2026-11-23 (`rpgm-shelf` 0.1.0, public). Phase 2 (harbor's Games tab) released 2026-11-23 in harbor 0.2.9 with rpgm-shelf 0.1.1. MZ released 2026-11-25 (`rpgm-shelf` 0.2.0, harbor 0.2.11). Phase 3 planned and decided 2026-12-02; step 3a built in rpgm-shelf, not released. Option A (a separate games server) was chosen in phase 0.
+Status: phase 1 released 2026-11-23 (`rpgm-shelf` 0.1.0, public). Phase 2 (harbor's Games tab) released 2026-11-23 in harbor 0.2.9 with rpgm-shelf 0.1.1. MZ released 2026-11-25 (`rpgm-shelf` 0.2.0, harbor 0.2.11). Phase 3 planned and decided 2026-12-02; step 3a released 2026-12-02 (`rpgm-shelf` 0.3.0, pinned in harbor, harbor not yet released). Option A (a separate games server) was chosen in phase 0.
 
 ## What was asked
 
@@ -96,7 +96,7 @@ Still no real MZ game, so it was built against the MZ 1.1.0 engine scripts from 
 
 Tags, last played and play time, favourites, unpacking a game zip into a library folder, and the download → games hand-off (a finished download that is a game zip goes to the Games library instead of the converter).
 
-**Planned 2026-12-02.** Three steps, each released on its own, because they touch different repos and carry different risk. **Decided 2026-12-02:** every question (Q1–Q6) went with its recommendation; the user chose Q1–Q4 by name, and Q5 (only `games.manage` may pick Add to Games) and Q6 (the zip is always kept) came with those answers. **3a built 2026-12-02 in rpgm-shelf, not released**; 3b and 3c not started.
+**Planned 2026-12-02.** Three steps, each released on its own, because they touch different repos and carry different risk. **Decided 2026-12-02:** every question (Q1–Q6) went with its recommendation; the user chose Q1–Q4 by name, and Q5 (only `games.manage` may pick Add to Games) and Q6 (the zip is always kept) came with those answers. **3a released 2026-12-02 in rpgm-shelf 0.3.0** and pinned in harbor (audit line `games tags changed`); 3b and 3c not started.
 
 #### 3a: favourites, last played, play time, tags (rpgm-shelf only)
 
