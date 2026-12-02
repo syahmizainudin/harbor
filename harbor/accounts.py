@@ -174,6 +174,7 @@ PRESET_FIELDS = {
     "method": _int_in(0, 6),
     "delete_original": lambda v: isinstance(v, bool),
     "lane": _text(40),
+    "games": lambda v: isinstance(v, int) and not isinstance(v, bool) and v > 0,  # a games folder id
 }
 
 

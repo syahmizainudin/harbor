@@ -93,6 +93,58 @@ class GamesTabTests(HttpBase):
         self.assertEqual((log[0]["target"], log[0]["detail"]), (game["folder"], f"from {z}"))
         self.assertTrue(z.is_file())
 
+    def until(self, ok, timeout=15):
+        import time
+
+        end = time.monotonic() + timeout
+        while not ok():
+            self.assertLess(time.monotonic(), end, "timed out")
+            time.sleep(0.05)
+
+    def test_a_download_added_to_games(self):
+        import io
+        import zipfile
+
+        from helpers import FileServer
+
+        root = self.add_folder()
+        src = self.dir / "src"
+        make_game(src / "Fetched", "Fetched")
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w") as zf:
+            for f in src.rglob("*"):
+                if f.is_file():
+                    zf.write(f, f.relative_to(src).as_posix())
+        files = FileServer({"Fetched.zip": buf.getvalue(), "comic.zip": b"not a game"})
+        self.addCleanup(files.close)
+        out = self.dir / "dl"
+        out.mkdir()
+        body = {
+            "urls": [files.base + "/files/a/Fetched.zip"],
+            "dest": str(out),
+            "after": {"games": {"root": root["id"]}},
+        }
+        self.assertEqual(self.req("Ann", "POST", "/api/download/add", body)[0], 200)
+        status, err = self.req(
+            "Ann", "POST", "/api/download/add", {**body, "after": {"games": {"root": 999}}}
+        )
+        self.assertEqual((status, err["error"]), (400, "no such games folder"))
+        (job,) = self.dq.jobs()
+        self.until(lambda: job.message.startswith("saved;"))  # the hand-off runs right after the job is done
+        self.assertEqual(job.message, "saved; added to Games as Fetched")
+        self.assertEqual(self.cq.jobs(), [])  # never converted
+        self.assertTrue((out / "Fetched.zip").is_file())  # the zip is kept
+        self.assertTrue((self.dir / "Games" / "Fetched" / "index.html").is_file())
+        self.assertIn("Fetched", [g["title"] for g in self.games[0].games()])
+        log = self.acc.audit_log(10, 0, "games unpacked")["items"]
+        self.assertEqual(log, [])  # audited by cli's on_unpacked hook, not wired in this server
+        body["urls"] = [files.base + "/files/a/comic.zip"]
+        self.req("Ann", "POST", "/api/download/add", body)
+        job = next(j for j in self.dq.jobs() if j.url.endswith("comic.zip"))
+        self.until(lambda: job.message.startswith("saved;"))
+        self.assertTrue(job.message.startswith("saved; not added to Games: can't unpack"), job.message)
+        self.assertTrue((out / "comic.zip").is_file())
+
     def test_reader_and_guest_cant_play(self):
         self.add_folder()
         rea = self.req("Rea", "GET", "/api/state")[1]

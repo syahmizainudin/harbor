@@ -285,8 +285,20 @@ def cmd_ui(args) -> int:
         store.on_change(job)
         history.on_change(job)
 
+    games: list = []  # (rpgm-shelf Library, GameServer) once started
+
+    def games_unpacked(job, zip_path, game) -> None:
+        """A download unpacked into Games: audited like an unpack from the Games page."""
+        if accounts is None:
+            return
+        uid = owners.get_settled("download", job.id)
+        actor = next((u for u in accounts.users() if u["id"] == uid), None)
+        accounts.audit("games unpacked", game.get("folder", ""), f"from {zip_path} (a download)", actor=actor)
+
     cq, dq = build(
         owners=owners,
+        games_of=lambda: games[0] if games else None,
+        on_unpacked=games_unpacked,
         jobs=settings.jobs,
         image_threads=settings.threads,
         downloads=settings.downloads,
@@ -304,8 +316,6 @@ def cmd_ui(args) -> int:
     store.attach(cq, dq, owners)
 
     watcher = None
-
-    games: list = []  # (rpgm-shelf Library, GameServer) once started
 
     def close_all(save: bool) -> None:
         """Stop everything, in this order. ``save=False`` keeps the saved jobs from the last run."""

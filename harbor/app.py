@@ -66,8 +66,11 @@ def missing_dependencies() -> list[str]:
     return missing
 
 
-def check_after(after: dict) -> dict:
-    """Validate and fill in the convert options a download carries (raises ValueError)."""
+def check_after(after: dict, games_of: Callable[[], object] | None = None) -> dict:
+    """Validate and fill in what a download does after it's saved (raises ValueError): convert it
+    (``convert``, ``quality``, ``delete_original``, ``method``), or unpack it into the Games library
+    (``games: {root}``, a games folder id; ``games_of()`` gives rpgm-shelf's Library, None when
+    Games is off). A download for Games is never converted."""
     convert = bool(after.get("convert", True))
     quality = int(after.get("quality", 80))
     if not 1 <= quality <= 100:
@@ -75,22 +78,61 @@ def check_after(after: dict) -> dict:
     method = int(after.get("method", 4))
     if not 0 <= method <= 6:
         raise ValueError("method must be 0-6")
-    return {
+    out = {
         "convert": convert,
         "quality": quality,
         "delete_original": bool(after.get("delete_original", True)),
         "method": method,
     }
+    games = after.get("games")
+    if games:
+        root = games.get("root") if isinstance(games, dict) else None
+        if isinstance(root, bool) or not isinstance(root, int):
+            raise ValueError("games must be {root: <games folder id>}")
+        games_lib = games_of() if games_of else None
+        if games_lib is None:
+            raise ValueError("Games is off (HARBOR_GAMES)")
+        if root not in {r["id"] for r in games_lib.roots()}:
+            raise ValueError("no such games folder")
+        out.update(convert=False, delete_original=False, games={"root": root})
+    return out
 
 
-def make_on_saved(convert_queue: JobQueue, on_kept: Callable[[Path], None] | None = None, owners=None):
-    """After a download is saved, queue it for conversion if it is an archive and asked for.
+def make_on_saved(
+    convert_queue: JobQueue,
+    on_kept: Callable[[Path], None] | None = None,
+    owners=None,
+    games_of: Callable[[], object] | None = None,
+    on_unpacked: Callable[[Download, Path, dict], None] | None = None,
+):
+    """After a download is saved: unpack it into Games if asked (``after.games``), else queue it
+    for conversion if it is an archive and asked for.
 
     ``on_kept(path)`` is called for a file that isn't converted (an .epub, or with conversion off),
-    so harbor can add it to the library at once."""
+    so harbor can add it to the library at once. ``on_unpacked(job, zip_path, game)`` after a
+    game is unpacked (harbor audits it). The zip is always kept; a failed unpack says why on the
+    download's row."""
 
     def on_saved(job: Download, path: Path) -> None:
         after = job.after
+        games = after.get("games")
+        if games:  # before the archive check: a game .zip must never go to the converter
+            games_lib = games_of() if games_of else None
+            if games_lib is None:
+                job.message = "saved; not added to Games: Games is off"
+                return
+            try:
+                game = games_lib.unpack(str(path), games["root"])
+            except KeyError:
+                job.message = "saved; not added to Games: that games folder was removed"
+                return
+            except (ValueError, OSError) as e:
+                job.message = f"saved; not added to Games: {e}"
+                return
+            job.message = f"saved; added to Games as {game['title']}"
+            if on_unpacked:
+                on_unpacked(job, path, game)
+            return
         if not after.get("convert") or path.suffix.lower() not in ARCHIVE_EXTS:
             if on_kept:
                 on_kept(path)
@@ -125,12 +167,16 @@ def build(
     rate: int = 0,
     hours: str = "",
     fair: bool = False,
+    games_of: Callable[[], object] | None = None,
+    on_unpacked: Callable[[Download, Path, dict], None] | None = None,
 ) -> tuple[JobQueue, DownloadQueue]:
     """Start both queues, with downloads handing archives to the convert queue.
 
     ``on_change`` is called after any job in either queue changes (harbor saves its state there);
     ``on_convert_change`` only for conversions (harbor adds finished ones to the library);
-    ``on_download_kept`` with the path of a download that isn't converted.
+    ``on_download_kept`` with the path of a download that isn't converted. ``games_of()`` gives
+    rpgm-shelf's Library (None while Games is off), for downloads sent to Games; ``on_unpacked``
+    runs after one is unpacked.
     """
 
     def convert_changed(job) -> None:
@@ -141,8 +187,8 @@ def build(
     convert_queue = JobQueue(workers=jobs, image_threads=image_threads, on_change=convert_changed).start()
     download_queue = DownloadQueue(
         workers=downloads,
-        on_saved=make_on_saved(convert_queue, on_download_kept, owners),
-        check_after=check_after,
+        on_saved=make_on_saved(convert_queue, on_download_kept, owners, games_of, on_unpacked),
+        check_after=lambda after: check_after(after, games_of),
         timeout=timeout,
         retries=retries,
         on_change=on_change,

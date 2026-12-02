@@ -222,10 +222,21 @@ class QueueStore:
                     lane = ""
                 ref = d.get("auth_ref") or ""
                 # Owner recorded during the add: a saved site key is picked for the owner at once.
+                after = d.get("after") or {}
                 with self._adding("download", dq, d.get("owner")):
-                    added, _ = dq.add(
-                        [d["url"]], d["dest_dir"], auth, after=d.get("after") or {}, lane=lane, auth_ref=ref
-                    )
+                    try:
+                        added, _ = dq.add(
+                            [d["url"]], d["dest_dir"], auth, after=after, lane=lane, auth_ref=ref
+                        )
+                    except ValueError:
+                        if not after.get("games"):
+                            raise
+                        # Its games folder was removed (or Games turned off): download it, keep the file.
+                        after = {k: v for k, v in after.items() if k != "games"} | {"convert": False}
+                        added, _ = dq.add(
+                            [d["url"]], d["dest_dir"], auth, after=after, lane=lane, auth_ref=ref
+                        )
+                        notes.append(f"{d['url']}: its games folder is gone; the file will only be saved")
                 restored += len(added)
             except (KeyError, TypeError, ValueError, OSError) as e:
                 notes.append(f"not restored: {d.get('url', '?')}: {e}")

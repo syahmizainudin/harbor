@@ -377,8 +377,9 @@ function applyPerms(next) {
   for (const id of ["pause", "cancelAll", "clear", "dlPause", "dlCancelAll", "dlClear"]) $(id).hidden = !has("jobs.see_all");
   $("del").disabled = !has("delete_original");
   if (!has("delete_original")) $("del").checked = false;
-  $("dlConvert").disabled = !has("convert");
-  if (!has("convert")) $("dlConvert").checked = false;
+  $("dlThen").querySelector('option[value="convert"]').disabled = !has("convert");
+  if (!has("convert") && $("dlThen").value === "convert") $("dlThen").value = "keep";
+  gamesRootsJson = null;  // Add to Games depends on games.manage
   admAllowed.users = has("users.manage") && perms !== null;
   admAllowed.roles = (has("users.manage") || has("roles.manage")) && perms !== null;
   admAllowed.series = has("library.edit") && perms !== null;
@@ -531,6 +532,7 @@ function render(st) {
   renderPresets(accountsOn ? st.harbor?.download_presets || [] : storedPresets());
   renderConvert(st);
   renderDownloads(st);
+  renderGamesRoots(st);
   historyTick(st);
   renderAccount(st.account);
   applyPerms(st.account ? st.account.perms : accountsOn ? GUEST_PERMS : null);

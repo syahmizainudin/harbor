@@ -52,8 +52,15 @@ class HttpBase(unittest.TestCase):
         self.lib.add_root(str(self.dir / "Comics"))
         self.lib.wait_scan(30)
         self.owners = JobOwners()
+        games = self._games()
         self.cq, self.dq = build(
-            jobs=1, image_threads=1, downloads=1, timeout=5, retries=0, owners=self.owners
+            jobs=1,
+            image_threads=1,
+            downloads=1,
+            timeout=5,
+            retries=0,
+            owners=self.owners,
+            games_of=lambda: games[0] if games else None,
         )
         self.cq.set_paused(True)  # jobs stay queued, so the tests see them
         self.settings = Settings(explicit=dict(self.EXPLICIT))
@@ -73,7 +80,7 @@ class HttpBase(unittest.TestCase):
             accounts=self.acc,
             owners=self.owners,
             site_keys=self.site_keys,
-            games=self._games(),
+            games=games,
         )
         self.port = self.server.server_address[1]
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
@@ -181,6 +188,16 @@ class PermissionHttpTests(HttpBase):
         status, d = self.req("Fe", "POST", "/api/add", {"paths": [self.zip_("f.zip")]})  # deletes by default
         self.assertEqual(status, 403)
         self.assertIn("originals", d["error"])
+
+    def test_add_to_games_needs_games_manage(self):
+        add = {"urls": ["http://127.0.0.1:1/g.zip"], "dest": str(self.dir), "after": {"games": {"root": 1}}}
+        status, d = self.req("Mo", "POST", "/api/download/add", add)
+        self.assertEqual(status, 403)
+        self.assertIn("Games", d["error"])
+        # Ann may, and gets past the permission check: here Games is off, so check_after says so
+        status, d = self.req("Ann", "POST", "/api/download/add", add)
+        self.assertEqual(status, 400)
+        self.assertIn("Games is off", d["error"])
 
     def test_download_hand_off_keeps_the_owner(self):
         src = make_zip(self.dir / "src.zip", comic_entries())

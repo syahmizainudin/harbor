@@ -35,9 +35,17 @@ class StoreTests(unittest.TestCase):
         self.files_server.close()
         self.tmp.cleanup()
 
-    def start(self, paused=True, owners=None, delay=None):
+    def start(self, paused=True, owners=None, delay=None, games_of=None):
         store = QueueStore(self.state_file) if delay is None else QueueStore(self.state_file, delay)
-        cq, dq = build(jobs=1, image_threads=1, downloads=1, timeout=10, retries=0, on_change=store.on_change)
+        cq, dq = build(
+            jobs=1,
+            image_threads=1,
+            downloads=1,
+            timeout=10,
+            retries=0,
+            on_change=store.on_change,
+            games_of=games_of,
+        )
         store.attach(cq, dq, owners)
         self.stores.append(store)
         self.queues += [dq, cq]
@@ -160,6 +168,25 @@ class StoreTests(unittest.TestCase):
         self.assertTrue(
             any("download lane 'books' is gone; queued without a lane" in n for n in notes), notes
         )
+
+    def test_restore_keeps_add_to_games_or_notes_its_folder_is_gone(self):
+        from unittest import mock
+
+        lib = mock.Mock()
+        lib.roots.return_value = [{"id": 1, "path": "/g1"}, {"id": 2, "path": "/g2"}]
+        store, cq, dq = self.start(games_of=lambda: lib)
+        dq.add([self.files_server.base + "/files/x/a.zip"], self.dir, after={"games": {"root": 1}})
+        dq.add([self.files_server.base + "/files/x/b.zip"], self.dir, after={"games": {"root": 2}})
+        self.stop(store, cq, dq)
+        self.assertEqual([d["after"]["games"] for d in self.saved()["downloads"]], [{"root": 1}, {"root": 2}])
+
+        lib.roots.return_value = [{"id": 1, "path": "/g1"}]  # folder 2 was removed while stopped
+        store2, _cq2, dq2 = self.start(games_of=lambda: lib)
+        notes = store2.restore()
+        a, b = dq2.jobs()
+        self.assertEqual((a.after.get("games"), a.after["convert"]), ({"root": 1}, False))
+        self.assertEqual((b.after.get("games"), b.after["convert"]), (None, False))
+        self.assertTrue(any("b.zip: its games folder is gone" in n for n in notes), notes)
 
     def test_running_job_comes_back_and_stale_part_is_removed(self):
         store, _cq, dq = self.start(paused=False)

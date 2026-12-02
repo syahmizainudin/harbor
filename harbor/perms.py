@@ -214,7 +214,10 @@ class GuardedQueueAPI:
                 return "you may not delete originals: untick “Delete original .zip”"
         else:
             after = body.get("after") or {}
-            if isinstance(after, dict) and after.get("convert", True):
+            if isinstance(after, dict) and after.get("games"):  # never converted: check_after
+                if "games.manage" not in perms:
+                    return "you may not add downloads to Games: choose Convert or Keep the file"
+            elif isinstance(after, dict) and after.get("convert", True):
                 if "convert" not in perms:
                     return "you may not convert: untick “Convert .zip / .cbz downloads”"
                 if after.get("delete_original", True) and "delete_original" not in perms:

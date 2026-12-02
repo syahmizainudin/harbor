@@ -52,7 +52,15 @@
       </div>
 
       <div class="row">
-        <label class="check"><input type="checkbox" id="dlConvert" checked> Convert .zip / .cbz downloads to WebP .cbz</label>
+        <span class="field" style="flex:1 1 20em; min-width:0; align-items:center">
+          <label for="dlThen" style="margin:0">Then</label>
+          <select id="dlThen" title="What happens to each file once it's downloaded">
+            <option value="convert">Convert .zip / .cbz to WebP .cbz</option>
+            <option value="games" hidden disabled>Add to Games (unpack the game .zip)</option>
+            <option value="keep">Keep the file</option>
+          </select>
+          <select id="dlGamesRoot" aria-label="Games folder to unpack into" style="flex:1; min-width:0; max-width:32em" hidden></select>
+        </span>
         <span class="note" id="dlConvertNote"></span>
         <button class="primary" id="dlAdd">Add to queue</button>
       </div>
@@ -123,7 +131,7 @@ function applyHarborDefaults(h) {
     $("dest").value = h.download_dir || "";
     $("authMode").value = h.auth_mode || "bearer";
     $("authName").value = h.auth_name || "";
-    $("dlConvert").checked = h.convert_downloads !== false && has("convert");
+    $("dlThen").value = h.convert_downloads !== false && has("convert") ? "convert" : "keep";
   } else {
     // .env values fill fields this browser hasn't remembered its own value for.
     if (store.get("dest") === null && h.download_dir) $("dest").value = h.download_dir;
@@ -146,19 +154,41 @@ function authUI() {
 function saveKey() { store.set("apiKey", $("rememberKey").checked && $("apiKey").value ? $("apiKey").value : null); }
 function convertNote() {
   const a = downloadAfter(), from = activePreset ? `preset “${activePreset.name}”` : "the Convert tab's settings";
-  $("dlConvertNote").textContent = $("dlConvert").checked
+  const root = gamesRoots.find(r => r.id === a.games?.root);
+  $("dlGamesRoot").hidden = $("dlThen").value !== "games";
+  $("dlConvertNote").textContent = a.games
+    ? `Each game .zip is unpacked into a new folder in ${root ? root.path : "the games folder"}; the .zip is kept.`
+    : a.convert
     ? `Uses ${from}: quality ${a.quality || "–"}%, effort ${a.method}, ${a.delete_original ? "downloaded .zip deleted after verify" : "downloaded .zip kept"}.`
     : "Files are only saved.";
+}
+// "Add to Games" is for users with games.manage, with Games on and at least one games folder.
+let gamesRoots = [], gamesRootsJson = null;
+function renderGamesRoots(st) {
+  const list = (gamesOn && has("games.manage") && st.games_roots) || [];
+  const json = JSON.stringify(list);
+  if (json === gamesRootsJson) return;
+  gamesRootsJson = json; gamesRoots = list;
+  const keep = $("dlGamesRoot").value;
+  $("dlGamesRoot").innerHTML = list.map(r => `<option value="${r.id}">${esc(r.path)}</option>`).join("");
+  if (list.some(r => String(r.id) === keep)) $("dlGamesRoot").value = keep;
+  const opt = $("dlThen").querySelector('option[value="games"]');
+  opt.hidden = opt.disabled = !list.length;
+  if (!list.length && $("dlThen").value === "games") $("dlThen").value = has("convert") ? "convert" : "keep";
+  convertNote();
 }
 // What happens after a download: the chosen preset's convert settings, else the Convert tab's.
 function downloadAfter() {
   const p = activePreset || {};
-  return {
-    convert: $("dlConvert").checked,
+  const then = $("dlThen").value;
+  const a = {
+    convert: then === "convert",
     quality: p.quality ?? parseInt($("qn").value, 10),
     method: p.method ?? +$("method").value,
     delete_original: (p.delete_original ?? $("del").checked) && has("delete_original"),
   };
+  if (then === "games" && $("dlGamesRoot").value) Object.assign(a, { convert: false, delete_original: false, games: { root: +$("dlGamesRoot").value } });
+  return a;
 }
 
 /* ---------- download presets ---------- */
@@ -186,7 +216,12 @@ $("preset").onchange = () => {
     if ("download_dir" in p) $("dest").value = p.download_dir;
     if ("auth_mode" in p) $("authMode").value = p.auth_mode;
     if ("auth_name" in p) $("authName").value = p.auth_name;
-    if ("convert" in p) $("dlConvert").checked = p.convert && has("convert");
+    if ("games" in p) {
+      const ok = gamesRoots.some(r => r.id === p.games);
+      $("dlThen").value = ok ? "games" : "keep";
+      if (ok) $("dlGamesRoot").value = String(p.games);
+      else say($("dlMsg"), "The preset's games folder isn't available to you any more: files will only be saved.", true);
+    } else if ("convert" in p) $("dlThen").value = p.convert && has("convert") ? "convert" : "keep";
     const lanes = [...$("dlLane").options].map(o => o.value);
     $("dlLane").value = lanes.includes(p.lane || "") ? p.lane || "" : "";
     if (p.lane && !lanes.includes(p.lane)) say($("dlMsg"), `The preset's lane “${p.lane}” no longer exists: downloads use the default lane.`, true);
@@ -213,6 +248,7 @@ $("presetSave").onclick = async () => {
   if (!same && presets.length >= 20) return say($("dlMsg"), "You can keep up to 20 presets. Delete one first.", true);
   const a = downloadAfter();
   const p = { name, download_dir: $("dest").value.trim(), auth_mode: $("authMode").value, auth_name: $("authName").value.trim(), convert: a.convert, method: a.method, delete_original: a.delete_original };
+  if (a.games) p.games = a.games.root;
   if ($("dlLane").value) p.lane = $("dlLane").value;
   if (a.quality >= 1 && a.quality <= 100) p.quality = a.quality;
   const list = presets.filter(x => x !== same).concat(p).sort((x, y) => x.name.localeCompare(y.name));
@@ -233,7 +269,11 @@ $("showKey").onclick = () => {
   $("apiKey").type = show ? "text" : "password";
   $("showKey").textContent = show ? "Hide" : "Show";
 };
-$("dlConvert").onchange = () => { convertNote(); savePref({ convert_downloads: $("dlConvert").checked }); };
+$("dlThen").onchange = () => {  // Add to Games is chosen per download (or preset), never saved as your default
+  convertNote();
+  if ($("dlThen").value !== "games") savePref({ convert_downloads: $("dlThen").value === "convert" });
+};
+$("dlGamesRoot").onchange = convertNote;
 authUI();
 
 $("dlAdd").onclick = async () => {

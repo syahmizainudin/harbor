@@ -96,7 +96,7 @@ Still no real MZ game, so it was built against the MZ 1.1.0 engine scripts from 
 
 Tags, last played and play time, favourites, unpacking a game zip into a library folder, and the download → games hand-off (a finished download that is a game zip goes to the Games library instead of the converter).
 
-**Planned 2026-12-02.** Three steps, each released on its own, because they touch different repos and carry different risk. **Decided 2026-12-02:** every question (Q1–Q6) went with its recommendation; the user chose Q1–Q4 by name, and Q5 (only `games.manage` may pick Add to Games) and Q6 (the zip is always kept) came with those answers. **3a released 2026-12-02 in rpgm-shelf 0.3.0** and pinned in harbor (audit line `games tags changed`, harbor 0.2.12). **3b released 2026-12-02 in rpgm-shelf 0.4.0** and pinned in harbor (audit line `games unpacked`, harbor not yet released); 3c not started.
+**Planned 2026-12-02.** Three steps, each released on its own, because they touch different repos and carry different risk. **Decided 2026-12-02:** every question (Q1–Q6) went with its recommendation; the user chose Q1–Q4 by name, and Q5 (only `games.manage` may pick Add to Games) and Q6 (the zip is always kept) came with those answers. **3a released 2026-12-02 in rpgm-shelf 0.3.0** and pinned in harbor (audit line `games tags changed`, harbor 0.2.12). **3b released 2026-12-02 in rpgm-shelf 0.4.0** and pinned in harbor (audit line `games unpacked`). **3c built 2026-12-02 in harbor, not released** (with 3b, in the next harbor release).
 
 #### 3a: favourites, last played, play time, tags (rpgm-shelf only)
 
@@ -134,6 +134,7 @@ This is the first time rpgm-shelf writes into a library folder, so its rule "Nev
 - **Q6: the zip after unpacking.** *Decided:* kept, always (no delete option in this step). A failed unpack (not a game, too big, name clash it can't resolve) leaves the zip where it is and says why on the download's row, like a failed convert hand-off.
 - `QueueStore` saves and restores `after.games` like the rest of `after`. A restored download whose library folder is gone keeps the file and notes it.
 - The unpack runs on the download worker's thread for now (game zips are a few hundred MB); if that proves slow, a small games-unpack queue in rpgm-shelf comes later.
+- *Built:* the hand-off's unpacks are audited too (`games unpacked`, actor the download's owner, through `build(on_unpacked=)`). A restored download whose games folder is gone is restored without Add to Games (the file is only saved) and noted, rather than dropped. The row shows `saved` for a moment before the unpack's result, because dl-queue marks the job done before its `on_saved` hook runs.
 
 ## Decisions (2026-11-23)
 

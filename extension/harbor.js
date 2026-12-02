@@ -63,13 +63,23 @@ export async function send(urls) {
     dest,
     auth: { mode, name: (p.auth_mode ? p.auth_name : h.auth_name) || "", key: "" },
     lane: p.lane || "",
-    after: {
-      convert: p.convert ?? s.convert,
-      quality: p.quality ?? st.defaults?.quality ?? 80,
-      method: p.method ?? st.defaults?.method ?? 4,
-      delete_original: p.delete_original ?? h.delete_original ?? true,
-    },
+    after: afterFor(p, s, st),
   });
+}
+
+/** What happens after each download, the same shape as the Download tab's downloadAfter(): the
+ * preset's settings, else the popup's convert box and Harbor's defaults. A preset made with "Add to
+ * Games" carries a games folder id: the .zip is unpacked there instead (never converted). */
+export function afterFor(p, s, st) {
+  const h = st.harbor || {};
+  const a = {
+    convert: p.convert ?? s.convert,
+    quality: p.quality ?? st.defaults?.quality ?? 80,
+    method: p.method ?? st.defaults?.method ?? 4,
+    delete_original: p.delete_original ?? h.delete_original ?? true,
+  };
+  if (p.games) Object.assign(a, { convert: false, delete_original: false, games: { root: p.games } });
+  return a;
 }
 
 /** Active (queued or running) counts. */

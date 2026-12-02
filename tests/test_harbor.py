@@ -122,6 +122,58 @@ class HandOffTests(Base):
         with self.assertRaises(ValueError):
             self.dq.add([self.url("/files/x/a.zip")], self.dir, after={"quality": 500})
 
+    def test_check_after_games(self):
+        lib = mock.Mock()
+        lib.roots.return_value = [{"id": 3, "path": "/g"}]
+        self.assertEqual(
+            check_after({"games": {"root": 3}, "delete_original": True}, lambda: lib),
+            {"convert": False, "quality": 80, "delete_original": False, "method": 4, "games": {"root": 3}},
+        )
+        self.assertNotIn("games", check_after({"games": None}, lambda: lib))
+        for bad, words in (
+            ({"games": {"root": 4}}, "no such games folder"),
+            ({"games": {"root": "3"}}, "games must be"),
+            ({"games": {"root": True}}, "games must be"),
+            ({"games": 3}, "games must be"),
+        ):
+            with self.subTest(bad=bad), self.assertRaises(ValueError) as cm:
+                check_after(bad, lambda: lib)
+            self.assertIn(words, str(cm.exception))
+        with self.assertRaises(ValueError) as cm:
+            check_after({"games": {"root": 3}}, lambda: None)
+        self.assertIn("Games is off", str(cm.exception))
+        with self.assertRaises(ValueError):
+            check_after({"games": {"root": 3}})
+
+    def test_on_saved_games(self):
+        cq = mock.Mock()
+        lib = mock.Mock()
+        lib.unpack.return_value = {"title": "Quest", "folder": "/g/Quest"}
+        seen = []
+        hook = make_on_saved(cq, games_of=lambda: lib, on_unpacked=lambda *a: seen.append(a))
+        path = self.dir / "Quest.zip"
+        dl = type(
+            "Dl",
+            (),
+            {"after": {"games": {"root": 3}, "convert": False}, "linked_id": None, "message": "saved"},
+        )()
+        hook(dl, path)
+        lib.unpack.assert_called_once_with(str(path), 3)
+        cq.add.assert_not_called()
+        self.assertEqual(
+            (dl.message, seen), ("saved; added to Games as Quest", [(dl, path, lib.unpack.return_value)])
+        )
+        for exc, words in (
+            (ValueError("not a game"), "not a game"),
+            (KeyError(3), "that games folder was removed"),
+        ):
+            lib.unpack.side_effect = exc
+            hook(dl, path)
+            self.assertEqual(dl.message, f"saved; not added to Games: {words}")
+        self.assertEqual(len(seen), 1)
+        make_on_saved(cq, games_of=lambda: None)(dl, path)
+        self.assertEqual(dl.message, "saved; not added to Games: Games is off")
+
     def test_on_saved_skips_when_converter_already_has_it(self):
         cq = JobQueue(workers=1, image_threads=1)  # not started: the job stays queued
         hook = make_on_saved(cq)
