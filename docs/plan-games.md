@@ -1,6 +1,6 @@
 # Plan: an RPG Maker MV/MZ library and player
 
-Status: phase 1 released 2026-11-23 (`rpgm-shelf` 0.1.0, public). Phase 2 (harbor's Games tab) released 2026-11-23 in harbor 0.2.9 with rpgm-shelf 0.1.1. MZ released 2026-11-25 (`rpgm-shelf` 0.2.0, harbor 0.2.11). Phase 3 planned and decided 2026-12-02; step 3a released 2026-12-02 (`rpgm-shelf` 0.3.0, pinned in harbor, harbor not yet released). Option A (a separate games server) was chosen in phase 0.
+Status: phase 1 released 2026-11-23 (`rpgm-shelf` 0.1.0, public). Phase 2 (harbor's Games tab) released 2026-11-23 in harbor 0.2.9 with rpgm-shelf 0.1.1. MZ released 2026-11-25 (`rpgm-shelf` 0.2.0, harbor 0.2.11). Phase 3 planned and decided 2026-12-02; step 3a released 2026-12-02 (`rpgm-shelf` 0.3.0, pinned in harbor, harbor 0.2.12). Option A (a separate games server) was chosen in phase 0.
 
 ## What was asked
 
