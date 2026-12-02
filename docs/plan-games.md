@@ -90,7 +90,7 @@ Still no real MZ game, so it was built against the MZ 1.1.0 engine scripts from 
 - **Where MZ differs:** `index.html` loads only `js/main.js`, which adds the engine's scripts, so the save script can't patch at load. `shim_mz.js` patches as soon as `rmmz_managers.js` has run, before `main.js` loads plugins (a plugin that replaces `StorageManager` still wins, as with MV).
 - **Saves:** MZ's `StorageManager` is promise-based and `Scene_Boot` already waits for `updateForageKeys()`, so that is where the saves are fetched. Only `saveZip`/`loadZip`/`exists`/`remove` change; the engine's JSON and zip steps stay. The zip is stored base64. Names map to the library's ids: `config` -1, `global` 0, `fileN` N + 1 (`file0` is MZ's autosave). A save the server refuses rejects, so the game shows its own "save failed".
 - **Checked in `tests/e2e`** with both engines: WebGL on, save and load through the server with a new token, nothing in IndexedDB, no cookies, the library page unreadable. MZ's game loop stops while its page isn't focused; the driver focuses it after every open.
-- Still to check with a real MZ game: encrypted assets (`.png_`, `.ogg_`), audio, effekseer animations, plugins, a newer engine version (1.9).
+- MZ 1.9.0 checked 2026-12-02 (engine scripts from a public MZ project on GitHub), as well as 1.1.0 again: both pass. Still to check with a real MZ game: encrypted assets (`.png_`, `.ogg_`), audio, effekseer animations, plugins.
 
 ### Phase 3: manager extras
 
