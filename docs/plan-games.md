@@ -96,7 +96,7 @@ Still no real MZ game, so it was built against the MZ 1.1.0 engine scripts from 
 
 Tags, last played and play time, favourites, unpacking a game zip into a library folder, and the download → games hand-off (a finished download that is a game zip goes to the Games library instead of the converter).
 
-**Planned 2026-12-02.** Three steps, each released on its own, because they touch different repos and carry different risk. **Decided 2026-12-02:** every question (Q1–Q6) went with its recommendation; the user chose Q1–Q4 by name, and Q5 (only `games.manage` may pick Add to Games) and Q6 (the zip is always kept) came with those answers. **3a released 2026-12-02 in rpgm-shelf 0.3.0** and pinned in harbor (audit line `games tags changed`); 3b and 3c not started.
+**Planned 2026-12-02.** Three steps, each released on its own, because they touch different repos and carry different risk. **Decided 2026-12-02:** every question (Q1–Q6) went with its recommendation; the user chose Q1–Q4 by name, and Q5 (only `games.manage` may pick Add to Games) and Q6 (the zip is always kept) came with those answers. **3a released 2026-12-02 in rpgm-shelf 0.3.0** and pinned in harbor (audit line `games tags changed`, harbor 0.2.12). **3b released 2026-12-02 in rpgm-shelf 0.4.0** and pinned in harbor (audit line `games unpacked`, harbor not yet released); 3c not started.
 
 #### 3a: favourites, last played, play time, tags (rpgm-shelf only)
 
@@ -122,7 +122,7 @@ This is the first time rpgm-shelf writes into a library folder, so its rule "Nev
   - Alternative: name it after the game's title from `System.json` (readable, but titles are often Japanese or empty).
 - **Safety:** every member path goes through the same checks as game files (`..`, absolute paths, backslashes, NUL, drive letters refused, resolved path inside the new folder), symlink members are skipped, and a size cap on the unpacked total (`UNPACK_MAX`, default 8 GiB) and member count stops zip bombs. Unpack into a hidden temp folder in the same library folder, then `os.rename` into place, so a failure leaves nothing half-made. The new folder is scanned at once.
 - **The zip is only read.** It's never deleted by `unpack`.
-- `GamesAPI` `unpack {path, root}` needs `games.manage`; harbor adds `games unpacked` to the audit log. The page gets an "Unpack a zip" button in the folders panel, using harbor's folder picker for the path.
+- `GamesAPI` `unpack {path, root}` needs `games.manage`; harbor adds `games unpacked` to the audit log. The page gets an "Unpack a zip" button in the folders panel, using harbor's folder picker for the path. *Built:* the path is a text field like Add folder's, with a select for the library folder: the framed rpgm-shelf page can't reach harbor's picker, which also picks only folders. `rpgm-shelf unpack ZIP FOLDER` does the same from the command line.
 
 #### 3c: download → Games hand-off (harbor)
 

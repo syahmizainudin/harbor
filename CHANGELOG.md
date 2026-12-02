@@ -2,6 +2,13 @@
 
 Each release has a `## <version>` section. The release pipeline publishes that section as the GitHub release notes, and refuses to release a version without one.
 
+## Unreleased
+
+Pins rpgm-shelf 0.4.0 (cbz-webp 0.5.1, dl-queue 0.6.2 and cbz-shelf 0.6.0 unchanged).
+
+- **Games: unpack a game zip** into one of the game folders, from the Games tab's Folders dialog ([rpgm-shelf](https://github.com/syahmizainudin/rpgm-shelf) 0.4.0, `games.manage`). The game goes into a new folder named after the zip, never over anything already there, and the zip is kept.
+- Unpacks are recorded in the audit log (`games unpacked`, with the new folder and the zip).
+
 ## 0.2.12
 
 Pins rpgm-shelf 0.3.0 (cbz-webp 0.5.1, dl-queue 0.6.2 and cbz-shelf 0.6.0 unchanged).

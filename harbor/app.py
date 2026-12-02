@@ -411,6 +411,7 @@ class AuditedGamesAPI:
         "add-root": "games folder added",
         "remove-root": "games folder removed",
         "tags": "games tags changed",
+        "unpack": "games unpacked",
     }
 
     def __init__(self, inner, accounts, games_lib):
@@ -433,6 +434,8 @@ class AuditedGamesAPI:
         if status == 200:
             if action == "add-root":
                 target, detail = result.get("path", ""), f"{result.get('games', 0)} game(s)"
+            elif action == "unpack":
+                target, detail = result.get("folder", ""), f"from {body.get('path', '')}"
             elif action == "tags":
                 target, detail = self._title(body.get("id")), ", ".join(result.get("tags", [])) or "none"
             else:

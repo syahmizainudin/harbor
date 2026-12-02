@@ -74,6 +74,25 @@ class GamesTabTests(HttpBase):
         self.assertEqual((mo["favourite"], mo["tags"]), (True, ["RPG", "short"]))
         self.assertFalse(self.req("Ann", "GET", "/api/state")[1]["games"][0]["favourite"])
 
+    def test_unpack_is_audited(self):
+        import zipfile
+
+        root = self.add_folder()
+        src = self.dir / "src"
+        make_game(src / "Zipped", "Zipped")
+        z = self.dir / "Zipped Game.zip"
+        with zipfile.ZipFile(z, "w") as zf:
+            for f in src.rglob("*"):
+                if f.is_file():
+                    zf.write(f, f.relative_to(src).as_posix())
+        body = {"path": str(z), "root": root["id"]}
+        self.assertEqual(self.req("Mo", "POST", "/api/games/unpack", body)[0], 403)
+        status, game = self.req("Ann", "POST", "/api/games/unpack", body)
+        self.assertEqual((status, game["title"]), (200, "Zipped"), game)
+        log = self.acc.audit_log(10, 0, "games unpacked")["items"]
+        self.assertEqual((log[0]["target"], log[0]["detail"]), (game["folder"], f"from {z}"))
+        self.assertTrue(z.is_file())
+
     def test_reader_and_guest_cant_play(self):
         self.add_folder()
         rea = self.req("Rea", "GET", "/api/state")[1]
