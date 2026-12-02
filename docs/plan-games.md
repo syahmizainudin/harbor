@@ -1,6 +1,6 @@
 # Plan: an RPG Maker MV/MZ library and player
 
-Status: phase 1 released 2026-11-23 (`rpgm-shelf` 0.1.0, public). Phase 2 (harbor's Games tab) released 2026-11-23 in harbor 0.2.9 with rpgm-shelf 0.1.1. MZ released 2026-11-25 (`rpgm-shelf` 0.2.0, harbor 0.2.11). Phase 3 planned 2026-12-02 (three steps, open questions in its section). Option A (a separate games server) was chosen in phase 0.
+Status: phase 1 released 2026-11-23 (`rpgm-shelf` 0.1.0, public). Phase 2 (harbor's Games tab) released 2026-11-23 in harbor 0.2.9 with rpgm-shelf 0.1.1. MZ released 2026-11-25 (`rpgm-shelf` 0.2.0, harbor 0.2.11). Phase 3 planned and decided 2026-12-02; step 3a built in rpgm-shelf, not released. Option A (a separate games server) was chosen in phase 0.
 
 ## What was asked
 
@@ -96,7 +96,7 @@ Still no real MZ game, so it was built against the MZ 1.1.0 engine scripts from 
 
 Tags, last played and play time, favourites, unpacking a game zip into a library folder, and the download → games hand-off (a finished download that is a game zip goes to the Games library instead of the converter).
 
-**Planned 2026-12-02, not built.** Three steps, each released on its own, because they touch different repos and carry different risk. Open questions are marked **Q**; each has a recommendation.
+**Planned 2026-12-02.** Three steps, each released on its own, because they touch different repos and carry different risk. **Decided 2026-12-02:** every question (Q1–Q6) went with its recommendation; the user chose Q1–Q4 by name, and Q5 (only `games.manage` may pick Add to Games) and Q6 (the zip is always kept) came with those answers. **3a built 2026-12-02 in rpgm-shelf, not released**; 3b and 3c not started.
 
 #### 3a: favourites, last played, play time, tags (rpgm-shelf only)
 
@@ -104,10 +104,10 @@ Tags, last played and play time, favourites, unpacking a game zip into a library
 - **Favourites:** a star on the card and in the game dialog, `POST favourite {id, on}` (`games.play`), and a "Favourites" filter next to search.
 - **Last played:** set when `play` mints a token. That runs on the library page's server, so the game can't change it.
 - **Play time.** **Q1:** where the clock lives.
-  - *Recommended:* the save script sends `POST /<token>/played` every 60 seconds while the game's page is visible; the games server adds at most 60 seconds per call, and at most the time since that token's last call. Game code can only inflate its own number for its own user, which is accepted and written down as a limit.
+  - *Decided:* a script in the game's page (built as `clock.js`, loaded before the save script) sends `POST /<token>/__rpgm/played {seconds}` every minute while the page is visible, when it's hidden and when it closes; the games server credits at most the time since that token was minted or last reported (`Tokens.credit`). Game code can only inflate its own number for its own user, which is accepted and written down as a limit.
   - Not chosen: counting from file requests (assets are cached, so an hour of play can look like a minute).
 - **Tags.** **Q2:** who sets them.
-  - *Recommended:* shared tags set by managers (`games.manage`), free text, in a `game_tags(game_id, tag)` table (own migration step), shown as chips and filterable. A game carries nothing useful to read them from (`System.json` has none; `package.json` only a name).
+  - *Decided:* shared tags set by managers (`games.manage`), free text, in a `game_tags(game_id, tag)` table (own migration step), shown as chips and filterable. A game carries nothing useful to read them from (`System.json` has none; `package.json` only a name).
   - Alternative: each user tags for themselves (more rows, no shared vocabulary).
 - **State:** each game in `games` gains `favourite`, `last_played_at`, `play_seconds` (the request user's, from `user_of()`) and `tags`. No new top-level `/api/state` key. `folder` stays manager-only. Sort options: title, last played, recently added.
 - **Harbor:** bump the pin. Tag changes get an audit line (`AuditedGamesAPI`, `games tags changed`).
@@ -118,7 +118,7 @@ This is the first time rpgm-shelf writes into a library folder, so its rule "Nev
 
 - `Library.unpack(zip_path, root_id) -> game`: stdlib `zipfile` only (`.rar`/`.7z` are out). Accepted layouts: game at the zip's root, under one top folder, or under `www/`. Anything else is refused before writing.
 - **Destination.** **Q3:**
-  - *Recommended:* the chosen library folder, in a new folder named after the zip's file name (cleaned of `/`, `..`, control characters). If that name exists, `name (2)`, `(3)`… never merge or overwrite.
+  - *Decided:* the chosen library folder, in a new folder named after the zip's file name (cleaned of `/`, `..`, control characters). If that name exists, `name (2)`, `(3)`… never merge or overwrite.
   - Alternative: name it after the game's title from `System.json` (readable, but titles are often Japanese or empty).
 - **Safety:** every member path goes through the same checks as game files (`..`, absolute paths, backslashes, NUL, drive letters refused, resolved path inside the new folder), symlink members are skipped, and a size cap on the unpacked total (`UNPACK_MAX`, default 8 GiB) and member count stops zip bombs. Unpack into a hidden temp folder in the same library folder, then `os.rename` into place, so a failure leaves nothing half-made. The new folder is scanned at once.
 - **The zip is only read.** It's never deleted by `unpack`.
@@ -127,11 +127,11 @@ This is the first time rpgm-shelf writes into a library folder, so its rule "Nev
 #### 3c: download → Games hand-off (harbor)
 
 - **Q4: how a download is chosen for Games.**
-  - *Recommended:* explicitly, at queue time: `after.games = {root}` next to `after.convert`, validated by `check_after` (a known library folder id; `convert` forced off). The Download tab gets a "Then: Convert / Add to Games / Keep the file" choice, presets save it (`PRESET_FIELDS`), and the Chrome extension sends it (manifest version bump).
+  - *Decided:* explicitly, at queue time: `after.games = {root}` next to `after.convert`, validated by `check_after` (a known library folder id; `convert` forced off). The Download tab gets a "Then: Convert / Add to Games / Keep the file" choice, presets save it (`PRESET_FIELDS`), and the Chrome extension sends it (manifest version bump).
   - Not chosen: sniffing every finished `.zip` for `data/System.json`. A comic `.zip` and a game `.zip` look the same by name, and a wrong guess sends a game to the converter or a comic into Games.
 - **Order in `make_on_saved`:** the `after.games` branch comes **before** the archive-suffix check, or a game `.zip` goes to the converter. It runs only after the download is complete and in place.
-- **Q5: who may queue it.** *Recommended:* `GuardedQueueAPI` refuses an add carrying `after.games` without `games.manage` (403), the same pattern as `delete_original`, with a test in `tests/test_permissions.py`. Members can still download the zip and ask a manager.
-- **Q6: the zip after unpacking.** *Recommended:* kept, always (no delete option in this step). A failed unpack (not a game, too big, name clash it can't resolve) leaves the zip where it is and says why on the download's row, like a failed convert hand-off.
+- **Q5: who may queue it.** *Decided:* `GuardedQueueAPI` refuses an add carrying `after.games` without `games.manage` (403), the same pattern as `delete_original`, with a test in `tests/test_permissions.py`. Members can still download the zip and ask a manager.
+- **Q6: the zip after unpacking.** *Decided:* kept, always (no delete option in this step). A failed unpack (not a game, too big, name clash it can't resolve) leaves the zip where it is and says why on the download's row, like a failed convert hand-off.
 - `QueueStore` saves and restores `after.games` like the rest of `after`. A restored download whose library folder is gone keeps the file and notes it.
 - The unpack runs on the download worker's thread for now (game zips are a few hundred MB); if that proves slow, a small games-unpack queue in rpgm-shelf comes later.
 
