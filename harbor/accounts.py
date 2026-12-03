@@ -969,17 +969,49 @@ def basic_credentials(header: str) -> tuple[str, str] | None:
     return (name, secret) if sep else None
 
 
+class LocalSignIn:
+    """The ``local`` sign-in provider: harbor's own accounts. A reader token (HTTP Basic, the
+    account's name and a reader token, never its password), an extension token
+    (``X-Harbor-Token``), then the session cookie."""
+
+    name = "local"
+
+    def __init__(self, accounts: Accounts):
+        self.accounts = accounts
+
+    def user(self, headers) -> dict | None:
+        token = headers.get(TOKEN_HEADER, "") if headers else ""
+        basic = basic_credentials(headers.get("Authorization", "") if headers else "")
+        if basic:
+            return self.accounts.token_user(basic[1], scope="reader", name=basic[0])
+        if token:
+            return self.accounts.token_user(token)  # with "prefs", from the same query
+        for sid in session_ids(headers):  # a planted cookie of the same name can't hide the real one
+            user = self.accounts.session_user(sid)
+            if user:
+                # The session id rides along for sign-out and password changes; AccountAPI never shows it.
+                return {**user, "_sid": sid}
+        return None
+
+
 class HarborSignIn:
-    """The console server's ``auth``: who sent a request, and what is open to the signed-out."""
+    """The console server's ``auth``: who sent a request, and what is open to the signed-out.
+
+    Who the request is comes from a chain of sign-in providers (``docs/plan-signin.md``), each with
+    ``name`` and ``user(headers) -> user | None``; the first that names a user wins. ``local``
+    (``LocalSignIn``) is always first. A provider only says who: the user is an ``Accounts`` user,
+    and every permission check after that is the same whoever signed them in."""
 
     login_path = "/login"
     PUBLIC = frozenset({("GET", "/login"), ("POST", "/api/account/login"), ("GET", "/api/account/status")})
 
-    def __init__(self, accounts: Accounts, dir_perms=None):
+    def __init__(self, accounts: Accounts, dir_perms=None, providers=()):
         """``dir_perms``: the permissions that open the folder picker, from the loaded modules
-        (``Module.dir_perms``; all of harbor's when not given)."""
+        (``Module.dir_perms``; all of harbor's when not given). ``providers``: sign-in providers
+        tried after ``local``."""
         self.accounts = accounts
         self.dir_perms = dir_perms
+        self.providers = [LocalSignIn(accounts), *providers]
         self._request = threading.local()  # one thread per request: what ``user`` saw
 
     def public(self, method: str, path: str) -> bool:
@@ -1006,16 +1038,14 @@ class HarborSignIn:
         token = headers.get(TOKEN_HEADER, "") if headers else ""
         origin = headers.get("Origin", "") if headers else ""
         basic = basic_credentials(headers.get("Authorization", "") if headers else "")
+        # A token, a reader app or the extension is never a guest: it learns from a 401 that it must sign in.
         self._request.machine = bool(token) or bool(basic) or origin.startswith("chrome-extension://")
-        if basic:  # a reader app: account name and a reader token, never the account's password
-            return self.accounts.token_user(basic[1], scope="reader", name=basic[0])
-        if token:
-            return self.accounts.token_user(token)  # with "prefs", from the same query
-        for sid in session_ids(headers):  # a planted cookie of the same name can't hide the real one
-            user = self.accounts.session_user(sid)
+        if token or basic:  # a credential that doesn't work isn't passed on to another provider
+            return self.providers[0].user(headers)
+        for provider in self.providers:
+            user = provider.user(headers)
             if user:
-                # The session id rides along for sign-out and password changes; AccountAPI never shows it.
-                return {**user, "_sid": sid}
+                return user
         return None
 
 

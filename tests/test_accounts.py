@@ -154,6 +154,39 @@ class AccountsTests(unittest.TestCase):
         self.assertEqual(A.session_id({"Cookie": "bad\x00cookie"}), "")
 
 
+class ProviderTests(unittest.TestCase):
+    """Sign-in providers after ``local`` (docs/plan-signin.md)."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.acc = A.Accounts(Path(self.tmp.name) / "h.db")
+        self.ann = self.acc.add("ann", "secret-pass-123")
+
+    def tearDown(self):
+        self.acc.close()
+        self.tmp.cleanup()
+
+    def test_later_providers_only_without_a_harbor_credential(self):
+        seen = []
+
+        class Other:
+            name = "other"
+
+            def user(inner, headers):
+                seen.append(dict(headers))
+                return {**self.ann, "via": "other"}
+
+        auth = A.HarborSignIn(self.acc, providers=[Other()])
+        self.assertEqual(auth.user({})["via"], "other")
+        self.assertIsNone(auth.user({A.TOKEN_HEADER: "not-a-token"}))  # a bad token isn't handed on
+        self.assertIsNone(auth.user({"Authorization": "Basic YW5uOm5vcGU="}))
+        self.assertEqual(len(seen), 1)
+        _, sid = self.acc.login("ann", "secret-pass-123")
+        user = auth.user({"Cookie": f"harbor_session={sid}"})
+        self.assertNotIn("via", user)  # local first
+        self.assertEqual(len(seen), 1)
+
+
 class MigrationTests(unittest.TestCase):
     def test_older_database_is_upgraded_and_keeps_its_accounts(self):
         with tempfile.TemporaryDirectory() as tmp:

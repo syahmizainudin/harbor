@@ -1,6 +1,6 @@
 # Plan: sign-in providers (user management as a module)
 
-Status: plan written and decisions settled 2026-12-03 (see "Decisions"). Nothing built yet.
+Status: plan written and decisions settled 2026-12-03 (see "Decisions"). Phase 1 built on main 2026-12-03.
 
 ## What was asked
 
@@ -24,23 +24,25 @@ From Tailscale's docs ([Serve](https://tailscale.com/kb/1312/serve), "Identity h
 
 ### A sign-in interface in the core
 
-- `HarborSignIn` becomes a chain of **providers**, each with `user(headers, client) -> user | None`. The first one that names a user wins. Today's three ways become the `local` provider, which is always there while accounts are on.
+- `HarborSignIn` becomes a chain of **providers**, each with `name` and `user(headers) -> user | None`. The first one that names a user wins. Today's three ways become the `local` provider, which is always there while accounts are on.
 - A provider only says *who* the request is. The user record, role, permissions, prefs, audit and every check after that stay as they are. So a Tailscale user is an ordinary harbor account, with a role and permissions.
-- The shared server passes the request's client address. A provider that trusts headers must check that the address is loopback itself.
+- A request carrying a harbor token or reader credentials is answered by `local` alone. If the credential doesn't work, no later provider is asked.
+- No per-request address check. With `HARBOR_TRUST_PROXY` on, the shared server reports the forwarded client (a tailnet address), not the connection. What makes a trusted header safe is that harbor **listens only on loopback**, which `check_reach` enforces at start-up: every connection then comes from this machine (Tailscale Serve, or a local process that could read `harbor.db` anyway). The `HARBOR_LOCAL_PORT` listener is 127.0.0.1 too.
 
 ### The Tailscale provider (`HARBOR_TAILSCALE_SIGNIN=true`)
 
-- It trusts `Tailscale-User-Login` only on a connection from `127.0.0.1` or `::1`, and only while `HARBOR_HOST` is a loopback address. `check_reach` refuses to start otherwise, because anyone on the LAN could send the header.
+- It trusts `Tailscale-User-Login` only while `HARBOR_HOST` is a loopback address. `check_reach` refuses to start otherwise, because anyone on the LAN could send the header.
 - The header's login must be linked to a harbor account (decision 1). An account that is disabled stays disabled.
 - No session cookie. The proxy sends the identity with every request, so "Sign out" doesn't apply. The page hides it and says "Signed in through Tailscale as alice@example.com".
 - Ambient like a cookie: a website you visit can make your browser send requests through Serve with your identity attached. Harbor's existing Origin and JSON-only checks on every POST are what stop that, as they do for the cookie today. GETs have no side effects.
 - `check_reach` gets a Tailscale case: Serve gives HTTPS, so harbor itself stays on plain HTTP on 127.0.0.1. `HARBOR_ALLOWED_HOSTS` must name the `*.ts.net` host so the Host and Origin checks accept it. Tests in `tests/test_reach.py`.
+- **Not known yet, needs a real tailnet:** which `Host` and forwarding headers Serve sends (its docs list none). The Origin check compares the browser's `https://<name>.ts.net` with the scheme and host harbor sees, so POSTs work only if harbor learns the request was HTTPS (`HARBOR_TRUST_PROXY` with `X-Forwarded-Proto`, or another way). Phase 2 starts by checking this on your tailnet.
 - Audited: the first request after harbor starts from each linked login (`signed in (tailscale)`), and changes to links.
 - The Games server stays on 127.0.0.1 only. Playing over Tailscale is the separate "Games remote play" item.
 
 ## Phases
 
-1. **The provider interface.** `HarborSignIn` takes a list of providers, and today's code becomes `local`. Nothing changes for users; the existing tests are the gate.
+1. **The provider interface** (built). `HarborSignIn(providers=)` takes providers after `local` (`LocalSignIn`, today's code). Nothing changes for users. `ProviderTests` in `tests/test_accounts.py`.
 2. **Tailscale sign-in.** A migration links users to a Tailscale login. The Admin page's Users tab gets a "Tailscale login" field (`users.manage`, audited). The provider, the `check_reach` rules, README instructions for `tailscale serve`, and tests with forged headers from a non-loopback address and from a disabled account.
 3. **(Optional) local accounts as a module.** Users, roles, passwords and tokens move behind the interface so they could be swapped out. Only if a later provider needs it.
 
