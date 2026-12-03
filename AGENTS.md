@@ -19,6 +19,9 @@ Both are dependencies in `pyproject.toml`, pinned by git tag.
 | Path | What it is |
 |---|---|
 | `harbor/app.py` | `check_after` (validates a download's convert options), `make_on_saved` (the hand-off), `build` (starts both queues) and `serve_harbor` (mounts `ConvertAPI` at `/api/`, `EnvKeyDownloadAPI` at `/api/download/` and `HarborAPI`, page defaults only, at `/api/harbor/`) |
+| `harbor/module.py` | `Module` (what a feature declares: on/off setting, databases, page part and pages, APIs, start and stop steps), `Core`, `builtin()`, `open_all`/`start_all`/`stop_all` (the shutdown positions). Plan: `docs/plan-modules.md` |
+| `harbor/events.py` | `Events`: notify, claim and collect, with fixed priorities. Modules connect only through events |
+| `harbor/modules/` | One file per module (`convert`, `download`, `library`, `games`): its `MODULE` and its event handlers; priorities in `modules/__init__.py`, pinned in `tests/test_modules.py` |
 | `harbor/config.py` | Settings: `.env` parsing, file lookup, precedence (flag > environment > file > default), validation |
 | `harbor/history.py` | `History` (finished jobs, `history.db`, written by its own thread) and `HistoryAPI` at `/api/history/` |
 | `harbor/maint.py` | `harbor backup` and `harbor doctor` |

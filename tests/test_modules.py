@@ -6,7 +6,9 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+from harbor import config, maint, module, page, perms
 from harbor.app import after_checker, saved_emitter, wire_after, wire_saved
+from harbor.config import Settings
 from harbor.events import Events
 
 # The order handlers run in on each event. A change here changes which module gets a download
@@ -101,6 +103,83 @@ class QueueEventsTests(unittest.TestCase):
         kept.assert_called_once_with(Path("/dl/a.zip"))
         self.cq.add.assert_not_called()
         self.assertEqual(job.message, "saved")
+
+
+# Where each step runs at shutdown. The order is a rule (AGENTS.md): nothing new is queued, the
+# unfinished jobs are saved before a queue marks them cancelled, downloads stop before
+# conversions, the library and Games close last.
+STOPS = [
+    (10, "convert"),  # watch folders
+    (20, "core"),  # save unfinished jobs
+    (25, "core"),  # no saves or history from here on
+    (25, "core"),
+    (40, "download"),
+    (50, "convert"),  # the convert queue
+    (70, "core"),  # history
+    (80, "library"),
+    (90, "games"),
+]
+
+
+class ModuleTests(unittest.TestCase):
+    def test_builtin(self):
+        mods = module.builtin()
+        self.assertEqual([m.name for m in mods], ["library", "convert", "download", "games"])
+        fields = set(Settings.__dataclass_fields__)
+        for m in mods:
+            with self.subTest(m.name):
+                self.assertEqual(m.interface, module.INTERFACE)
+                self.assertLessEqual(set(m.settings), fields & set(config.VARS))
+                if m.setting:
+                    self.assertIn(m.setting, m.settings)
+                self.assertIn(m.part, page.PARTS)
+        self.assertEqual(perms.DIR_PERMS, {p for m in mods for p in m.dir_perms})
+
+    def test_off(self):
+        self.assertEqual(
+            [m.name for m in module.loaded(Settings(games=False))], ["library", "convert", "download"]
+        )
+        self.assertEqual(
+            module.off_after_keys(Settings(games=False)), {"games": "Games is off (HARBOR_GAMES)"}
+        )
+        self.assertEqual(module.off_after_keys(Settings()), {})
+        check = after_checker(Events(), module.off_after_keys(Settings(games=False)))
+        with self.assertRaises(ValueError) as cm:
+            check({"games": {"root": 1}})
+        self.assertIn("Games is off", str(cm.exception))
+
+    def test_databases_on_or_off(self):
+        files = maint.data_files(Settings(games=False, library_db="/x/lib.db", games_db="/x/games.db"))
+        self.assertEqual(files["library"], Path("/x/lib.db"))
+        self.assertEqual(files["games"], Path("/x/games.db"))  # off, but still backed up
+        self.assertEqual(set(files), {"accounts", "history", "library", "games", "saved jobs"})
+
+    def test_stop_order(self):
+        ran = []
+        core = module.Core(Settings(), Events(), None)
+        core.store = mock.Mock(save=lambda: ran.append((20, "core")))
+        core.history = mock.Mock(close=lambda: ran.append((70, "core")))
+        type(core.store).enabled = mock.PropertyMock(side_effect=lambda *_: ran.append((25, "core")))
+        type(core.history).enabled = mock.PropertyMock(side_effect=lambda *_: ran.append((25, "core")))
+        opened = []
+        for m in module.builtin():
+            stops = tuple((at, lambda c, s, at=at, n=m.name: ran.append((at, n))) for at, _ in m.stops)
+            opened.append((module.Module(m.name, m.label, stops=stops), None))
+        module.stop_all(core, opened, save=True)
+        self.assertEqual(ran, STOPS)
+        ran.clear()
+        module.stop_all(core, opened, save=False)
+        self.assertNotIn((20, "core"), ran)
+
+    def test_open_failure_stops_what_opened(self):
+        ran = []
+        good = module.Module("a", "A", open=lambda c: "a-state", stops=((10, lambda c, s: ran.append(s)),))
+        bad = module.Module("b", "B", open=mock.Mock(side_effect=module.StartError("harbor: no", "try this")))
+        core = module.Core(Settings(), Events(), None)
+        with self.assertRaises(module.StartError) as cm:
+            module.open_all(core, (good, bad))
+        self.assertEqual(cm.exception.lines, ("harbor: no", "try this"))
+        self.assertEqual(ran, ["a-state"])
 
 
 if __name__ == "__main__":

@@ -9,3 +9,4 @@ SAVED_GAMES, SAVED_CONVERT = 10, 20  # download.saved: a game zip goes to Games 
 AFTER_GAMES, AFTER_CONVERT = 10, 20  # download.check_after: Games' answer wins over Convert's
 KEPT_LIBRARY = 10  # file.kept
 CONVERTED_LIBRARY = 10  # convert.changed
+ADDED_LIBRARY = 10  # download.added

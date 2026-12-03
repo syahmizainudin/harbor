@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import sys
 from pathlib import Path
 
 from cbzwebp.core import ARCHIVE_EXTS
@@ -49,3 +50,111 @@ def hand_off(convert_queue, owners=None):
         return True
 
     return saved
+
+
+def make_queue(events, jobs: int, image_threads: int | None, on_change=None):
+    """The convert queue: ``on_change`` (the core's saved jobs and history) first, then
+    ``convert.changed`` for the modules."""
+    from cbzwebp.jobqueue import JobQueue
+
+    def changed(job) -> None:
+        if on_change:
+            on_change(job)
+        events.notify("convert.changed", job)
+
+    return JobQueue(workers=jobs, image_threads=image_threads, on_change=changed).start()
+
+
+def subscribe(events, queue, owners=None) -> None:
+    from . import AFTER_CONVERT, SAVED_CONVERT
+
+    events.on("download.check_after", AFTER_CONVERT, check_after, NAME)
+    events.on("download.saved", SAVED_CONVERT, hand_off(queue, owners), NAME)
+
+
+class State:
+    def __init__(self, queue, defaults: dict):
+        self.queue = queue
+        self.defaults = defaults  # quality and effort; the Settings tab changes them live
+        self.watcher = None
+
+
+def _open(core) -> State:
+    s = core.settings
+    queue = make_queue(core.events, s.jobs, s.threads, core.on_change)
+    subscribe(core.events, queue, core.owners)
+    return State(queue, {"quality": s.quality, "method": s.method})
+
+
+def _apis(core, st: State) -> dict:
+    from cbzwebp.web import ConvertAPI
+
+    from ..perms import GuardedQueueAPI
+
+    return {
+        "/api/": GuardedQueueAPI(ConvertAPI(st.queue, st.defaults), st.queue, NAME, core.owners, core.guests)
+    }
+
+
+def _start(core, st: State) -> None:
+    """Watch folders, after the saved jobs are restored."""
+    from ..config import watch_list
+
+    s = core.settings
+    if not watch_list(s):
+        return
+    from cbzwebp.watch import Watcher
+
+    try:
+        st.watcher = Watcher(
+            st.queue,
+            watch_list(s),
+            s.quality,
+            method=s.method,
+            delete_original=s.watch_delete_original,
+            poll=s.watch_poll,
+        ).start()
+        kept = "deleted" if s.watch_delete_original else "kept"
+        print(f"harbor: watching {', '.join(map(str, st.watcher.folders))} (originals {kept})", flush=True)
+    except ValueError as e:
+        core.notes.append(f"Not watching folders: {e}")
+        print(f"harbor: {e}; not watching folders", file=sys.stderr, flush=True)
+
+
+def _stop_watcher(core, st: State) -> None:
+    if st.watcher:
+        st.watcher.stop()
+
+
+def _stop_queue(core, st: State) -> None:
+    st.queue.shutdown()
+
+
+def _module():
+    from ..module import Module
+
+    return Module(
+        name=NAME,
+        label="Convert",
+        settings=(
+            "quality",
+            "method",
+            "delete_original",
+            "jobs",
+            "threads",
+            "watch_dirs",
+            "watch_poll",
+            "watch_delete_original",
+        ),
+        after_keys=("convert", "quality", "delete_original", "method"),
+        dir_perms=("convert",),
+        part="convert",
+        open=_open,
+        apis=_apis,
+        start=_start,
+        # The watcher first, so nothing new is queued while stopping; the queue after downloads'.
+        stops=((10, _stop_watcher), (50, _stop_queue)),
+    )
+
+
+MODULE = _module()

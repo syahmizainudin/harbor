@@ -112,10 +112,14 @@ class GuestSafeLibraryAPI:
         return self.inner.post(action, body)
 
 
-def may_browse_folders(user) -> bool:
-    """``/api/dirs`` (the folder picker) is for people who convert, download or manage the library."""
+DIR_PERMS = frozenset({"convert", "download", "library.manage"})  # harbor's modules' ``dir_perms``
+
+
+def may_browse_folders(user, dir_perms=None) -> bool:
+    """``/api/dirs`` (the folder picker) is for people who convert, download or manage the library:
+    any of ``dir_perms``, the loaded modules' ``Module.dir_perms``."""
     perms = set(user.get("perms", ())) if user else set()
-    return bool(perms & {"convert", "download", "library.manage"})
+    return bool(perms & set(DIR_PERMS if dir_perms is None else dir_perms))
 
 
 class JobOwners:

@@ -1,10 +1,11 @@
 """Harbor: the cbz-webp convert queue and the dl-queue download queue on one page.
 
-All the queue, file and server logic lives in those two packages. Harbor adds only:
-  * ``check_after``: validates the convert options sent with each download;
-  * ``make_on_saved``: after a download, queues a downloaded .zip/.cbz for conversion;
-  * the API key and page defaults from its settings (``config.py``; the key stays here);
-  * the two-tab page, and ``build`` / ``serve_harbor`` to wire it together.
+All the queue, file and server logic lives in the tools. Harbor's features are modules
+(``module.py``, ``modules/``) connected by events (``events.py``). This file keeps:
+  * ``serve_modules``: the opened modules' APIs and pages with the core's (account, admin, history);
+  * ``build`` / ``serve_harbor`` / ``check_after`` / ``make_on_saved``: the same wiring from objects
+    a caller already has (tests use them);
+  * the API key and page defaults from its settings (``config.py``; the key stays here).
 """
 
 from __future__ import annotations
@@ -15,11 +16,10 @@ from http.server import ThreadingHTTPServer
 from pathlib import Path
 
 from cbzshelf.library import Library
-from cbzshelf.web import UI_HTML as LIBRARY_HTML
 from cbzshelf.web import LibraryAPI
 from cbzwebp.core import ARCHIVE_EXTS
 from cbzwebp.jobqueue import JobQueue
-from cbzwebp.web import ConvertAPI, serve
+from cbzwebp.web import serve
 from dlqueue.download import Download, DownloadQueue, Lane, parse_hours
 from dlqueue.web import DownloadAPI
 
@@ -91,15 +91,22 @@ def wire_saved(
 
     events.on("download.saved", SAVED_GAMES, games_mod.unpack_download(games_of, events), games_mod.NAME)
     if convert_queue is not None:
-        events.on(
-            "download.saved", SAVED_CONVERT, convert_mod.hand_off(convert_queue, owners), convert_mod.NAME
-        )
+        hand_off = convert_mod.hand_off(convert_queue, owners)
+        events.on("download.saved", SAVED_CONVERT, hand_off, convert_mod.NAME)
 
 
-def after_checker(events: Events):
+def after_checker(events: Events, off: dict[str, str] | None = None):
     """dl-queue's ``check_after``: what a download does after it's saved, from every module that
-    answers ``download.check_after`` (raises ValueError)."""
-    return lambda after: events.collect("download.check_after", after)
+    answers ``download.check_after`` (raises ValueError). ``off`` maps the ``after`` keys of
+    modules that are off to the reason they can't be used."""
+
+    def check(after: dict) -> dict:
+        for key, why in (off or {}).items():
+            if after.get(key):
+                raise ValueError(why)
+        return events.collect("download.check_after", after)
+
+    return check
 
 
 def saved_emitter(events: Events):
@@ -176,33 +183,29 @@ def build(
     runs after one is unpacked. Those hooks are subscribed to ``events`` (a new ``Events`` when not
     given), where modules may subscribe more.
     """
+    from .modules import convert as convert_mod
+    from .modules import download as download_mod
+
     events = events if events is not None else Events()
-
-    def convert_changed(job) -> None:
-        if on_change:
-            on_change(job)  # the core's (saved jobs, history) before the modules'
-        events.notify("convert.changed", job)
-
     if on_convert_change:
         events.on("convert.changed", 0, on_convert_change, "harbor")
     if on_download_kept:
         events.on("file.kept", 0, on_download_kept, "harbor")
     if on_unpacked:
         events.on("games.unpacked", 0, on_unpacked, "harbor")
-    convert_queue = JobQueue(workers=jobs, image_threads=image_threads, on_change=convert_changed).start()
+    convert_queue = convert_mod.make_queue(events, jobs, image_threads, on_change)
     wire_after(events, games_of)
     wire_saved(events, convert_queue, owners, games_of)
-    download_queue = DownloadQueue(
+    download_queue = download_mod.make_queue(
+        events,
         workers=downloads,
-        on_saved=saved_emitter(events),
-        check_after=after_checker(events),
         timeout=timeout,
         retries=retries,
         on_change=on_change,
         rate=rate,
-        hours=parse_hours(hours) if hours else None,
+        hours=hours,
         fair=fair,
-    ).start()
+    )
     return convert_queue, download_queue
 
 
@@ -368,30 +371,6 @@ def library_matches(library: Library, urls: list, libraries=None) -> list[dict]:
     return found
 
 
-class LibraryCheckDownloadAPI:
-    """The download API, adding ``in_library`` to an add's answer: the URLs whose file the library
-    already has, among the libraries the user may see."""
-
-    def __init__(self, inner, library: Library, visible=None):
-        self.inner, self.library, self.visible = inner, library, visible
-
-    def state(self) -> dict:
-        return self.inner.state()
-
-    def post(self, action: str, body: dict):
-        status, result, *extra = self.inner.post(action, body)
-        if action == "add" and status == 200 and isinstance(body.get("urls"), list):
-            try:
-                libraries = self.visible() if self.visible else None
-                result = {
-                    **result,
-                    "in_library": library_matches(self.library, body["urls"][:500], libraries),
-                }
-            except Exception as e:  # noqa: BLE001 - a warning must never fail an add
-                print(f"harbor: couldn't check the library for duplicates: {e}", flush=True)
-        return (status, result, *extra)
-
-
 class AuditedLibraryAPI:
     """cbz-shelf's LibraryAPI, recording folder and library changes in the audit log."""
 
@@ -529,75 +508,73 @@ def serve_harbor(
     """The page: convert at /api/, downloads at /api/download/, page defaults at /api/harbor/, and
     with a library, cbz-shelf's API at /api/library/ and its page at /library (the Library tab).
     With ``accounts``, converting, downloading, favourites and the rest need a signed-in user
-    (``/api/account/``); signed out, the page and the library can be read (``perms.guest_may``)."""
-    from .accounts import AccountAPI, HarborSignIn
-    from .admin import AdminAPI
-    from .perms import GuardedQueueAPI, GuestSafeLibraryAPI, JobOwners, can, guest_can, make_visible
+    (``/api/account/``); signed out, the page and the library can be read (``perms.guest_may``).
+
+    The objects are already open; this puts them in modules and calls ``serve_modules``."""
+    from .module import Core
+    from .modules import convert, download
+    from .modules import games as games_mod
+    from .modules import library as library_mod
+    from .perms import JobOwners
 
     settings = settings or Settings()
-    owners = owners if owners is not None else JobOwners()
-    guests = accounts is not None
-    convert_defaults = {"quality": settings.quality, "method": settings.method}  # changed live (Settings tab)
-    apis = {
-        "/api/": GuardedQueueAPI(
-            ConvertAPI(convert_queue, convert_defaults),
-            convert_queue,
-            "convert",
-            owners,
-            guests,
+    core = Core(
+        settings,
+        Events(),
+        owners if owners is not None else JobOwners(),
+        accounts=accounts,
+        history=history,
+        site_keys=site_keys,
+        notes=notes if notes is not None else [],
+    )
+    opened = [
+        (
+            convert.MODULE,
+            convert.State(convert_queue, {"quality": settings.quality, "method": settings.method}),
         ),
-        "/api/download/": GuardedQueueAPI(
-            EnvKeyDownloadAPI(download_queue, settings.api_key, site_keys),
-            download_queue,
-            "download",
-            owners,
-            guests,
-            accounts,
-        ),
-        "/api/harbor/": HarborAPI(settings, notes, guests),
-    }
-    if history is not None:
-        from .history import HistoryAPI
-
-        apis["/api/history/"] = HistoryAPI(history, guests)
-    pages = {}
+        (download.MODULE, download.State(download_queue)),
+    ]
     if library is not None:
-        visible = make_visible(accounts, library) if accounts is not None else None
-        apis["/api/download/"] = LibraryCheckDownloadAPI(apis["/api/download/"], library, visible)
-        library_api = LibraryAPI(library, user_of=_user_id, can=guest_can if guests else can, visible=visible)
-        if guests:
-            library_api = GuestSafeLibraryAPI(AuditedLibraryAPI(library_api, accounts, library))
-        apis["/api/library/"] = library_api
-        pages["/library"] = LIBRARY_HTML
+        opened.append((library_mod.MODULE, library))
     if games is not None:  # (rpgm-shelf Library, GameServer): the Games tab
-        from rpgmshelf.web import UI_HTML as GAMES_HTML
-        from rpgmshelf.web import GamesAPI
+        opened.append((games_mod.MODULE, games_mod.State(*games)))
+    for m, state in opened:
+        core.states[m.name] = state
+    return serve_modules(port, core, opened)
 
-        games_lib, game_server = games
 
-        def games_user():
-            """The harbor user a play token and saves belong to (0 without accounts)."""
-            from cbzwebp.web import current_user
-
-            user = current_user()
-            return int(user["id"]) if user else (None if guests else 0)
-
-        games_api = GamesAPI(games_lib, game_server, user_of=games_user, can=guest_can if guests else can)
-        if guests:
-            games_api = AuditedGamesAPI(games_api, accounts, games_lib)
-        apis["/api/games/"] = games_api
-        pages["/games"] = GAMES_HTML
-    auth = None
-    if accounts is not None:
-        apis["/api/account/"] = AccountAPI(accounts, site_keys)
-        from .livesettings import LiveSettings
-
-        live = LiveSettings(settings, accounts, convert_defaults, download_queue, history)
-        apis["/api/admin/"] = AdminAPI(accounts, library, download_queue, live)
-        pages["/login"] = LOGIN_HTML
-        auth = HarborSignIn(accounts)
+def serve_modules(port: int, core, opened: list) -> ThreadingHTTPServer:
+    """Serve the opened modules' APIs and pages with the core's: page defaults at /api/harbor/,
+    history, and with accounts the sign-in, account and admin APIs."""
+    from .accounts import AccountAPI, HarborSignIn
+    from .admin import AdminAPI
     from .config import host_list
 
+    settings, accounts = core.settings, core.accounts
+    apis: dict = {}
+    pages: dict = {}
+    for m, state in opened:
+        if m.apis:
+            apis.update(m.apis(core, state))
+        if m.pages:
+            pages.update(m.pages())
+    apis["/api/harbor/"] = HarborAPI(settings, core.notes, core.guests)
+    if core.history is not None:
+        from .history import HistoryAPI
+
+        apis["/api/history/"] = HistoryAPI(core.history, core.guests)
+    auth = None
+    if accounts is not None:
+        from .livesettings import LiveSettings
+
+        convert_st, download_st = core.states.get("convert"), core.states.get("download")
+        download_queue = download_st.queue if download_st else None
+        defaults = convert_st.defaults if convert_st else {}
+        apis["/api/account/"] = AccountAPI(accounts, core.site_keys)
+        live = LiveSettings(settings, accounts, defaults, download_queue, core.history)
+        apis["/api/admin/"] = AdminAPI(accounts, core.states.get("library"), download_queue, live)
+        pages["/login"] = LOGIN_HTML
+        auth = HarborSignIn(accounts, {p for m, _ in opened for p in m.dir_perms})
     server = serve(
         port,
         UI_HTML,

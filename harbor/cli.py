@@ -14,19 +14,9 @@ import threading
 import webbrowser
 
 from . import __version__
-from .app import (
-    build,
-    default_library_cache,
-    default_library_db,
-    make_library_file_hook,
-    make_library_hook,
-    missing_dependencies,
-    serve_harbor,
-)
-from cbzshelf.library import Library
-
 from .accounts import Accounts, default_accounts_db
-from .config import ConfigError, check_reach, host_list, load_settings, watch_list
+from .config import ConfigError, check_reach, host_list, load_settings
+from .app import missing_dependencies
 from .history import History, default_history_db
 from .perms import JobOwners
 from .state import QueueStore, default_state_file
@@ -241,12 +231,10 @@ def cmd_ui(args) -> int:
         print('harbor: not started; see README, "Reading from other devices".', file=sys.stderr)
         return 2
 
+    from .events import Events
+    from .module import Core, StartError, loaded, open_all, start_all, stop_all
+
     notes: list[str] = []  # restore notes, shown on the page
-    try:
-        library = Library(_path(settings.library_db, default_library_db()), default_library_cache())
-    except (OSError, sqlite3.Error) as e:
-        print(f"harbor: cannot open the library database: {e}", file=sys.stderr)
-        return 2
     accounts = site_keys = None
     if settings.accounts:
         try:
@@ -258,7 +246,6 @@ def cmd_ui(args) -> int:
             )
         except (OSError, sqlite3.Error) as e:
             print(f"harbor: cannot open the accounts database: {e}", file=sys.stderr)
-            library.close()
             return 2
         from .livesettings import apply_saved
 
@@ -278,134 +265,52 @@ def cmd_ui(args) -> int:
         print(f"harbor: cannot open the history database: {e}", file=sys.stderr)
         if accounts:
             accounts.close()
-        library.close()
         return 2
 
     def changed(job) -> None:
         store.on_change(job)
         history.on_change(job)
 
-    games: list = []  # (rpgm-shelf Library, GameServer) once started
+    core = Core(settings, Events(), owners, accounts, history, site_keys, store, notes, on_change=changed)
+    if accounts is not None:
 
-    def games_unpacked(job, zip_path, game) -> None:
-        """A download unpacked into Games: audited like an unpack from the Games page."""
-        if accounts is None:
-            return
-        uid = owners.get_settled("download", job.id)
-        actor = next((u for u in accounts.users() if u["id"] == uid), None)
-        accounts.audit("games unpacked", game.get("folder", ""), f"from {zip_path} (a download)", actor=actor)
+        def games_unpacked(job, zip_path, game) -> None:
+            """A download unpacked into Games: audited like an unpack from the Games page."""
+            uid = owners.get_settled("download", job.id)
+            actor = next((u for u in accounts.users() if u["id"] == uid), None)
+            accounts.audit(
+                "games unpacked", game.get("folder", ""), f"from {zip_path} (a download)", actor=actor
+            )
 
-    cq, dq = build(
-        owners=owners,
-        games_of=lambda: games[0] if games else None,
-        on_unpacked=games_unpacked,
-        jobs=settings.jobs,
-        image_threads=settings.threads,
-        downloads=settings.downloads,
-        retries=settings.retries,
-        on_change=changed,
-        on_convert_change=make_library_hook(library),
-        on_download_kept=make_library_file_hook(library),
-        rate=settings.download_rate,
-        hours=settings.download_hours,
-        fair=settings.download_fair,
-    )
-    from .app import make_auth_for
-
-    dq.auth_for = make_auth_for(settings, owners, site_keys)  # key mode "auto", before restoring jobs
-    store.attach(cq, dq, owners)
-
-    watcher = None
+        core.events.on("games.unpacked", 0, games_unpacked, "harbor")
+        if accounts.first_admin() is None:
+            print("harbor: no admin account yet. Run: harbor user add NAME --admin", flush=True)
+    try:
+        opened = open_all(core, loaded(settings))
+    except StartError as e:
+        for line in e.lines:
+            print(line, file=sys.stderr)  # the core and opened modules are stopped already
+        if accounts:
+            accounts.close()
+        return 2
+    store.attach(core.states["convert"].queue, core.states["download"].queue, owners)
 
     def close_all(save: bool) -> None:
-        """Stop everything, in this order. ``save=False`` keeps the saved jobs from the last run."""
-        if watcher:
-            watcher.stop()  # first: nothing new is queued while stopping
-        if save:
-            store.save()  # first: shutting down marks running jobs cancelled
-        store.enabled = False  # no save from here on
-        history.enabled = False  # jobs cancelled by the shutdown are restored, not finished
-        dq.shutdown()  # before the converter, so no download hands it a new job
-        cq.shutdown()
-        history.close()
-        library.close()  # last: a finishing conversion may still add a book
-        if games:  # independent of the queues
-            games[1].stop()
-            games[0].close()
+        """Stop everything in order (``module.stop_all``). ``save=False`` keeps the last run's saved jobs."""
+        stop_all(core, opened, save)
 
-    if accounts is not None:
-        from .app import queue_lanes
+    from .app import serve_modules
 
-        dq.set_lanes(queue_lanes(accounts))  # before restoring saved jobs, which may name a lane
-        admin = accounts.first_admin()
-        if admin is None:
-            print("harbor: no admin account yet. Run: harbor user add NAME --admin", flush=True)
-        elif moved := library.give_user_data(0, admin["id"]):
-            # Reading progress and favourites from before accounts belong to the first admin.
-            print(
-                f"harbor: gave {moved} reading record(s) from before accounts to {admin['name']}", flush=True
-            )
-    if settings.games:
-        from rpgmshelf.gameserver import GameServer
-        from rpgmshelf.library import Library as GamesLibrary
-
-        from .app import default_games_db
-
-        try:
-            games_lib = GamesLibrary(_path(settings.games_db, default_games_db()))
-        except (OSError, sqlite3.Error) as e:
-            print(f"harbor: cannot open the games database: {e}", file=sys.stderr)
-            close_all(save=False)
-            return 2
-        try:
-            # Games never run on harbor's own port: a game is untrusted JavaScript (rpgm-shelf).
-            games[:] = [games_lib, GameServer(games_lib, settings.games_port).start()]
-        except OSError as e:
-            games_lib.close()
-            print(f"harbor: cannot listen on 127.0.0.1:{settings.games_port} for games: {e}", file=sys.stderr)
-            print("harbor: set HARBOR_GAMES_PORT to a free port, or HARBOR_GAMES=false", file=sys.stderr)
-            close_all(save=False)
-            return 2
-        if settings.games_scan and games_lib.roots():
-            threading.Thread(target=games_lib.scan, name="games-scan", daemon=True).start()
     try:
-        server = serve_harbor(
-            settings.port,
-            cq,
-            dq,
-            settings,
-            notes,
-            library,
-            accounts,
-            owners,
-            history,
-            site_keys,
-            tuple(games) or None,
-        )
+        server = serve_modules(settings.port, core, opened)
     except (OSError, ValueError) as e:  # ssl.SSLError is an OSError: a bad certificate or key
         print(f"harbor: cannot listen on {settings.host}:{settings.port}: {e}", file=sys.stderr)
         close_all(save=False)  # keep the saved jobs for the next start
+        if accounts:
+            accounts.close()
         return 2
-    if settings.library_scan and library.roots():
-        library.scan()  # picks up what changed while harbor was stopped; runs in the background
     notes[:] = store.restore(settings.api_key) if settings.restore else []
-    if watch_list(settings):
-        from cbzwebp.watch import Watcher
-
-        try:
-            watcher = Watcher(
-                cq,
-                watch_list(settings),
-                settings.quality,
-                method=settings.method,
-                delete_original=settings.watch_delete_original,
-                poll=settings.watch_poll,
-            ).start()
-            kept = "deleted" if settings.watch_delete_original else "kept"
-            print(f"harbor: watching {', '.join(map(str, watcher.folders))} (originals {kept})", flush=True)
-        except ValueError as e:
-            notes.append(f"Not watching folders: {e}")
-            print(f"harbor: {e}; not watching folders", file=sys.stderr, flush=True)
+    start_all(core, opened)  # library scan, watch folders: after restoring saved jobs
     for note in notes:
         print(f"harbor: {note}", flush=True)
     url = f"http{'s' if settings.tls_cert else ''}://127.0.0.1:{settings.port}/"

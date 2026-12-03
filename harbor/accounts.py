@@ -905,8 +905,11 @@ class HarborSignIn:
     login_path = "/login"
     PUBLIC = frozenset({("GET", "/login"), ("POST", "/api/account/login"), ("GET", "/api/account/status")})
 
-    def __init__(self, accounts: Accounts):
+    def __init__(self, accounts: Accounts, dir_perms=None):
+        """``dir_perms``: the permissions that open the folder picker, from the loaded modules
+        (``Module.dir_perms``; all of harbor's when not given)."""
         self.accounts = accounts
+        self.dir_perms = dir_perms
         self._request = threading.local()  # one thread per request: what ``user`` saw
 
     def public(self, method: str, path: str) -> bool:
@@ -926,7 +929,7 @@ class HarborSignIn:
 
         if user and user.get("token_scope") == "reader":
             return method == "GET" and path.startswith(LIBRARY_PREFIX)
-        return may_browse_folders(user) if path == "/api/dirs" else True
+        return may_browse_folders(user, self.dir_perms) if path == "/api/dirs" else True
 
     def user(self, headers) -> dict | None:
         _req.agent = (headers.get("User-Agent", "") if headers else "")[:200]

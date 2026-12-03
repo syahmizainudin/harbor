@@ -56,3 +56,119 @@ def unpack_download(games_of: Callable[[], object] | None, events=None):
         return True
 
     return saved
+
+
+def subscribe(events, games_of) -> None:
+    from . import AFTER_GAMES, SAVED_GAMES
+
+    events.on("download.check_after", AFTER_GAMES, check_after(games_of), NAME)
+    events.on("download.saved", SAVED_GAMES, unpack_download(games_of, events), NAME)
+
+
+def _databases(settings) -> dict[str, Path]:
+    from ..app import default_games_db
+
+    return {"games": Path(settings.games_db).expanduser() if settings.games_db else default_games_db()}
+
+
+def _schema() -> dict[str, int]:
+    from rpgmshelf import library as G
+
+    return {"games": len(G.MIGRATIONS)}
+
+
+class State:
+    def __init__(self, library, server):
+        self.library, self.server = library, server
+
+
+def _open(core) -> State:
+    import sqlite3
+
+    from rpgmshelf.gameserver import GameServer
+    from rpgmshelf.library import Library as GamesLibrary
+
+    from ..module import StartError
+
+    s = core.settings
+    try:
+        games_lib = GamesLibrary(_databases(s)["games"])
+    except (OSError, sqlite3.Error) as e:
+        raise StartError(f"harbor: cannot open the games database: {e}") from e
+    try:
+        # Games never run on harbor's own port: a game is untrusted JavaScript (rpgm-shelf).
+        server = GameServer(games_lib, s.games_port).start()
+    except OSError as e:
+        games_lib.close()
+        raise StartError(
+            f"harbor: cannot listen on 127.0.0.1:{s.games_port} for games: {e}",
+            "harbor: set HARBOR_GAMES_PORT to a free port, or HARBOR_GAMES=false",
+        ) from e
+    subscribe(core.events, lambda: games_lib)
+    return State(games_lib, server)
+
+
+def apis_for(games_lib, game_server, accounts=None) -> dict:
+    from rpgmshelf.web import GamesAPI
+
+    from ..app import AuditedGamesAPI
+    from ..perms import can, guest_can
+
+    guests = accounts is not None
+
+    def games_user():
+        """The harbor user a play token and saves belong to (0 without accounts)."""
+        from cbzwebp.web import current_user
+
+        user = current_user()
+        return int(user["id"]) if user else (None if guests else 0)
+
+    api = GamesAPI(games_lib, game_server, user_of=games_user, can=guest_can if guests else can)
+    if guests:
+        api = AuditedGamesAPI(api, accounts, games_lib)
+    return {"/api/games/": api}
+
+
+def _apis(core, st: State) -> dict:
+    return apis_for(st.library, st.server, core.accounts)
+
+
+def _pages() -> dict[str, bytes]:
+    from rpgmshelf.web import UI_HTML
+
+    return {"/games": UI_HTML}
+
+
+def _start(core, st: State) -> None:
+    import threading
+
+    if core.settings.games_scan and st.library.roots():
+        threading.Thread(target=st.library.scan, name="games-scan", daemon=True).start()
+
+
+def _stop(core, st: State) -> None:
+    st.server.stop()  # independent of the queues
+    st.library.close()
+
+
+def _module():
+    from ..module import Module
+
+    return Module(
+        name=NAME,
+        label="Games",
+        setting="games",
+        settings=("games", "games_port", "games_db", "games_scan"),
+        databases=_databases,
+        schema=_schema,
+        after_keys=("games",),
+        part="games",
+        pages=_pages,
+        open=_open,
+        apis=_apis,
+        start=_start,
+        stops=((90, _stop),),
+    )
+
+
+MODULE = _module()
