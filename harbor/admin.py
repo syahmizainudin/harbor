@@ -19,7 +19,7 @@ from __future__ import annotations
 
 from cbzwebp.web import current_user
 
-from .accounts import PERMISSIONS, Accounts, clean_perms
+from .accounts import ALL_PERMS, PERMISSIONS, Accounts, clean_perms
 
 DENIED = {"error": "you don't have permission for this"}
 USER_ACTIONS = {"user-add", "user-role", "user-disable", "user-password", "user-remove"}
@@ -28,12 +28,16 @@ SETTINGS = "settings.manage"
 
 
 class AdminAPI:
-    def __init__(self, accounts: Accounts, live=None, parts=()):
+    def __init__(self, accounts: Accounts, live=None, parts=(), permissions=None):
         """``live``: ``livesettings.LiveSettings``, for the Settings tab. ``parts``: the loaded
-        modules' ``AdminPart``s."""
+        modules' ``AdminPart``s. ``permissions``: the ones shown, the core's and the loaded modules'
+        (``accounts.permissions(modules)``; all when not given). A role keeps the others it has: a
+        module that is off never loses its permissions through a role edit."""
         self.accounts = accounts
         self.live = live
         self.parts = list(parts)
+        self.permissions = PERMISSIONS if permissions is None else permissions
+        self.hidden = ALL_PERMS - {p for p, _ in self.permissions}
 
     def state(self) -> dict:
         me = current_user()
@@ -47,7 +51,7 @@ class AdminAPI:
             ]
         if perms & {"users.manage", "roles.manage"}:
             out["admin_roles"] = self.accounts.roles()
-            out["permissions"] = [{"key": k, "label": label} for k, label in PERMISSIONS]
+            out["permissions"] = [{"key": k, "label": label} for k, label in self.permissions]
         for part in self.parts:
             out.update(part.state(me, perms))
         if SETTINGS in perms and self.live is not None:
@@ -168,6 +172,8 @@ class AdminAPI:
                     raise PermissionError("that role has permissions you don't have")
                 if perms is not None and not within(perms):
                     raise PermissionError("you can't give permissions you don't have")
+                if perms is not None:  # keep what the page doesn't show (a module that is off)
+                    perms = clean_perms(perms + [p for p in role["perms"] if p in self.hidden])
                 result = acc.update_role(role["id"], body.get("name"), perms)
                 changes = []
                 if result["name"] != role["name"]:

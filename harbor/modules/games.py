@@ -173,6 +173,11 @@ def _module():
         settings=("games", "games_port", "games_db", "games_scan"),
         databases=_databases,
         schema=_schema,
+        permissions=(
+            ("games.play", "Play games (own saves)"),
+            ("games.manage", "Manage game folders and scans"),
+        ),
+        grants={"Member": ("games.play",)},  # given by migration 11 for installs from before modules
         after_keys=("games",),
         after_refusal=(AFTER_GAMES, after_refusal),
         part="games",

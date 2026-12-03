@@ -180,6 +180,10 @@ def _module():
             "watch_delete_original",
         ),
         after_keys=("convert", "quality", "delete_original", "method"),
+        permissions=(
+            ("convert", "Convert archives"),
+            ("delete_original", "Delete the original .zip after converting"),
+        ),
         dir_perms=("convert",),
         after_refusal=(AFTER_CONVERT, after_refusal),
         editable=EDITABLE,

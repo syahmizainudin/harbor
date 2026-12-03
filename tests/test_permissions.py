@@ -251,8 +251,22 @@ class PermissionHttpTests(HttpBase):
         self.assertEqual(self.req("Ann", "POST", "/api/admin/role-remove", {"id": r["id"]})[0], 200)
         st = self.req("Ann", "GET", "/api/state")[1]
         self.assertEqual({x["name"] for x in st["admin_roles"]}, {"Admin", "Member", "Reader"})
-        self.assertEqual(len(st["permissions"]), len(A.PERMISSIONS))
+        # Games is off here (no games library): its permissions aren't offered (docs/plan-modules.md)
+        shown = [x["key"] for x in st["permissions"]]
+        self.assertEqual(shown, [p for p, _ in A.PERMISSIONS if not p.startswith("games.")])
         self.assertTrue(all("pass_hash" not in x for x in st["admin_users"]))
+
+    def test_role_edit_keeps_the_permissions_of_a_module_that_is_off(self):
+        member = next(r for r in self.acc.roles() if r["name"] == "Member")
+        self.assertIn("games.play", member["perms"])  # migration 11; Games is off here
+        status, result = self.req(
+            "Ann",
+            "POST",
+            "/api/admin/role-update",
+            {"id": member["id"], "perms": ["download", "library.read"]},
+        )
+        self.assertEqual(status, 200)
+        self.assertEqual(result["perms"], ["download", "library.read", "games.play"])
 
     def test_managing_users_never_leads_to_admin(self):
         _, role = self.req(

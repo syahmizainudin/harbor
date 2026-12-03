@@ -206,6 +206,7 @@ def _module():
             "download_fair",
             "api_key",
         ),
+        permissions=(("download", "Download files"), (LANES, "Manage download lanes")),
         dir_perms=("download",),
         editable=EDITABLE,
         apply=_apply,

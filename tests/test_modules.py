@@ -2,11 +2,12 @@
 
 import contextlib
 import io
+import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
 
-from harbor import config, livesettings, maint, module, page, perms
+from harbor import accounts, config, livesettings, maint, module, page, perms
 from harbor.app import after_checker, saved_emitter, wire_after, wire_saved
 from harbor.config import Settings
 from harbor.events import Events
@@ -240,6 +241,40 @@ class ModuleTests(unittest.TestCase):
         self.assertIsNone(checks[0]({}, set()))
         self.assertIn("convert", checks[1]({}, set()))
         self.assertIsNone(checks[1]({"convert": False}, set()))
+
+
+class FirstLoadTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.acc = accounts.Accounts(Path(self.tmp.name) / "harbor.db")
+
+    def tearDown(self):
+        self.acc.close()
+        self.tmp.cleanup()
+
+    def test_builtin_modules_are_already_seen(self):
+        self.assertEqual(self.acc.grant_new_modules(module.builtin()), [])
+
+    def test_a_new_module_grants_once(self):
+        new = module.Module(
+            "extra", "Extra", grants={"Member": ("jobs.see_all",), "Admin": ("x",), "Gone": ("y",)}
+        )
+        self.assertEqual(self.acc.grant_new_modules((new,)), [("Extra", "Member", ["jobs.see_all"])])
+        self.assertIn("jobs.see_all", self.acc.role("Member")["perms"])
+        self.assertEqual(self.acc.grant_new_modules((new,)), [])  # never again, even if taken away
+        (entry,) = self.acc.audit_log(action="module permissions given")["items"]
+        self.assertEqual(
+            (entry["actor"], entry["target"], entry["detail"]), ("harbor", "Member", "Extra: jobs.see_all")
+        )
+
+    def test_permissions_follow_the_loaded_modules(self):
+        mods = [m for m in module.builtin() if m.name != "games"]
+        names = [p for p, _ in accounts.permissions(mods)]
+        self.assertNotIn("games.play", names)
+        self.assertEqual(names, [p for p, _ in accounts.PERMISSIONS if not p.startswith("games.")])
+        for m in module.builtin():
+            for perms_ in m.grants.values():
+                self.assertLessEqual(set(perms_), {p for p, _ in m.permissions}, m.name)
 
 
 if __name__ == "__main__":

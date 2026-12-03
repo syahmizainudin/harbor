@@ -70,6 +70,8 @@ class Module:
     databases: Callable[[Settings], dict[str, Path]] | None = None  # for backup and doctor
     schema: Callable[[], dict[str, int]] | None = None  # database label -> the tool's migration count
     after_keys: tuple[str, ...] = ()  # its keys in a download's ``after``
+    permissions: tuple[tuple[str, str], ...] = ()  # (name, label), shown on the Admin page while it's on
+    grants: dict[str, tuple[str, ...]] = field(default_factory=dict)  # role name -> given on first load
     dir_perms: tuple[str, ...] = ()  # permissions that open the folder picker (``/api/dirs``)
     # (priority, check(after, perms) -> refusal, "" to allow and skip later checks, or None: not mine)
     after_refusal: tuple[int, Callable[[dict, set], str | None]] | None = None

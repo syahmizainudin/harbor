@@ -1,6 +1,6 @@
 # Plan: harbor as a core with modules
 
-Status: plan written and decisions settled 2026-12-03 (see "Decisions"). Nothing built yet.
+Status: plan written and decisions settled 2026-12-03 (see "Decisions"). Phase 1 built on main 2026-12-03 (not released); phases 2 and 3 not started.
 
 ## What was asked
 

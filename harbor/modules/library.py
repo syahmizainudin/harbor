@@ -182,6 +182,11 @@ def _module():
         settings=("library_db", "library_scan"),
         databases=_databases,
         schema=_schema,
+        permissions=(
+            ("library.read", "Read the library"),
+            ("library.edit", "Edit book and series details"),
+            ("library.manage", "Manage library folders and scans"),
+        ),
         dir_perms=("library.manage",),
         editable=EDITABLE,
         admin=_admin,

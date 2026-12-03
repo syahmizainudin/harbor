@@ -285,8 +285,12 @@ def cmd_ui(args) -> int:
         core.events.on("games.unpacked", 0, games_unpacked, "harbor")
         if accounts.first_admin() is None:
             print("harbor: no admin account yet. Run: harbor user add NAME --admin", flush=True)
+    modules = loaded(settings)
+    if accounts is not None:
+        for label, role, perms in accounts.grant_new_modules(modules):  # once, on a module's first load
+            print(f"harbor: {label} gave the {role} role: {', '.join(perms)}", flush=True)
     try:
-        opened = open_all(core, loaded(settings))
+        opened = open_all(core, modules)
     except StartError as e:
         for line in e.lines:
             print(line, file=sys.stderr)  # the core and opened modules are stopped already

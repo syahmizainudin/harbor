@@ -115,6 +115,11 @@ MIGRATIONS: list[str] = [
          AND EXISTS (SELECT 1 FROM json_each(roles.perms_json) WHERE value = 'library.read')
          AND EXISTS (SELECT 1 FROM json_each(roles.perms_json) WHERE value = 'download')
          AND NOT EXISTS (SELECT 1 FROM json_each(roles.perms_json) WHERE value = 'games.play')""",
+    # 12: modules harbor has loaded at least once. A module's default grants (``Module.grants``)
+    # are given the first time it loads; the four that came before modules were granted above.
+    """CREATE TABLE module_seen (name TEXT PRIMARY KEY, at REAL NOT NULL);
+       INSERT INTO module_seen(name, at) VALUES
+           ('library', 0), ('convert', 0), ('download', 0), ('games', 0)""",
 ]
 LANES_MAX = 20
 TOKEN_SCOPES = {"extension": "Chrome extension", "reader": "Reader app"}
@@ -131,22 +136,44 @@ def request_agent() -> str:
 
 ADMIN_ROLE, MEMBER_ROLE = 1, 2
 
-# Every permission, in the order the admin page shows them. Admin always has all of them.
-PERMISSIONS = [
-    ("convert", "Convert archives"),
-    ("download", "Download files"),
-    ("delete_original", "Delete the original .zip after converting"),
-    ("library.read", "Read the library"),
-    ("library.edit", "Edit book and series details"),
-    ("library.manage", "Manage library folders and scans"),
+# The core's permissions; each module declares its own (``Module.permissions``).
+CORE_PERMISSIONS = [
     ("jobs.see_all", "See and manage everyone's jobs"),
-    ("download.lanes", "Manage download lanes"),
     ("settings.manage", "Change server settings"),
-    ("games.play", "Play games (own saves)"),
-    ("games.manage", "Manage game folders and scans"),
     ("users.manage", "Manage users"),
     ("roles.manage", "Manage roles and permissions"),
 ]
+# The order the admin page shows them in; a permission not listed (a new module's) comes after.
+PERMISSION_ORDER = (
+    "convert",
+    "download",
+    "delete_original",
+    "library.read",
+    "library.edit",
+    "library.manage",
+    "jobs.see_all",
+    "download.lanes",
+    "settings.manage",
+    "games.play",
+    "games.manage",
+    "users.manage",
+    "roles.manage",
+)
+
+
+def permissions(modules=None) -> list[tuple[str, str]]:
+    """(name, label) of the core's permissions and those of ``modules`` (default: all of harbor's,
+    on or off), in page order."""
+    from .module import builtin
+
+    perms = CORE_PERMISSIONS + [p for m in (builtin() if modules is None else modules) for p in m.permissions]
+    order = {name: i for i, name in enumerate(PERMISSION_ORDER)}
+    return sorted(perms, key=lambda p: order.get(p[0], len(order)))  # stable for the rest
+
+
+# Every permission a role may hold, the modules' that are off included: leaving a module out never
+# takes its permissions from a role. Admin always has all of them.
+PERMISSIONS = permissions()
 ALL_PERMS = frozenset(p for p, _ in PERMISSIONS)
 
 
@@ -433,6 +460,35 @@ class Accounts:
             if r["id"] == role or (isinstance(role, str) and r["name"].lower() == role.strip().lower()):
                 return r
         raise KeyError(f"no role {role!r}")
+
+    def grant_new_modules(self, modules) -> list[tuple[str, str, list[str]]]:
+        """Give each module's default grants (``Module.grants``: role name -> permissions) the
+        first time it loads, and remember it. Returns (module label, role name, permissions given).
+        A role that's gone or locked is skipped; the grant never runs again for that module."""
+        given = []
+        with self._lock:
+            seen = {r["name"] for r in self._db.execute("SELECT name FROM module_seen")}
+            for m in modules:
+                if m.name in seen:
+                    continue
+                for role_name, perms in m.grants.items():
+                    row = self._db.execute(
+                        "SELECT id, perms_json, locked FROM roles WHERE name = ?", (role_name,)
+                    ).fetchone()
+                    if row is None or row["locked"]:
+                        continue
+                    have = json.loads(row["perms_json"] or "[]")
+                    new = [p for p in perms if p not in have]
+                    if new:
+                        self._db.execute(
+                            "UPDATE roles SET perms_json = ? WHERE id = ?",
+                            (json.dumps(clean_perms(have + new)), row["id"]),
+                        )
+                        given.append((m.label, role_name, new))
+                self._db.execute("INSERT INTO module_seen(name, at) VALUES (?, ?)", (m.name, time.time()))
+        for label, role_name, new in given:
+            self.audit("module permissions given", role_name, f"{label}: {', '.join(new)}", actor="harbor")
+        return given
 
     def add_role(self, name: str, perms: list[str]) -> dict:
         name = check_name(name)
