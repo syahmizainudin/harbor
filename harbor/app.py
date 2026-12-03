@@ -318,11 +318,18 @@ class HarborAPI:
     """Page defaults from settings, at /api/harbor/ (state only; no actions)."""
 
     def __init__(
-        self, settings: Settings, notes: list[str] | None = None, guests: bool = False, modules=None
+        self,
+        settings: Settings,
+        notes: list[str] | None = None,
+        guests: bool = False,
+        modules=None,
+        tabs=(),
     ):
         """``modules``: the names of the modules that are on (``harbor.modules``; the Chrome
-        extension reads it). Not for guests: the page tells them apart by their state keys."""
+        extension reads it). Not for guests: the page tells them apart by their state keys.
+        ``tabs``: third-party modules' tabs (``harbor.tabs``), each framing one of its pages."""
         self.modules = list(modules) if modules is not None else None
+        self.tabs = list(tabs)
         self.settings = settings
         self.notes = notes if notes is not None else []  # the same list: the CLI fills it after start
         self.guests = guests  # accounts are on: no current user is a signed-out visitor
@@ -347,6 +354,8 @@ class HarborAPI:
         out = {"version": __version__, **defaults, "notes": self.notes}
         if self.modules is not None:
             out["modules"] = self.modules
+        if self.tabs:
+            out["tabs"] = self.tabs
         return {"harbor": out}
 
     def post(self, action: str, body: dict) -> tuple[int, dict]:
@@ -562,12 +571,20 @@ def serve_modules(port: int, core, opened: list) -> ThreadingHTTPServer:
     settings, accounts = core.settings, core.accounts
     apis: dict = {}
     pages: dict = {}
+    from .module import builtin, check_served
+
+    ours = builtin()
+    tabs = []
     for m, state in opened:
-        if m.apis:
-            apis.update(m.apis(core, state))
-        if m.pages:
-            pages.update(m.pages())
-    apis["/api/harbor/"] = HarborAPI(settings, core.notes, core.guests, [m.name for m, _ in opened])
+        m_apis = m.apis(core, state) if m.apis else {}
+        m_pages = m.pages() if m.pages else {}
+        if m not in ours:  # a third-party module serves only under its own name
+            check_served(m, m_apis, m_pages)
+            if m.tab:
+                tabs.append({"name": m.name, "label": m.label, "page": m.tab, "perm": m.tab_perm})
+        apis.update(m_apis)
+        pages.update(m_pages)
+    apis["/api/harbor/"] = HarborAPI(settings, core.notes, core.guests, [m.name for m, _ in opened], tabs)
     if core.history is not None:
         from .history import HistoryAPI
 

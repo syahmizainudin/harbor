@@ -275,6 +275,8 @@ Each part of harbor is a module you can turn off in `.env`: `HARBOR_CONVERT`, `H
 - Nothing is deleted. Its unfinished jobs wait in the saved-jobs file (harbor says how many at start-up), its database stays, and roles keep its permissions, though the Admin page doesn't show them while it's off. Turned back on, it carries on where it was.
 - Harbor won't start with every part off.
 
+**Modules from other packages.** `HARBOR_MODULES_EXTRA=harbor_notes` loads a module from another installed package, with its own tab, pages, APIs, permissions and settings (`HARBOR_NOTES_...`). Harbor loads only what that list names, prints each one at start-up, and lists it in `harbor doctor`. A module runs inside harbor with full access to accounts, saved keys and files, so only list packages you trust as much as harbor itself. How to write one: [docs/modules.md](docs/modules.md).
+
 ### Changing settings on the Admin page
 
 With accounts, someone with the `settings.manage` permission (Admin has it) can change about twenty settings on the Admin page's **Settings** tab: the Convert and Download defaults, downloads and conversions at once, retries, the speed limit and hours, taking turns between sites, watch folders, and how long sign-ins, history and the audit log last.

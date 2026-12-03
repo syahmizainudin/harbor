@@ -36,7 +36,8 @@ Both are dependencies in `pyproject.toml`, pinned by git tag.
 | `docs/design.md` | How harbor looks (colours, layout, the shared pieces, words) and how a request flows; follow it for new features |
 | `docs/plan-site-credentials.md` | The design for saved sign-in details per site (agreed, not built) |
 | `docs/plan-games.md` | The plan for the RPG Maker MV/MZ library and player (`rpgm-shelf`, a separate public tool; phases 1, 2 and MZ built), phase by phase |
-| `docs/plan-modules.md` | The plan for turning harbor into a core with modules (Convert, Download, Library, Games, third-party ones), events between modules, phase by phase; phases 1 and 2 built |
+| `docs/plan-modules.md` | The plan for turning harbor into a core with modules (Convert, Download, Library, Games, third-party ones), events between modules, phase by phase; all three phases built |
+| `docs/modules.md` | The module interface (version `module.INTERFACE`) for third-party modules: what they declare, use and may not do. Change it with the code, and bump `INTERFACE` for a breaking change |
 | `harbor/extension.py` | The Chrome extension's fixed ID and origin |
 | `extension/` | The Chrome extension (Manifest V3): `background.js` (menus, badge), `popup.*`, `harbor.js` (talks to harbor), icons rendered from the logo |
 | `ecosystem.config.cjs` | pm2 config that keeps harbor running |
@@ -78,6 +79,7 @@ Downloads and conversions write and delete the user's files, and the API key is 
 - **A module that is off loses nothing.** Its saved jobs are parked by `QueueStore` and written back on every save; its database stays (backed up, noted by `doctor`); roles keep its permissions (`AdminAPI` keeps the hidden ones on a role edit). Never delete a module's data because it is off.
 - **What an off module would do is refused or hidden, not silently dropped:** an `after` naming it is a 400 (`module.off_after_keys`); its `after_refusal` still runs when the `after` names it, so a missing permission is a 403 first. The page tells modules apart by their state keys (`jobs`, `downloads`, `library_can`, `games_can`), which guests get too.
 - `build`, `serve_harbor`, `check_after`, `make_on_saved` and the library hooks keep their signatures for tests and callers; `cmd_ui` uses `open_all` and `serve_modules`.
+- **Third-party modules** (`HARBOR_MODULES_EXTRA`, `module.load_extra`) are imported only when named there, never found by scanning or entry points. `_extra_problems` and `check_served` keep them to their own name (permissions, settings, paths, after keys) and out of harbor's page and Admin page; never loosen those rules without the user asking, and add a case to `tests/test_extra_modules.py` for any change. They run with full access: every place that names them (start-up, `doctor`, README, `.env.example`, `docs/modules.md`) says so.
 
 ## The Games tab (rpgm-shelf)
 

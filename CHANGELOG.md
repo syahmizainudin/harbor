@@ -7,6 +7,7 @@ Each release has a `## <version>` section. The release pipeline publishes that s
 - **Harbor is now a core with modules**: Convert, Download, Library and Games ([plan](docs/plan-modules.md)). Nothing changes when all four are on. Inside, the hand-offs between them (a download converted, unpacked into Games or added to the library) are events, and each module declares its settings, permissions, Admin page parts and start-up and shutdown steps.
 - **Each module can be turned off**: `HARBOR_CONVERT`, `HARBOR_DOWNLOAD` and `HARBOR_LIBRARY`, like `HARBOR_GAMES`. Its tab is hidden, and its saved jobs, database and role permissions are kept for when it's back on. Harbor won't start with every module off.
 - The Chrome extension (0.3.4) asks for conversion only while Convert is on, and says so when downloads are off.
+- **Modules from other packages**, named in `HARBOR_MODULES_EXTRA` (and only those), with a version check and rules on what they may use: a tab framing their own page, APIs and pages under their name, their own permissions and `HARBOR_<NAME>_*` settings. Harbor prints each one at start-up and `harbor doctor` lists it. They run with full access; see [docs/modules.md](docs/modules.md).
 - Accounts database migration 12 (`module_seen`): a new module's default role permissions are given once, the first time it loads.
 
 ## 0.2.13

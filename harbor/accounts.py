@@ -235,10 +235,22 @@ PREFS = {
 }
 
 
-def clean_perms(perms) -> list[str]:
-    if not isinstance(perms, list) or any(p not in ALL_PERMS for p in perms):
+def clean_perms(perms, keep=()) -> list[str]:
+    """``perms`` in page order, all of them known. ``keep``: permissions a role already has that may
+    stay although harbor doesn't know them now (a third-party module taken off the allow list)."""
+    if not isinstance(perms, list) or any(p not in ALL_PERMS and p not in keep for p in perms):
         raise ValueError(f"permissions must be a list of: {', '.join(sorted(ALL_PERMS))}")
-    return [p for p, _ in PERMISSIONS if p in perms]
+    return [p for p, _ in PERMISSIONS if p in perms] + [p for p in perms if p not in ALL_PERMS]
+
+
+def register_modules(extras) -> None:
+    """Make third-party modules' permissions known (``module.load_extra``), before the Admin page
+    or any role check uses them."""
+    global PERMISSIONS, ALL_PERMS
+    from .module import builtin
+
+    PERMISSIONS = permissions(builtin() + tuple(extras))
+    ALL_PERMS = frozenset(p for p, _ in PERMISSIONS)
 
 
 def default_accounts_db() -> Path:
@@ -482,7 +494,7 @@ class Accounts:
                     if new:
                         self._db.execute(
                             "UPDATE roles SET perms_json = ? WHERE id = ?",
-                            (json.dumps(clean_perms(have + new)), row["id"]),
+                            (json.dumps(clean_perms(have + new, keep=have)), row["id"]),
                         )
                         given.append((m.label, role_name, new))
                 self._db.execute("INSERT INTO module_seen(name, at) VALUES (?, ?)", (m.name, time.time()))
@@ -502,7 +514,9 @@ class Accounts:
             raise ValueError(f"there is already a role called {name!r}") from None
         return self.role(rid)
 
-    def update_role(self, role_id: int, name: str | None = None, perms: list[str] | None = None) -> dict:
+    def update_role(
+        self, role_id: int, name: str | None = None, perms: list[str] | None = None, keep=()
+    ) -> dict:
         r = self.role(int(role_id))
         if r["locked"]:
             raise ValueError("the Admin role always has every permission and can't be changed")
@@ -513,7 +527,7 @@ class Accounts:
                 if perms is not None:
                     self._db.execute(
                         "UPDATE roles SET perms_json = ? WHERE id = ?",
-                        (json.dumps(clean_perms(perms)), r["id"]),
+                        (json.dumps(clean_perms(perms, keep)), r["id"]),
                     )
         except sqlite3.IntegrityError:
             raise ValueError(f"there is already a role called {name!r}") from None

@@ -150,6 +150,9 @@
   .dirlist li button:hover { background: var(--hover); filter: none; }
   .dirlist li + li { border-top: 1px solid var(--line); }
   .dirlist .empty { padding: 16px; }
+  /* A third-party module's tab frames its own page (harbor.tabs; see renderExtraTabs). */
+  .pane-frame { height: 100%; }
+  .pane-frame iframe { display: block; width: 100%; height: 100%; border: none; background: var(--bg); }
   /* @parts:style */
   @media (max-width: 720px) {
     /* Small screens: the sidebar becomes a bar along the top. */
@@ -344,11 +347,14 @@ function showTab(name) {
   // The library loads the first time its tab opens, not with every harbor page view.
   if (name === "library" && !$("libFrame").src) $("libFrame").src = "/library";
   if (name === "games" && !$("gamesFrame").src) $("gamesFrame").src = "/games";
+  const frame = $("pane-" + name)?.querySelector("iframe[data-src]");  // a third-party module's tab
+  if (frame && !frame.src) frame.src = frame.dataset.src;
   if (name === "admin") setTimeout(() => { loadAdminSeries(); loadAudit(); });  // after the script has fully loaded
   store.set("tab", name);
 }
 for (const t of document.querySelectorAll(".tab")) t.onclick = () => showTab(t.dataset.tab);
-showTab(["download", "library", "games", "admin"].includes(store.get("tab")) ? store.get("tab") : "convert");
+const startTab = store.get("tab");  // a third-party module's tab is only known after the first state
+showTab(["download", "library", "games", "admin"].includes(startTab) ? startTab : "convert");
 if (store.get("tab") === "admin") $("tab-admin").hidden = false;
 
 /* ---------- permissions ---------- */
@@ -525,6 +531,35 @@ function historyTick(st) {
   for (const el of document.querySelectorAll(".hist .seeall")) el.hidden = perms === null || !has("jobs.see_all");
 }
 
+/* ---------- third-party modules' tabs ---------- */
+// harbor.tabs: modules from HARBOR_MODULES_EXTRA that frame one of their pages in a tab of their own,
+// shown to those with its permission (any signed-in user when it names none).
+function renderExtraTabs(list) {
+  let added = false;
+  for (const t of list || []) {
+    if (TAB_NEEDS[t.name] || $("tab-" + t.name)) continue;
+    const b = document.createElement("button");
+    Object.assign(b, { className: "tab", id: "tab-" + t.name, title: t.label, hidden: true });
+    b.setAttribute("role", "tab");
+    b.setAttribute("aria-controls", "pane-" + t.name);
+    b.dataset.tab = t.name;
+    b.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 10h16M10 10v10"/></svg><span class="txt">${esc(t.label)}</span>`;
+    b.onclick = () => showTab(t.name);
+    $("tab-admin").before(b);
+    const pane = document.createElement("div");
+    Object.assign(pane, { id: "pane-" + t.name, className: "pane-frame", hidden: true });
+    pane.setAttribute("role", "tabpanel");
+    pane.innerHTML = `<iframe title="${esc(t.label)}" data-src="${esc(t.page)}"></iframe>`;
+    $("pane-admin").before(pane);
+    TAB_NEEDS[t.name] = t.perm ? () => has(t.perm) : () => !accountsOn || account !== null;
+    added = true;
+  }
+  if (!added) return;
+  applyAccess();
+  const t = (list || []).find(x => x.name === startTab);
+  if (t && TAB_NEEDS[t.name]()) showTab(t.name);
+}
+
 // Which modules are on, from their state keys (guests get these too): HARBOR_CONVERT, _DOWNLOAD,
 // _LIBRARY and _GAMES. A module that is off has no tab, and nothing offers what it does.
 let gamesOn = false, convertOn = true, downloadOn = true, libraryOn = true;
@@ -535,6 +570,7 @@ function render(st) {
     [gamesOn, convertOn, downloadOn, libraryOn] = mods;
     applyAccess();
   }
+  renderExtraTabs(st.harbor?.tabs);
   if (!defaultsSet) {
     if (st.defaults) {
       $("qr").value = $("qn").value = st.defaults.quality;

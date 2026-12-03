@@ -19,7 +19,8 @@ from __future__ import annotations
 
 from cbzwebp.web import current_user
 
-from .accounts import ALL_PERMS, PERMISSIONS, Accounts, clean_perms
+from . import accounts as A
+from .accounts import Accounts, clean_perms
 
 DENIED = {"error": "you don't have permission for this"}
 USER_ACTIONS = {"user-add", "user-role", "user-disable", "user-password", "user-remove"}
@@ -36,8 +37,8 @@ class AdminAPI:
         self.accounts = accounts
         self.live = live
         self.parts = list(parts)
-        self.permissions = PERMISSIONS if permissions is None else permissions
-        self.hidden = ALL_PERMS - {p for p, _ in self.permissions}
+        self.permissions = A.PERMISSIONS if permissions is None else permissions
+        self.shown = {p for p, _ in self.permissions}
 
     def state(self) -> dict:
         me = current_user()
@@ -95,7 +96,8 @@ class AdminAPI:
         acc = self.accounts
 
         def within(perms) -> bool:
-            return set(perms) <= mine
+            # A permission harbor doesn't know now (a module taken off the allow list) grants nothing.
+            return set(perms) & A.ALL_PERMS <= mine
 
         def target():
             user = acc.get_id(int(body["id"]))
@@ -172,9 +174,10 @@ class AdminAPI:
                     raise PermissionError("that role has permissions you don't have")
                 if perms is not None and not within(perms):
                     raise PermissionError("you can't give permissions you don't have")
-                if perms is not None:  # keep what the page doesn't show (a module that is off)
-                    perms = clean_perms(perms + [p for p in role["perms"] if p in self.hidden])
-                result = acc.update_role(role["id"], body.get("name"), perms)
+                kept = [p for p in role["perms"] if p not in self.shown]  # a module that is off, or gone
+                if perms is not None:  # the page sends only what it shows
+                    perms = clean_perms(perms + kept, keep=kept)
+                result = acc.update_role(role["id"], body.get("name"), perms, keep=kept)
                 changes = []
                 if result["name"] != role["name"]:
                     changes.append(f"renamed from {role['name']}")

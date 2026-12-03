@@ -26,9 +26,10 @@ BACKUP_NAME = re.compile(r"^\d{8}-\d{6}$")
 PINNED = {"cbz-webp": "cbzwebp", "dl-queue": "dlqueue", "cbz-shelf": "cbzshelf", "rpgm-shelf": "rpgmshelf"}
 
 
-def data_files(settings: Settings) -> dict[str, Path]:
+def data_files(settings: Settings, extras=()) -> dict[str, Path]:
     """harbor's databases and saved-jobs file, by label, as the settings place them: the core's and
-    every module's, on or off (a module that is off keeps its data)."""
+    every module's, on or off (a module that is off keeps its data), and ``extras``' (third-party
+    modules from ``HARBOR_MODULES_EXTRA``)."""
     from .accounts import default_accounts_db
     from .history import default_history_db
     from .module import builtin
@@ -41,7 +42,7 @@ def data_files(settings: Settings) -> dict[str, Path]:
         "accounts": path(settings.accounts_db, default_accounts_db()),
         "history": path(settings.history_db, default_history_db()),
     }
-    for m in builtin():
+    for m in builtin() + tuple(extras):
         if m.databases:
             files.update(m.databases(settings))
     files["saved jobs"] = path(settings.state_file, default_state_file())
@@ -66,7 +67,7 @@ def backup(
         folder = root / time.strftime("%Y%m%d-%H%M%S")
     folder.mkdir(mode=0o700)
     done = []
-    for label, src in data_files(settings).items():
+    for label, src in data_files(settings, _extras(settings, done)).items():
         if not src.is_file():
             continue
         target = folder / src.name
@@ -90,6 +91,21 @@ def backup(
         for old in mine[:-keep]:
             shutil.rmtree(old)
     return folder, done
+
+
+def _extras(settings: Settings, lines: list[str]) -> tuple:
+    """The allow-listed third-party modules, for their databases; one that won't load is skipped
+    with a line saying so (backup still copies harbor's own files)."""
+    from .config import ConfigError, extra_entries
+    from .module import load_extra
+
+    if not extra_entries(settings):
+        return ()
+    try:
+        return load_extra(settings)
+    except ConfigError as e:
+        lines.append(f"skipped third-party modules: {e}")
+        return ()
 
 
 def _secret_key(settings: Settings) -> Path:
@@ -163,6 +179,25 @@ def doctor(settings: Settings) -> list[tuple[str, str]]:
     else:
         add((OK, "no .env file; using the defaults"))
 
+    from .config import extra_entries
+
+    extras = ()
+    if extra_entries(settings):
+        from .config import ConfigError
+        from .module import ORIGINS, load_extra
+
+        try:
+            extras = load_extra(settings)
+        except ConfigError as e:
+            add((FAIL, str(e)))
+        for m in extras:
+            add(
+                (
+                    WARN,
+                    f"third-party module {m.name} {m.version} from {ORIGINS[m.name]}: runs with full access",
+                )
+            )
+
     pins = _pins()
     for name, module in PINNED.items():
         try:
@@ -178,10 +213,10 @@ def doctor(settings: Settings) -> list[tuple[str, str]]:
     for m in missing_dependencies():
         add((FAIL, f"the installed dependencies lack {m}"))
 
-    files = data_files(settings)
+    files = data_files(settings, extras)
     expected = {"accounts": len(A.MIGRATIONS)}
     skip = set() if settings.accounts else {"accounts"}
-    for m in builtin():
+    for m in builtin() + tuple(extras):
         if not m.enabled(settings):
             skip.update(m.databases(settings) if m.databases else ())
         elif m.schema:

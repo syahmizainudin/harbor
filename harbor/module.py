@@ -65,6 +65,7 @@ class Module:
     name: str
     label: str
     interface: int = INTERFACE
+    version: str = ""  # shown by ``harbor doctor`` and at start-up (third-party modules)
     setting: str | None = None  # the Settings field that turns it on or off (HARBOR_<NAME>)
     settings: tuple[str, ...] = ()  # the Settings fields it owns
     databases: Callable[[Settings], dict[str, Path]] | None = None  # for backup and doctor
@@ -79,6 +80,11 @@ class Module:
     read_only: dict[str, tuple[str, str]] = field(default_factory=dict)  # shown, only set in .env
     apply: Callable[[Core, object, str, object], None] | None = None  # a "now" setting changed
     admin: Callable[[Core, object], object] | None = None  # its part of /api/admin/ (``AdminPart``)
+    # Third-party modules: their own settings, HARBOR_<NAME>_<KEY> -> ``Settings.extra[name][key]``
+    # (key -> (converter(value, var), default)), and a sidebar tab that frames one of their pages.
+    options: dict[str, tuple[Callable[[str, str], object], object]] = field(default_factory=dict)
+    tab: str | None = None  # the page path its tab frames, such as "/notes"
+    tab_perm: str | None = None  # the permission that shows the tab (None: anyone signed in)
     part: str | None = None  # its file in harbor/ui/
     pages: Callable[[], dict[str, bytes]] | None = None
     open: Callable[[Core], object] | None = None  # returns its state; raises StartError
@@ -126,6 +132,96 @@ def after_refusals(
 
 def _when_named(fn, keys):
     return lambda after, perms: fn(after, perms) if any(after.get(k) for k in keys) else None
+
+
+def load_extra(settings: Settings) -> tuple[Module, ...]:
+    """Import the modules named in ``HARBOR_MODULES_EXTRA`` (and nothing else), check each, and
+    read their settings from ``settings.pending`` into ``settings.extra``. Raises ConfigError, with
+    the module named, for anything wrong; a ``HARBOR_`` name in the .env file that no module took
+    is still an unknown setting. Where each came from goes in ``ORIGINS``."""
+    import importlib
+
+    from .config import ConfigError, extra_entries
+
+    extras: list[Module] = []
+    taken = {m.name for m in builtin()} | {"api", "login", "admin", "account", "harbor", "history", "state"}
+    for entry in extra_entries(settings):
+        path, _, attr = entry.partition(":")
+        try:
+            py = importlib.import_module(path)
+        except Exception as e:
+            raise ConfigError(f"HARBOR_MODULES_EXTRA: can't import {path}: {e}") from e
+        m = getattr(py, attr or "MODULE", None)
+        if not isinstance(m, Module):
+            raise ConfigError(f"HARBOR_MODULES_EXTRA: {entry} is not a harbor Module")
+        problems = _extra_problems(m, taken)
+        if problems:
+            raise ConfigError(f"HARBOR_MODULES_EXTRA: module {m.name!r} ({entry}): {'; '.join(problems)}")
+        taken.add(m.name)
+        values = {}
+        for key, (conv, default) in m.options.items():
+            var = f"HARBOR_{m.name.upper()}_{key.upper()}"
+            raw, where = settings.pending.pop(var, (None, None))
+            values[key] = conv(raw, f"{var} ({where})") if raw not in (None, "") else default
+        settings.extra[m.name] = values
+        ORIGINS[m.name] = getattr(py, "__file__", None) or path
+        extras.append(m)
+    left = sorted(var for var, (_, where) in settings.pending.items() if where != "environment")
+    if left:
+        raise ConfigError(f"{settings.source}: unknown setting(s): {', '.join(left)}")
+    return tuple(extras)
+
+
+ORIGINS: dict[str, str] = {}  # third-party module name -> the file it was imported from
+
+
+def _extra_problems(m: Module, taken: set[str]) -> list[str]:
+    """Why a third-party module can't be loaded: it must not reuse or reach into what harbor or
+    another module owns (``docs/modules.md``)."""
+    import re
+
+    out = []
+    if m.interface != INTERFACE:
+        out.append(f"written for module interface {m.interface}, this harbor has {INTERFACE}")
+    if not re.fullmatch(r"[a-z][a-z0-9_]{0,30}", m.name):
+        out.append("its name must be lowercase letters, digits and _")
+    elif m.name in taken:
+        out.append("that name is taken")
+    own = m.name + "."
+    if bad := [p for p, _ in m.permissions if not p.startswith(own)]:
+        out.append(f"permissions must start with {own!r}: {', '.join(bad)}")
+    mine = {p for p, _ in m.permissions}
+    for what, perms in (("grants", [p for ps in m.grants.values() for p in ps]), ("dir_perms", m.dir_perms)):
+        if bad := [p for p in perms if p not in mine]:
+            out.append(f"{what} may only name its own permissions: {', '.join(bad)}")
+    if m.tab_perm and m.tab_perm not in mine:
+        out.append("tab_perm must be one of its own permissions")
+    if m.setting or m.settings or m.editable or m.read_only or m.apply:
+        out.append(
+            "harbor's own settings and Settings tab rows are not for third-party modules (use options)"
+        )
+    if m.part:
+        out.append("it can't add a part to harbor's page; give it a tab that frames its own page")
+    if m.tab and not (m.tab == "/" + m.name or m.tab.startswith(f"/{m.name}/")):
+        out.append(f"its tab must frame a page under /{m.name}")
+    if bad := [k for k in m.after_keys if not k.startswith(m.name)]:
+        out.append(f"after keys must start with its name: {', '.join(bad)}")
+    if m.admin:
+        out.append("Admin page parts are not for third-party modules yet")
+    return out
+
+
+def check_served(m: Module, apis: dict, pages: dict) -> None:
+    """A third-party module serves only under its own name (raises ValueError)."""
+    from .config import ConfigError
+
+    bad = [p for p in apis if not p.startswith(f"/api/{m.name}/")] + [
+        p for p in pages if not (p == "/" + m.name or p.startswith(f"/{m.name}/"))
+    ]
+    if bad:
+        raise ConfigError(
+            f"module {m.name!r} may only serve under /{m.name} and /api/{m.name}/: {', '.join(bad)}"
+        )
 
 
 def builtin() -> tuple[Module, ...]:

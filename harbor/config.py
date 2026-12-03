@@ -117,10 +117,18 @@ class Settings:
     games_port: int = 8768  # the games server, on 127.0.0.1 only: games never run on harbor's port
     games_db: str = ""  # default ~/.local/share/harbor/games.db
     games_scan: bool = True  # rescan the game folders at start-up
+    # Modules from other packages, comma-separated "package.module" or "package.module:ATTR". They
+    # run inside harbor with full access: this list is the only thing that lets one in.
+    modules_extra: str = ""
     source: str | None = None  # the .env file used, for the startup message
     # Settings given explicitly (name -> where: the .env path, "environment" or "command line").
     # Those are locked on the Admin page's Settings tab.
     explicit: dict = field(default_factory=dict, repr=False, compare=False)
+    # Third-party modules' own settings, checked once they are imported: module name -> {key: value}.
+    extra: dict = field(default_factory=dict, repr=False, compare=False)
+    # HARBOR_ names harbor doesn't know, kept for that second pass: var -> (value, where it came from).
+    # Only filled while HARBOR_MODULES_EXTRA is set; otherwise an unknown name stops start-up at once.
+    pending: dict = field(default_factory=dict, repr=False, compare=False)
 
     def page_defaults(self) -> dict:
         """What the page may know. Never includes the key itself."""
@@ -224,6 +232,23 @@ def _text(v: str, name: str) -> str:
     return v
 
 
+_MODULE_ENTRY = re.compile(r"^[A-Za-z_][\w]*(\.[A-Za-z_][\w]*)*(:[A-Za-z_][\w]*)?$")
+
+
+def _modules(v: str, name: str) -> str:
+    entries = [e.strip() for e in v.split(",") if e.strip()]
+    bad = [e for e in entries if not _MODULE_ENTRY.match(e)]
+    if bad:
+        raise ConfigError(
+            f"{name}: not a Python module path: {', '.join(bad)} (use package.module or package.module:ATTR)"
+        )
+    return ",".join(entries)
+
+
+def extra_entries(s: Settings) -> list[str]:
+    return [e for e in s.modules_extra.split(",") if e]
+
+
 VARS = {
     "port": ("HARBOR_PORT", _int(1, 65535)),
     "quality": ("HARBOR_QUALITY", _int(1, 100)),
@@ -265,6 +290,7 @@ VARS = {
     "download": ("HARBOR_DOWNLOAD", _bool),
     "library": ("HARBOR_LIBRARY", _bool),
     "games": ("HARBOR_GAMES", _bool),
+    "modules_extra": ("HARBOR_MODULES_EXTRA", _modules),
     "games_port": ("HARBOR_GAMES_PORT", _int(1, 65535)),
     "games_db": ("HARBOR_GAMES_DB", _text),
     "games_scan": ("HARBOR_GAMES_SCAN", _bool),
@@ -328,7 +354,8 @@ def load_settings(
     path = find_env_file(env_file, environ)
     file_values = parse_env(path.read_text(encoding="utf-8"), str(path)) if path else {}
     unknown = sorted(k for k in file_values if k.startswith("HARBOR_") and k not in _known_vars())
-    if unknown:
+    extra = any(layer.get("HARBOR_MODULES_EXTRA", "").strip() for layer in (file_values, environ))
+    if unknown and not extra:
         raise ConfigError(f"{path}: unknown setting(s): {', '.join(unknown)}")
 
     s = Settings(source=str(path) if path else None)
@@ -341,6 +368,11 @@ def load_settings(
         if value is not None:
             setattr(s, name, value)
             s.explicit[name] = "command line"
+    if extra:  # the allow-listed modules check these (``module.load_extra``); what's left stops start-up
+        for layer, label in ((file_values, str(path)), (environ, "environment")):
+            for var, value in layer.items():
+                if var.startswith("HARBOR_") and var not in _known_vars():
+                    s.pending[var] = (value, label)
     return s
 
 

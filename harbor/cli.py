@@ -224,6 +224,24 @@ def cmd_ui(args) -> int:
     except (ConfigError, OSError) as e:
         print(f"harbor: {e}", file=sys.stderr)
         return 2
+    from .module import load_extra
+
+    try:
+        extras = load_extra(settings)  # HARBOR_MODULES_EXTRA: imported only when named there
+    except ConfigError as e:
+        print(f"harbor: {e}", file=sys.stderr)
+        return 2
+    if extras:
+        from .accounts import register_modules
+        from .module import ORIGINS
+
+        register_modules(extras)
+        for m in extras:
+            print(
+                f"harbor: third-party module {m.name} {m.version} from {ORIGINS[m.name]}"
+                " (runs with full access)",
+                flush=True,
+            )
     problems = check_reach(settings)
     if problems:
         for problem in problems:
@@ -285,7 +303,7 @@ def cmd_ui(args) -> int:
         core.events.on("games.unpacked", 0, games_unpacked, "harbor")
         if accounts.first_admin() is None:
             print("harbor: no admin account yet. Run: harbor user add NAME --admin", flush=True)
-    modules = loaded(settings)
+    modules = loaded(settings) + extras
     if not modules:
         print(
             "harbor: every module is off (HARBOR_CONVERT, _DOWNLOAD, _LIBRARY, _GAMES); nothing to serve",
