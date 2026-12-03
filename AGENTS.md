@@ -33,6 +33,7 @@ Both are dependencies in `pyproject.toml`, pinned by git tag.
 | `docs/design.md` | How harbor looks (colours, layout, the shared pieces, words) and how a request flows; follow it for new features |
 | `docs/plan-site-credentials.md` | The design for saved sign-in details per site (agreed, not built) |
 | `docs/plan-games.md` | The plan for the RPG Maker MV/MZ library and player (`rpgm-shelf`, a separate public tool; phases 1, 2 and MZ built), phase by phase |
+| `docs/plan-modules.md` | The plan for turning harbor into a core with modules (Convert, Download, Library, Games, third-party ones), events between modules, phase by phase; nothing built yet |
 | `harbor/extension.py` | The Chrome extension's fixed ID and origin |
 | `extension/` | The Chrome extension (Manifest V3): `background.js` (menus, badge), `popup.*`, `harbor.js` (talks to harbor), icons rendered from the logo |
 | `ecosystem.config.cjs` | pm2 config that keeps harbor running |
