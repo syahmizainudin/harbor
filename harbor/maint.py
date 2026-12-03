@@ -192,6 +192,8 @@ def doctor(settings: Settings) -> list[tuple[str, str]]:
     for label in [k for k in files if k != "saved jobs"]:
         path = files[label]
         if label in skip:
+            if label != "accounts" and path.is_file():  # kept for when the module is back on
+                add((OK, f"{label} database {path} is kept; its module is off"))
             continue
         if not path.is_file():
             add((OK, f"{label} database not created yet ({path})"))
@@ -224,7 +226,7 @@ def doctor(settings: Settings) -> list[tuple[str, str]]:
             add((OK, f"site key secret {secret}"))
 
     lib = files["library"]
-    if lib.is_file():
+    if settings.library and lib.is_file():
         try:
             with _ro(lib) as c:
                 roots = [r[0] for r in c.execute("SELECT path FROM roots ORDER BY path")]

@@ -317,7 +317,12 @@ USER_PAGE_PREFS = (
 class HarborAPI:
     """Page defaults from settings, at /api/harbor/ (state only; no actions)."""
 
-    def __init__(self, settings: Settings, notes: list[str] | None = None, guests: bool = False):
+    def __init__(
+        self, settings: Settings, notes: list[str] | None = None, guests: bool = False, modules=None
+    ):
+        """``modules``: the names of the modules that are on (``harbor.modules``; the Chrome
+        extension reads it). Not for guests: the page tells them apart by their state keys."""
+        self.modules = list(modules) if modules is not None else None
         self.settings = settings
         self.notes = notes if notes is not None else []  # the same list: the CLI fills it after start
         self.guests = guests  # accounts are on: no current user is a signed-out visitor
@@ -339,7 +344,10 @@ class HarborAPI:
         if user:  # the signed-in user's own defaults win over the .env ones
             prefs = user.get("prefs", {})
             defaults.update({k: prefs[k] for k in USER_PAGE_PREFS if k in prefs})
-        return {"harbor": {"version": __version__, **defaults, "notes": self.notes}}
+        out = {"version": __version__, **defaults, "notes": self.notes}
+        if self.modules is not None:
+            out["modules"] = self.modules
+        return {"harbor": out}
 
     def post(self, action: str, body: dict) -> tuple[int, dict]:
         return 404, {"error": "not found"}
@@ -559,7 +567,7 @@ def serve_modules(port: int, core, opened: list) -> ThreadingHTTPServer:
             apis.update(m.apis(core, state))
         if m.pages:
             pages.update(m.pages())
-    apis["/api/harbor/"] = HarborAPI(settings, core.notes, core.guests)
+    apis["/api/harbor/"] = HarborAPI(settings, core.notes, core.guests, [m.name for m, _ in opened])
     if core.history is not None:
         from .history import HistoryAPI
 

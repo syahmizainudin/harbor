@@ -15,7 +15,7 @@ import webbrowser
 
 from . import __version__
 from .accounts import Accounts, default_accounts_db
-from .config import ConfigError, check_reach, host_list, load_settings
+from .config import ConfigError, check_reach, host_list, load_settings, watch_list
 from .app import missing_dependencies
 from .history import History, default_history_db
 from .perms import JobOwners
@@ -232,7 +232,7 @@ def cmd_ui(args) -> int:
         return 2
 
     from .events import Events
-    from .module import Core, StartError, loaded, open_all, start_all, stop_all
+    from .module import Core, StartError, builtin, loaded, off_after_keys, open_all, start_all, stop_all
 
     notes: list[str] = []  # restore notes, shown on the page
     accounts = site_keys = None
@@ -286,6 +286,20 @@ def cmd_ui(args) -> int:
         if accounts.first_admin() is None:
             print("harbor: no admin account yet. Run: harbor user add NAME --admin", flush=True)
     modules = loaded(settings)
+    if not modules:
+        print(
+            "harbor: every module is off (HARBOR_CONVERT, _DOWNLOAD, _LIBRARY, _GAMES); nothing to serve",
+            file=sys.stderr,
+        )
+        history.close()
+        if accounts:
+            accounts.close()
+        return 2
+    for m in builtin():
+        if m not in modules:
+            print(f"harbor: {m.label} is off (HARBOR_{(m.setting or m.name).upper()})", flush=True)
+    if watch_list(settings) and not settings.convert:
+        notes.append("Not watching folders: Convert is off (HARBOR_CONVERT)")
     if accounts is not None:
         for label, role, perms in accounts.grant_new_modules(modules):  # once, on a module's first load
             print(f"harbor: {label} gave the {role} role: {', '.join(perms)}", flush=True)
@@ -297,7 +311,9 @@ def cmd_ui(args) -> int:
         if accounts:
             accounts.close()
         return 2
-    store.attach(core.states["convert"].queue, core.states["download"].queue, owners)
+    queue = {name: getattr(core.states.get(name), "queue", None) for name in ("convert", "download")}
+    store.attach(queue["convert"], queue["download"], owners)  # None for a module that is off
+    store.off = off_after_keys(settings)
 
     def close_all(save: bool) -> None:
         """Stop everything in order (``module.stop_all``). ``save=False`` keeps the last run's saved jobs."""
@@ -313,7 +329,7 @@ def cmd_ui(args) -> int:
         if accounts:
             accounts.close()
         return 2
-    notes[:] = store.restore(settings.api_key) if settings.restore else []
+    notes[:0] = store.restore(settings.api_key) if settings.restore else []  # before the start-up notes
     start_all(core, opened)  # library scan, watch folders: after restoring saved jobs
     for note in notes:
         print(f"harbor: {note}", flush=True)

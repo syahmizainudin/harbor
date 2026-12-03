@@ -267,6 +267,14 @@ The file is plain `KEY=value` lines. `#` starts a comment, values may be quoted,
 
 With accounts, each user's own defaults win over these values. Without accounts, values in the file fill the Download tab's fields only when this browser hasn't remembered its own value. To go back to the file's values, clear the site's data in the browser.
 
+### Turning parts of harbor off
+
+Each part of harbor is a module you can turn off in `.env`: `HARBOR_CONVERT`, `HARBOR_DOWNLOAD`, `HARBOR_LIBRARY` and `HARBOR_GAMES` (all `true` by default). With `HARBOR_CONVERT=false HARBOR_DOWNLOAD=false HARBOR_GAMES=false`, for example, harbor is only a library reader.
+
+- A part that is off has no tab, and nothing offers it: with Convert off, the Download tab's **Then** choice is only *Keep the file*, and the Chrome extension hides its convert box.
+- Nothing is deleted. Its unfinished jobs wait in the saved-jobs file (harbor says how many at start-up), its database stays, and roles keep its permissions, though the Admin page doesn't show them while it's off. Turned back on, it carries on where it was.
+- Harbor won't start with every part off.
+
 ### Changing settings on the Admin page
 
 With accounts, someone with the `settings.manage` permission (Admin has it) can change about twenty settings on the Admin page's **Settings** tab: the Convert and Download defaults, downloads and conversions at once, retries, the speed limit and hours, taking turns between sites, watch folders, and how long sign-ins, history and the audit log last.

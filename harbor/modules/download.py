@@ -86,6 +86,7 @@ def _open(core) -> State:
 
 def _apis(core, st: State) -> dict:
     from ..app import EnvKeyDownloadAPI
+    from ..module import after_refusals
     from ..perms import GuardedQueueAPI
 
     api = GuardedQueueAPI(
@@ -94,7 +95,8 @@ def _apis(core, st: State) -> dict:
         NAME,
         core.owners,
         core.guests,
-        core.accounts,  # every module's after checks, on or off: a permission is refused first
+        core.accounts,
+        after_refusals(core.modules),  # an off module's check runs only when the after names it
     )
     return {"/api/download/": AddAnswerAPI(api, core.events)}
 
@@ -195,7 +197,9 @@ def _module():
     return Module(
         name=NAME,
         label="Download",
+        setting="download",
         settings=(
+            "download",
             "download_dir",
             "auth_mode",
             "auth_name",

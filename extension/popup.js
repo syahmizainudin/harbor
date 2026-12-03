@@ -1,4 +1,4 @@
-import { ARCHIVE_RE, DEFAULT_URL, activeCounts, send, settings, state } from "./harbor.js";
+import { ARCHIVE_RE, DEFAULT_URL, activeCounts, moduleOn, send, settings, state } from "./harbor.js";
 
 const $ = id => document.getElementById(id);
 let pageLinks = [];
@@ -17,17 +17,20 @@ async function showStatus() {
       `<span class="chip">downloads <b>${c.downloads}</b></span><span class="chip">conversions <b>${c.conversions}</b></span>` +
       (st.downloads_paused || st.paused ? `<span class="chip"><b>paused</b></span>` : "");
     const rows = [
-      ...st.downloads.filter(j => j.state === "running" || j.state === "queued").map(j => ({
+      ...(st.downloads || []).filter(j => j.state === "running" || j.state === "queued").map(j => ({
         name: j.name, info: j.state === "running" ? (j.total ? Math.round(100 * j.done / j.total) + "%" : "downloading") : "queued",
       })),
-      ...st.jobs.filter(j => j.state === "running" || j.state === "queued").map(j => ({
+      ...(st.jobs || []).filter(j => j.state === "running" || j.state === "queued").map(j => ({
         name: j.name, info: j.state === "running" ? `converting ${j.done}/${j.total}` : "to convert",
       })),
     ].slice(0, 5);
     $("active").innerHTML = rows.map(r => `<li><span>${esc(r.name)}</span><span>${esc(r.info)}</span></li>`).join("");
     $("dest").placeholder = st.harbor?.download_dir ? `Harbor's default: ${st.harbor.download_dir}` : "Required: Harbor has no default folder";
     showPresets(st.harbor?.download_presets || []);
-    $("sendTab").disabled = false;
+    $("convertRow").hidden = !moduleOn(st, "convert");
+    const downloads = moduleOn(st, "download");
+    $("sendTab").disabled = !downloads;
+    if (!downloads) say("Downloads are off on this Harbor (HARBOR_DOWNLOAD).", "err");
   } catch (e) {
     $("status").textContent = e.signedOut ? "Not signed in" : "Not running";
     $("status").className = "status bad";

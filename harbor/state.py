@@ -44,10 +44,17 @@ class QueueStore:
         self._sched = threading.Lock()  # ``_dirty`` and ``_timer``; never held while saving
         self._dirty = False
         self._timer: threading.Timer | None = None
-        self._queues: tuple[JobQueue, DownloadQueue] | None = None
+        self._queues: tuple[JobQueue | None, DownloadQueue | None] | None = None
         self.owners = None  # perms.JobOwners: who queued each job, kept across restarts
+        # Saved jobs of a queue whose module is off: kept as they were and written back on every
+        # save, so turning the module off for a while never loses them.
+        self._parked: dict[str, list] = {"convert": [], "downloads": []}
+        self.off: dict[str, str] = {}  # ``after`` key -> why it can't be used (``module.off_after_keys``)
 
-    def attach(self, convert_queue: JobQueue, download_queue: DownloadQueue, owners=None) -> None:
+    def attach(
+        self, convert_queue: JobQueue | None, download_queue: DownloadQueue | None, owners=None
+    ) -> None:
+        """``None`` for a queue whose module is off."""
         self._queues = (convert_queue, download_queue)
         self.owners = owners
 
@@ -111,6 +118,15 @@ class QueueStore:
 
     def snapshot(self) -> dict:
         cq, dq = self._queues
+        if cq is None or dq is None:
+            full = self._snapshot(cq, dq)
+            for key, queue in (("convert", cq), ("downloads", dq)):
+                if queue is None:
+                    full[key] = list(self._parked[key])
+            return full
+        return self._snapshot(cq, dq)
+
+    def _snapshot(self, cq, dq) -> dict:
         return {
             "format": FORMAT,
             "convert": [
@@ -122,7 +138,7 @@ class QueueStore:
                     "method": j.method,
                     "owner": self._owner("convert", j.id),
                 }
-                for j in cq.jobs()
+                for j in (cq.jobs() if cq is not None else ())
                 if j.state in ACTIVE
             ],
             "downloads": [
@@ -137,7 +153,7 @@ class QueueStore:
                     "auth_ref": getattr(j, "auth_ref", ""),  # "auto": the key is picked again at each try
                     "owner": self._owner("download", j.id),
                 }
-                for j in dq.jobs()
+                for j in (dq.jobs() if dq is not None else ())
                 if j.state in ACTIVE
             ],
         }
@@ -190,7 +206,15 @@ class QueueStore:
     def _restore_jobs(self, data: dict, api_key: str, notes: list[str]) -> int:
         cq, dq = self._queues
         restored = 0
-        for c in data.get("convert", []):
+        for key, queue, what, setting in (
+            ("convert", cq, "conversion", "HARBOR_CONVERT"),
+            ("downloads", dq, "download", "HARBOR_DOWNLOAD"),
+        ):
+            if queue is None and data.get(key):
+                self._parked[key] = list(data[key])
+                n = len(data[key])
+                notes.append(f"{n} saved {what}(s) wait until {setting} is on again")
+        for c in data.get("convert", []) if cq is not None else ():
             try:
                 added, _ = cq.add(
                     [c["path"]],
@@ -204,6 +228,8 @@ class QueueStore:
                 self._set_owner("convert", added, c.get("owner"))
             except (KeyError, TypeError, ValueError, OSError) as e:
                 notes.append(f"not restored: conversion of {c.get('path', '?')}: {e}")
+        if dq is None:
+            return restored
         lanes = {x.name for x in dq.lanes()}
         for d in data.get("downloads", []):
             try:
@@ -223,6 +249,10 @@ class QueueStore:
                 ref = d.get("auth_ref") or ""
                 # Owner recorded during the add: a saved site key is picked for the owner at once.
                 after = d.get("after") or {}
+                for key, why in self.off.items():  # a module that is off since: only save the file
+                    if after.get(key):
+                        after = {k: v for k, v in after.items() if k != key}
+                        notes.append(f"{d['url']}: {why}; the file will only be saved")
                 with self._adding("download", dq, d.get("owner")):
                     try:
                         added, _ = dq.add(

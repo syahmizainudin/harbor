@@ -169,7 +169,9 @@ def _module():
     return Module(
         name=NAME,
         label="Convert",
+        setting="convert",
         settings=(
+            "convert",
             "quality",
             "method",
             "delete_original",
@@ -179,7 +181,7 @@ def _module():
             "watch_poll",
             "watch_delete_original",
         ),
-        after_keys=("convert", "quality", "delete_original", "method"),
+        after_keys=("convert",),  # only "convert" asks for it: quality and the rest are always sent
         permissions=(
             ("convert", "Convert archives"),
             ("delete_original", "Delete the original .zip after converting"),

@@ -105,10 +105,27 @@ class AdminPart:
         return 404, {"error": "not found"}
 
 
-def after_refusals(modules: tuple[Module, ...] | None = None) -> list[Callable[[dict, set], str | None]]:
-    """The modules' checks of who may ask for what in a download's ``after``, in priority order."""
-    mods = builtin() if modules is None else modules
-    return [fn for _, fn in sorted((m.after_refusal for m in mods if m.after_refusal), key=lambda x: x[0])]
+def after_refusals(
+    loaded_modules: tuple[Module, ...] | None = None,
+) -> list[Callable[[dict, set], str | None]]:
+    """The modules' checks of who may ask for what in a download's ``after``, in priority order.
+    A loaded module's check always runs. One that is off (not in ``loaded_modules``) runs only
+    when the ``after`` names it (one of its ``after_keys``), so a missing permission is still a
+    403 before "<module> is off" is a 400, and nobody is refused for what won't happen."""
+    on = {m.name for m in (builtin() if loaded_modules is None else loaded_modules)}
+    checks = []
+    for m in builtin() + tuple(m for m in loaded_modules or () if m not in builtin()):
+        if not m.after_refusal:
+            continue
+        priority, fn = m.after_refusal
+        if m.name not in on:
+            fn = _when_named(fn, m.after_keys)
+        checks.append((priority, fn))
+    return [fn for _, fn in sorted(checks, key=lambda x: x[0])]
+
+
+def _when_named(fn, keys):
+    return lambda after, perms: fn(after, perms) if any(after.get(k) for k in keys) else None
 
 
 def builtin() -> tuple[Module, ...]:

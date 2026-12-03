@@ -38,6 +38,7 @@
   .links .url { color: var(--muted); font-size: 11px; overflow-wrap: anywhere; }
   h2 label { text-transform: none; letter-spacing: 0; font-weight: 400; display: flex; gap: 4px; align-items: center; }
   .row { display: flex; gap: 8px; align-items: center; margin-top: 8px; flex-wrap: wrap; }
+  [hidden] { display: none !important; }
   .grow { flex: 1; }
   .muted { color: var(--muted); font-size: 12px; }
   .msg { min-height: 1.3em; font-size: 12px; margin-top: 6px; }
@@ -87,7 +88,7 @@
     <label>Harbor address <input type="text" id="harborUrl" placeholder="http://localhost:8765"></label>
     <label>Token <input type="password" id="token" placeholder="hbt_… from Harbor → Account" autocomplete="off"></label>
     <label>Save to folder <input type="text" id="dest" placeholder="Harbor's default"></label>
-    <label class="row" style="margin-top:8px"><input type="checkbox" id="convert"> Convert .zip / .cbz downloads to WebP .cbz</label>
+    <label class="row" id="convertRow" style="margin-top:8px"><input type="checkbox" id="convert"> Convert .zip / .cbz downloads to WebP .cbz</label>
     <div class="muted" style="margin-top:6px">The API key, quality and delete settings come from Harbor (its .env and Convert tab defaults). A preset, made in Harbor's Download tab, replaces the folder, convert, quality and delete settings.</div>
   </details>
 </section>

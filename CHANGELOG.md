@@ -2,6 +2,13 @@
 
 Each release has a `## <version>` section. The release pipeline publishes that section as the GitHub release notes, and refuses to release a version without one.
 
+## Unreleased
+
+- **Harbor is now a core with modules**: Convert, Download, Library and Games ([plan](docs/plan-modules.md)). Nothing changes when all four are on. Inside, the hand-offs between them (a download converted, unpacked into Games or added to the library) are events, and each module declares its settings, permissions, Admin page parts and start-up and shutdown steps.
+- **Each module can be turned off**: `HARBOR_CONVERT`, `HARBOR_DOWNLOAD` and `HARBOR_LIBRARY`, like `HARBOR_GAMES`. Its tab is hidden, and its saved jobs, database and role permissions are kept for when it's back on. Harbor won't start with every module off.
+- The Chrome extension (0.3.4) asks for conversion only while Convert is on, and says so when downloads are off.
+- Accounts database migration 12 (`module_seen`): a new module's default role permissions are given once, the first time it loads.
+
 ## 0.2.13
 
 Pins rpgm-shelf 0.4.0 (cbz-webp 0.5.1, dl-queue 0.6.2 and cbz-shelf 0.6.0 unchanged).

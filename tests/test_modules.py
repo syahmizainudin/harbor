@@ -1,8 +1,11 @@
 """Modules and the events between them (docs/plan-modules.md)."""
 
 import contextlib
+import http.client
 import io
+import json
 import tempfile
+import threading
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -275,6 +278,81 @@ class FirstLoadTests(unittest.TestCase):
         for m in module.builtin():
             for perms_ in m.grants.values():
                 self.assertLessEqual(set(perms_), {p for p, _ in m.permissions}, m.name)
+
+
+class ConvertOffTests(unittest.TestCase):
+    def test_after_rules(self):
+        s = Settings(convert=False)
+        self.assertEqual(module.off_after_keys(s), {"convert": "Convert is off (HARBOR_CONVERT)"})
+        check = after_checker(Events(), module.off_after_keys(s))
+        self.assertEqual(check({"quality": 80, "method": 4, "delete_original": True}), {})  # always sent
+        with self.assertRaises(ValueError) as cm:
+            check({"convert": True})
+        self.assertIn("Convert is off", str(cm.exception))
+        checks = module.after_refusals(module.loaded(s))
+        nobody = set()
+        self.assertEqual([c({}, nobody) for c in checks], [None, None])  # nothing to convert: no refusal
+        self.assertIn("convert", next(r for c in checks if (r := c({"convert": True}, nobody))))
+        self.assertIn("Games", next(r for c in checks if (r := c({"games": {"root": 1}}, nobody))))
+
+
+class LibraryOnlyTests(unittest.TestCase):
+    """A harbor with only the Library (HARBOR_CONVERT, _DOWNLOAD and _GAMES off)."""
+
+    def setUp(self):
+        from cbzshelf.library import Library
+
+        from harbor.app import serve_modules
+        from harbor.modules import library
+        from harbor.perms import JobOwners
+
+        self.tmp = tempfile.TemporaryDirectory()
+        self.lib = Library(Path(self.tmp.name) / "lib.db", Path(self.tmp.name) / "thumbs")
+        core = module.Core(Settings(convert=False, download=False, games=False), Events(), JobOwners())
+        core.modules = (library.MODULE,)
+        core.states["library"] = self.lib
+        self.server = serve_modules(0, core, [(library.MODULE, self.lib)])
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+
+    def tearDown(self):
+        self.server.shutdown()
+        self.server.server_close()
+        self.lib.close()
+        self.tmp.cleanup()
+
+    def req(self, method, path, body=None):
+        port = self.server.server_address[1]
+        conn = http.client.HTTPConnection("127.0.0.1", port, timeout=10)
+        headers = {"Content-Type": "application/json", "Origin": f"http://127.0.0.1:{port}"} if body else {}
+        conn.request(method, path, json.dumps(body) if body else None, headers)
+        resp = conn.getresponse()
+        data = resp.read()
+        conn.close()
+        return resp.status, data
+
+    def test_only_the_library_is_served(self):
+        status, data = self.req("GET", "/api/state")
+        self.assertEqual(status, 200)
+        st = json.loads(data)
+        for key in ("jobs", "downloads", "defaults", "games_can"):
+            self.assertNotIn(key, st)
+        self.assertIn("library_can", st)
+        self.assertEqual(self.req("GET", "/library")[0], 200)
+        self.assertEqual(self.req("GET", "/games")[0], 404)
+        self.assertEqual(
+            self.req("POST", "/api/download/add", {"urls": ["http://127.0.0.1:1/a.zip"]})[0], 404
+        )
+        self.assertEqual(self.req("POST", "/api/add", {"paths": ["/x.zip"]})[0], 404)
+        self.assertEqual(self.req("GET", "/")[0], 200)  # the page, which hides the missing tabs
+        self.assertEqual(st["harbor"]["modules"], ["library"])  # for the Chrome extension
+
+    def test_permissions_shown_and_folder_picker(self):
+        names = [p for p, _ in accounts.permissions((module.builtin()[0],))]
+        self.assertNotIn("convert", names)
+        self.assertNotIn("download.lanes", names)
+        self.assertIn("library.manage", names)
+        self.assertTrue(perms.may_browse_folders({"perms": ["library.manage"]}, {"library.manage"}))
+        self.assertFalse(perms.may_browse_folders({"perms": ["convert"]}, {"library.manage"}))
 
 
 if __name__ == "__main__":

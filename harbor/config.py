@@ -110,6 +110,9 @@ class Settings:
     watch_dirs: str = ""  # folders whose new archives are converted on their own, ";"-separated
     watch_delete_original: bool = False  # never follows HARBOR_DELETE_ORIGINAL: nobody reviews these
     watch_poll: int = 30  # seconds between checks of the watch folders
+    convert: bool = True  # the Convert module: the convert queue, its tab and watch folders
+    download: bool = True  # the Download module: the download queue and its tab
+    library: bool = True  # the Library module: cbz-shelf's library, its tab and the reader apps' feed
     games: bool = True  # the Games tab (rpgm-shelf) and its games server
     games_port: int = 8768  # the games server, on 127.0.0.1 only: games never run on harbor's port
     games_db: str = ""  # default ~/.local/share/harbor/games.db
@@ -258,6 +261,9 @@ VARS = {
     "watch_dirs": ("HARBOR_WATCH_DIRS", _text),
     "watch_delete_original": ("HARBOR_WATCH_DELETE_ORIGINAL", _bool),
     "watch_poll": ("HARBOR_WATCH_POLL", _int(5, 3600)),
+    "convert": ("HARBOR_CONVERT", _bool),
+    "download": ("HARBOR_DOWNLOAD", _bool),
+    "library": ("HARBOR_LIBRARY", _bool),
     "games": ("HARBOR_GAMES", _bool),
     "games_port": ("HARBOR_GAMES_PORT", _int(1, 65535)),
     "games_db": ("HARBOR_GAMES_DB", _text),

@@ -131,7 +131,7 @@ function applyHarborDefaults(h) {
     $("dest").value = h.download_dir || "";
     $("authMode").value = h.auth_mode || "bearer";
     $("authName").value = h.auth_name || "";
-    $("dlThen").value = h.convert_downloads !== false && has("convert") ? "convert" : "keep";
+    $("dlThen").value = h.convert_downloads !== false && has("convert") && convertOn ? "convert" : "keep";
   } else {
     // .env values fill fields this browser hasn't remembered its own value for.
     if (store.get("dest") === null && h.download_dir) $("dest").value = h.download_dir;
@@ -174,7 +174,7 @@ function renderGamesRoots(st) {
   if (list.some(r => String(r.id) === keep)) $("dlGamesRoot").value = keep;
   const opt = $("dlThen").querySelector('option[value="games"]');
   opt.hidden = opt.disabled = !list.length;
-  if (!list.length && $("dlThen").value === "games") $("dlThen").value = has("convert") ? "convert" : "keep";
+  if (!list.length && $("dlThen").value === "games") $("dlThen").value = has("convert") && convertOn ? "convert" : "keep";
   convertNote();
 }
 // What happens after a download: the chosen preset's convert settings, else the Convert tab's.
@@ -344,7 +344,7 @@ function renderDownloads(st) {
   setText($("badge-download"), (c.queued || 0) + (c.running || 0) || "");
 
   if (!jobs.length) { setHTML($("dlRows"), `<tr><td colspan="5" class="empty">No downloads yet.</td></tr>`); return; }
-  const convById = Object.fromEntries(st.jobs.map(j => [j.id, j]));
+  const convById = Object.fromEntries((st.jobs || []).map(j => [j.id, j]));
   setHTML($("dlRows"), jobs.map(j => {
     let prog = "";
     if (j.state === "running") {

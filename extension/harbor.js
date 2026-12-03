@@ -40,12 +40,17 @@ async function call(path, body) {
 
 export const state = () => call("/api/state");
 
+/** Whether one of Harbor's modules is on (HARBOR_CONVERT, _DOWNLOAD, _LIBRARY, _GAMES). A Harbor
+ * from before modules sends no list: everything is on. */
+export const moduleOn = (st, name) => !Array.isArray(st.harbor?.modules) || st.harbor.modules.includes(name);
+
 /** Queue URLs in Harbor's download queue, with the chosen preset (made in Harbor's Download tab)
  * or Harbor's own defaults. Returns {added, duplicates}. */
 export async function send(urls) {
   urls = [...new Set(urls.filter(u => /^https?:\/\//i.test(u)))];
   if (!urls.length) throw new Error("No http(s) links to send");
   const [st, s] = await Promise.all([state(), settings()]);
+  if (!moduleOn(st, "download")) throw new Error("Downloads are off on this Harbor (HARBOR_DOWNLOAD)");
   const h = st.harbor || {};
   let p = {};
   if (s.preset) {
@@ -73,7 +78,7 @@ export async function send(urls) {
 export function afterFor(p, s, st) {
   const h = st.harbor || {};
   const a = {
-    convert: p.convert ?? s.convert,
+    convert: (p.convert ?? s.convert) && moduleOn(st, "convert"),  // never asked for while Convert is off
     quality: p.quality ?? st.defaults?.quality ?? 80,
     method: p.method ?? st.defaults?.method ?? 4,
     delete_original: p.delete_original ?? h.delete_original ?? true,
@@ -85,5 +90,5 @@ export function afterFor(p, s, st) {
 /** Active (queued or running) counts. */
 export function activeCounts(st) {
   const active = j => j.state === "queued" || j.state === "running";
-  return { downloads: st.downloads.filter(active).length, conversions: st.jobs.filter(active).length };
+  return { downloads: (st.downloads || []).filter(active).length, conversions: (st.jobs || []).filter(active).length };
 }

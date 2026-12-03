@@ -179,7 +179,8 @@ def _module():
     return Module(
         name=NAME,
         label="Library",
-        settings=("library_db", "library_scan"),
+        setting="library",
+        settings=("library", "library_db", "library_scan"),
         databases=_databases,
         schema=_schema,
         permissions=(

@@ -237,5 +237,84 @@ class StoreTests(unittest.TestCase):
         self.assertEqual(store.restore(), [])
 
 
+class ModuleOffTests(unittest.TestCase):
+    """A queue whose module is off (HARBOR_CONVERT / HARBOR_DOWNLOAD=false): its saved jobs wait."""
+
+    setUp, tearDown, start, stop, saved = (
+        StoreTests.setUp,
+        StoreTests.tearDown,
+        StoreTests.start,
+        StoreTests.stop,
+        StoreTests.saved,
+    )
+
+    def bare(self, convert=True):
+        """Paused queues with no store of their own; ``convert=False``: no Convert module, as with
+        HARBOR_CONVERT=false (the download queue alone, and no convert queue)."""
+        if convert:
+            cq, dq = build(jobs=1, image_threads=1, downloads=1, timeout=10, retries=0)
+        else:
+            from harbor.events import Events
+            from harbor.modules import download
+
+            cq, dq = (
+                None,
+                download.make_queue(
+                    Events(),
+                    workers=1,
+                    timeout=10,
+                    retries=0,
+                    off={"convert": "Convert is off (HARBOR_CONVERT)"},
+                ),
+            )
+        self.queues += [q for q in (dq, cq) if q is not None]
+        for q in (cq, dq):
+            if q is not None:
+                q.set_paused(True)
+        return cq, dq
+
+    def test_saved_jobs_wait_for_their_module(self):
+        store, cq, dq = self.start()
+        make_zip(self.dir / "A.zip", comic_entries())
+        cq.add([self.dir / "A.zip"], 70, delete_original=False)
+        dq.add([self.files_server.base + "/files/x.zip"], self.dir, after={"convert": False})
+        self.stop(store, cq, dq)
+        saved = self.saved()
+
+        off = QueueStore(self.state_file)  # Convert off: no convert queue
+        self.stores.append(off)
+        _, dq2 = self.bare(convert=False)
+        off.attach(None, dq2)
+        notes = off.restore()
+        self.assertIn("1 saved conversion(s) wait until HARBOR_CONVERT is on again", notes)
+        self.assertEqual(len(dq2.jobs()), 1)
+        off.save()
+        self.assertEqual(self.saved()["convert"], saved["convert"])  # written back as it was
+        off.enabled = False
+
+        both = QueueStore(self.state_file)  # on again: the conversion comes back
+        self.stores.append(both)
+        cq3, dq3 = self.bare()
+        both.attach(cq3, dq3)
+        both.restore()
+        self.assertEqual([j.path for j in cq3.jobs()], [str(self.dir / "A.zip")])
+
+    def test_download_asking_for_a_module_that_is_off_is_only_saved(self):
+        store, cq, dq = self.start()
+        dq.add([self.files_server.base + "/files/x.zip"], self.dir, after={"convert": True, "quality": 70})
+        self.stop(store, cq, dq)
+        again = QueueStore(self.state_file)
+        self.stores.append(again)
+        _, dq2 = self.bare(convert=False)
+        again.attach(None, dq2)
+        again.off = {"convert": "Convert is off (HARBOR_CONVERT)"}
+        notes = again.restore()
+        self.assertTrue(
+            any("Convert is off (HARBOR_CONVERT); the file will only be saved" in n for n in notes)
+        )
+        (job,) = dq2.jobs()
+        self.assertFalse(job.after.get("convert"))
+
+
 if __name__ == "__main__":
     unittest.main()
