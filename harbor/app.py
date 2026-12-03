@@ -540,6 +540,7 @@ def serve_harbor(
         opened.append((games_mod.MODULE, games_mod.State(*games)))
     for m, state in opened:
         core.states[m.name] = state
+    core.modules = tuple(m for m, _ in opened)
     return serve_modules(port, core, opened)
 
 
@@ -567,12 +568,16 @@ def serve_modules(port: int, core, opened: list) -> ThreadingHTTPServer:
     if accounts is not None:
         from .livesettings import LiveSettings
 
-        convert_st, download_st = core.states.get("convert"), core.states.get("download")
-        download_queue = download_st.queue if download_st else None
-        defaults = convert_st.defaults if convert_st else {}
+        appliers = {
+            name: (lambda n, v, m=m, st=st: m.apply(core, st, n, v))
+            for m, st in opened
+            if m.apply
+            for name in m.editable
+        }
+        live = LiveSettings(settings, accounts, core.history, [m for m, _ in opened], appliers)
+        parts = [m.admin(core, st) for m, st in opened if m.admin]
         apis["/api/account/"] = AccountAPI(accounts, core.site_keys)
-        live = LiveSettings(settings, accounts, defaults, download_queue, core.history)
-        apis["/api/admin/"] = AdminAPI(accounts, core.states.get("library"), download_queue, live)
+        apis["/api/admin/"] = AdminAPI(accounts, live, parts)
         pages["/login"] = LOGIN_HTML
         auth = HarborSignIn(accounts, {p for m, _ in opened for p in m.dir_perms})
     server = serve(

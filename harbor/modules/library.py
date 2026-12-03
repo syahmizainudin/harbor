@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import ClassVar
 
 from cbzwebp.jobqueue import DONE
 
@@ -112,6 +113,66 @@ def _stop(core, library) -> None:
     library.close()  # last of the three: a finishing conversion may still add a book
 
 
+class LibraryAccessAdmin:
+    """Library access (``roles.manage``): who may see each library. A non-admin changes it only for
+    libraries they can see, and only for roles within their own permissions."""
+
+    actions: ClassVar[dict[str, str]] = {"library-access": "roles.manage"}
+
+    def __init__(self, accounts, library):
+        self.accounts, self.library = accounts, library
+
+    def libraries(self, me) -> list[dict]:
+        """The libraries ``me`` can see, each with its access rule."""
+        from ..perms import hidden_libraries
+
+        rules, libs = self.accounts.library_rules(), self.library.libraries(counts=False)
+        hidden = hidden_libraries(rules, me)
+        open_rule = {"roles": None, "guests": True}
+        return [{**x, **rules.get(x["id"], open_rule)} for x in libs if x["id"] not in hidden]
+
+    def state(self, me: dict, perms: set) -> dict:
+        return {"admin_libraries": self.libraries(me)} if "roles.manage" in perms else {}
+
+    def post(self, action: str, body: dict, me: dict, within) -> tuple[int, dict]:
+        from ..accounts import ADMIN_ROLE
+
+        acc = self.accounts
+        lid, roles, guests = int(body["id"]), body.get("roles"), body.get("guests", True)
+        current = next((x for x in self.libraries(me) if x["id"] == lid), None)
+        if current is None:
+            raise KeyError(f"no library {lid}")
+        if not me["admin"]:
+            every = {r["id"] for r in acc.roles()} - {ADMIN_ROLE}  # Admin always sees all
+
+            def seen(x):
+                return every if x is None else set(x) - {ADMIN_ROLE}
+
+            for rid in seen(current["roles"]) ^ seen(roles if isinstance(roles, list) else None):
+                if rid in every and not within(acc.role(rid)["perms"]):
+                    raise PermissionError("that changes a role with permissions you don't have")
+        result = acc.set_library_access(lid, roles, guests)
+        acc.forget_libraries({x["id"] for x in self.library.libraries(counts=False)})
+        names = {r["id"]: r["name"] for r in acc.roles()}
+        who = "every role" if result["roles"] is None else ", ".join(names[r] for r in result["roles"])
+        acc.audit(
+            "library access",
+            current["name"],
+            f"{who or 'Admin only'}; guests {'yes' if guests else 'no'}",
+            actor=me,
+        )
+        return 200, result
+
+
+def _admin(core, library):
+    return LibraryAccessAdmin(core.accounts, library)
+
+
+EDITABLE = {
+    "library_scan": ("Accounts and records", "Rescan the library at start-up (true/false)", "restart")
+}
+
+
 def _module():
     from ..module import Module
 
@@ -122,6 +183,8 @@ def _module():
         databases=_databases,
         schema=_schema,
         dir_perms=("library.manage",),
+        editable=EDITABLE,
+        admin=_admin,
         part="library",
         pages=_pages,
         open=_open,

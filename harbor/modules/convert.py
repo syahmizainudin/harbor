@@ -7,6 +7,8 @@ from pathlib import Path
 
 from cbzwebp.core import ARCHIVE_EXTS
 
+from . import AFTER_CONVERT
+
 NAME = "convert"
 
 
@@ -130,6 +132,37 @@ def _stop_queue(core, st: State) -> None:
     st.queue.shutdown()
 
 
+def after_refusal(after: dict, perms: set) -> str | None:
+    """Who may have a download converted afterwards (``GuardedQueueAPI``)."""
+    if not after.get("convert", True):
+        return None
+    if "convert" not in perms:
+        return "you may not convert: untick “Convert .zip / .cbz downloads”"
+    if after.get("delete_original", True) and "delete_original" not in perms:
+        return "you may not delete originals: untick “Delete original .zip” on the Convert tab"
+    return None
+
+
+def _apply(core, st: State, name: str, value) -> None:
+    if name in ("quality", "method"):  # new conversions; the watcher keeps its start-up values
+        st.defaults[name] = value
+
+
+EDITABLE = {
+    "quality": ("Convert", "Quality (1-100)", "now"),
+    "method": ("Convert", "Effort (0-6)", "now"),
+    "delete_original": ("Convert", "Delete the original .zip after converting (true/false)", "now"),
+    "jobs": ("Convert", "Conversions at once", "restart"),
+    "threads": ("Convert", "Image threads per conversion", "restart"),
+    "watch_dirs": ("Watch folders", "Folders, separated by ;", "restart"),
+    "watch_poll": ("Watch folders", "Seconds between checks", "restart"),
+}
+# Deletes files with nobody reviewing them: never changed on the page, never tied to delete_original.
+READ_ONLY = {
+    "watch_delete_original": ("Watch folders", "Delete originals of watched archives (only in .env)")
+}
+
+
 def _module():
     from ..module import Module
 
@@ -148,6 +181,10 @@ def _module():
         ),
         after_keys=("convert", "quality", "delete_original", "method"),
         dir_perms=("convert",),
+        after_refusal=(AFTER_CONVERT, after_refusal),
+        editable=EDITABLE,
+        read_only=READ_ONLY,
+        apply=_apply,
         part="convert",
         open=_open,
         apis=_apis,

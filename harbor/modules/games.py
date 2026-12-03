@@ -5,6 +5,8 @@ from __future__ import annotations
 from collections.abc import Callable
 from pathlib import Path
 
+from . import AFTER_GAMES
+
 NAME = "games"
 
 
@@ -151,6 +153,16 @@ def _stop(core, st: State) -> None:
     st.library.close()
 
 
+def after_refusal(after: dict, perms: set) -> str | None:
+    """Who may have a download unpacked into Games. Allowed, it skips the convert checks: a
+    download for Games is never converted (``check_after``)."""
+    if not after.get("games"):
+        return None
+    if "games.manage" not in perms:
+        return "you may not add downloads to Games: choose Convert or Keep the file"
+    return ""
+
+
 def _module():
     from ..module import Module
 
@@ -162,6 +174,7 @@ def _module():
         databases=_databases,
         schema=_schema,
         after_keys=("games",),
+        after_refusal=(AFTER_GAMES, after_refusal),
         part="games",
         pages=_pages,
         open=_open,

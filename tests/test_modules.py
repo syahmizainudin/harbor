@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from harbor import config, maint, module, page, perms
+from harbor import config, livesettings, maint, module, page, perms
 from harbor.app import after_checker, saved_emitter, wire_after, wire_saved
 from harbor.config import Settings
 from harbor.events import Events
@@ -180,6 +180,66 @@ class ModuleTests(unittest.TestCase):
             module.open_all(core, (good, bad))
         self.assertEqual(cm.exception.lines, ("harbor: no", "try this"))
         self.assertEqual(ran, ["a-state"])
+
+    def test_settings_rows(self):
+        self.assertEqual(
+            list(livesettings.EDITABLE),
+            # The Settings tab's order: groups as in livesettings.GROUPS, then module order.
+            [
+                "quality",
+                "method",
+                "delete_original",
+                "jobs",
+                "threads",
+                "download_dir",
+                "auth_mode",
+                "auth_name",
+                "downloads",
+                "retries",
+                "download_rate",
+                "download_hours",
+                "download_fair",
+                "watch_dirs",
+                "watch_poll",
+                "session_days",
+                "history_days",
+                "audit_days",
+                "library_scan",
+            ],
+        )
+        self.assertEqual(list(livesettings.READ_ONLY), ["watch_delete_original"])
+        without = [m for m in module.builtin() if m.name not in ("convert", "library")]
+        rows = livesettings.editable(without)
+        self.assertNotIn("quality", rows)
+        self.assertNotIn("library_scan", rows)
+        self.assertIn("session_days", rows)  # the core's
+        self.assertEqual(livesettings.read_only(without), {})
+        for m in module.builtin():
+            for name in m.editable:
+                with self.subTest(name):
+                    self.assertIn(name, m.settings)  # a module only offers its own settings
+
+    def test_live_settings_reach_the_owning_module(self):
+        calls = []
+        acc = mock.Mock()
+        acc.saved_settings.return_value = {}
+        live = livesettings.LiveSettings(
+            Settings(), acc, appliers={"download_rate": lambda n, v: calls.append((n, v))}
+        )
+        live.set("download_rate", "5M")
+        self.assertEqual(calls, [("download_rate", 5 * 1024 * 1024)])
+        live.set("session_days", "3")
+        self.assertEqual(acc.session_seconds, 3 * 86400)
+
+    def test_after_checks_in_order(self):
+        checks = module.after_refusals()
+        self.assertEqual(len(checks), 2)
+        everything = {"convert", "delete_original", "games.manage"}
+        self.assertEqual(checks[0]({"games": {"root": 1}}, everything), "")  # Games: allowed, stop
+        self.assertIn("Games", checks[0]({"games": {"root": 1}}, set()))
+        self.assertIsNone(checks[0]({}, set()))
+        self.assertIn("convert", checks[1]({}, set()))
+        self.assertIsNone(checks[1]({"convert": False}, set()))
 
 
 if __name__ == "__main__":

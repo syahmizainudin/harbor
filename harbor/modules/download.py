@@ -3,6 +3,8 @@ modules that answer ``download.saved``; what an add's answer carries besides, to
 
 from __future__ import annotations
 
+from typing import ClassVar
+
 NAME = "download"
 
 
@@ -92,7 +94,7 @@ def _apis(core, st: State) -> dict:
         NAME,
         core.owners,
         core.guests,
-        core.accounts,
+        core.accounts,  # every module's after checks, on or off: a permission is refused first
     )
     return {"/api/download/": AddAnswerAPI(api, core.events)}
 
@@ -101,14 +103,113 @@ def _stop(core, st: State) -> None:
     st.queue.shutdown()  # before the converter, so no download hands it a new job
 
 
+def _apply(core, st: State, name: str, value) -> None:
+    q = st.queue
+    if name == "retries":
+        q.retries = value
+    elif name == "download_rate":
+        q.limiter.rate = value
+    elif name == "download_hours":
+        from dlqueue.download import parse_hours
+
+        q.hours = parse_hours(value) if value else None
+        q.set_paused(q.paused)  # wakes the workers, so a lifted window starts downloads now
+    elif name == "download_fair":
+        q.fair = value
+
+
+EDITABLE = {
+    "download_dir": ("Download", "Default download folder", "now"),
+    "auth_mode": ("Download", "API key sent as (none, bearer, header, query)", "now"),
+    "auth_name": ("Download", "Header or parameter name for the key", "now"),
+    "downloads": ("Download", "Downloads at once", "restart"),
+    "retries": ("Download", "Extra attempts after a temporary failure", "now"),
+    "download_rate": ("Download", "Speed limit for all downloads, such as 5M (0: none)", "now"),
+    "download_hours": ("Download", "Hours new downloads may start, such as 01:00-07:00", "now"),
+    "download_fair": ("Download", "Take turns between sites (true/false)", "now"),
+}
+LANES = "download.lanes"
+
+
+class LanesAdmin:
+    """Download lanes (``download.lanes``): named lanes with their own downloads at once, speed
+    limit, quiet hours and the roles that may use them. A change applies to the running queue now."""
+
+    actions: ClassVar[dict[str, str]] = {"lane-set": LANES, "lane-remove": LANES}
+
+    def __init__(self, accounts, queue):
+        self.accounts, self.queue = accounts, queue
+
+    def state(self, me: dict, perms: set) -> dict:
+        from ..accounts import ADMIN_ROLE
+
+        if LANES not in perms:
+            return {}
+        return {
+            "admin_lanes": self.accounts.lanes(),
+            "lane_roles": [  # for "who can use it"; Admin always can
+                {"id": r["id"], "name": r["name"]} for r in self.accounts.roles() if r["id"] != ADMIN_ROLE
+            ],
+        }
+
+    def _apply_lanes(self) -> None:
+        from ..app import queue_lanes
+
+        self.queue.set_lanes(queue_lanes(self.accounts))
+
+    def post(self, action: str, body: dict, me: dict, within) -> tuple[int, dict]:
+        acc = self.accounts
+        if action == "lane-set":
+            lane = acc.set_lane(
+                str(body.get("name", "")),
+                body.get("workers", 1),
+                str(body.get("rate") or ""),
+                str(body.get("hours") or ""),
+                body.get("roles"),
+            )
+            self._apply_lanes()
+            rate = body.get("rate") or "no own limit"
+            names = {r["id"]: r["name"] for r in acc.roles()}
+            who = "every role" if lane["roles"] is None else ", ".join(names[r] for r in lane["roles"])
+            detail = (
+                f"{lane['workers']} at once, {rate}, {lane['hours'] or 'queue hours'}, "
+                f"for {who or 'Admin only'}"
+            )
+            acc.audit("download lane saved", lane["name"], detail, actor=me)
+            return 200, {"lanes": acc.lanes()}
+        name = str(body.get("name", "")).strip()  # lane-remove
+        if not acc.remove_lane(name):
+            return 404, {"error": f"no download lane {name!r}"}
+        self._apply_lanes()
+        acc.audit("download lane removed", name, actor=me)
+        return 200, {"lanes": acc.lanes()}
+
+
+def _admin(core, st: State):
+    return LanesAdmin(core.accounts, st.queue)
+
+
 def _module():
     from ..module import Module
 
     return Module(
         name=NAME,
         label="Download",
-        settings=("downloads", "retries", "download_rate", "download_hours", "download_fair", "api_key"),
+        settings=(
+            "download_dir",
+            "auth_mode",
+            "auth_name",
+            "downloads",
+            "retries",
+            "download_rate",
+            "download_hours",
+            "download_fair",
+            "api_key",
+        ),
         dir_perms=("download",),
+        editable=EDITABLE,
+        apply=_apply,
+        admin=_admin,
         part="download",
         open=_open,
         apis=_apis,

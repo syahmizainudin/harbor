@@ -17,6 +17,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import ClassVar
 
 from .config import Settings
 from .events import Events
@@ -51,6 +52,7 @@ class Core:
     notes: list[str] = field(default_factory=list)
     on_change: Callable | None = None  # a job in either queue changed: saved jobs and history
     states: dict[str, object] = field(default_factory=dict)
+    modules: tuple = ()  # the loaded modules' declarations (``open_all`` sets them)
 
     @property
     def guests(self) -> bool:
@@ -69,6 +71,12 @@ class Module:
     schema: Callable[[], dict[str, int]] | None = None  # database label -> the tool's migration count
     after_keys: tuple[str, ...] = ()  # its keys in a download's ``after``
     dir_perms: tuple[str, ...] = ()  # permissions that open the folder picker (``/api/dirs``)
+    # (priority, check(after, perms) -> refusal, "" to allow and skip later checks, or None: not mine)
+    after_refusal: tuple[int, Callable[[dict, set], str | None]] | None = None
+    editable: dict[str, tuple[str, str, str]] = field(default_factory=dict)  # Settings tab rows
+    read_only: dict[str, tuple[str, str]] = field(default_factory=dict)  # shown, only set in .env
+    apply: Callable[[Core, object, str, object], None] | None = None  # a "now" setting changed
+    admin: Callable[[Core, object], object] | None = None  # its part of /api/admin/ (``AdminPart``)
     part: str | None = None  # its file in harbor/ui/
     pages: Callable[[], dict[str, bytes]] | None = None
     open: Callable[[Core], object] | None = None  # returns its state; raises StartError
@@ -78,6 +86,27 @@ class Module:
 
     def enabled(self, settings: Settings) -> bool:
         return self.setting is None or bool(getattr(settings, self.setting))
+
+
+class AdminPart:
+    """A module's part of the Admin page (``/api/admin/``). ``AdminAPI`` checks ``actions``'
+    permission (403) before calling ``post``, turns PermissionError into 403 and KeyError into 404,
+    and gives ``within(perms)``, the no-escalation test, so a module keeps that rule too. Every
+    change is audited by the module, with ``me`` as the actor."""
+
+    actions: ClassVar[dict[str, str]] = {}  # action -> the permission it needs
+
+    def state(self, me: dict, perms: set) -> dict:
+        return {}
+
+    def post(self, action: str, body: dict, me: dict, within: Callable) -> tuple[int, dict]:
+        return 404, {"error": "not found"}
+
+
+def after_refusals(modules: tuple[Module, ...] | None = None) -> list[Callable[[dict, set], str | None]]:
+    """The modules' checks of who may ask for what in a download's ``after``, in priority order."""
+    mods = builtin() if modules is None else modules
+    return [fn for _, fn in sorted((m.after_refusal for m in mods if m.after_refusal), key=lambda x: x[0])]
 
 
 def builtin() -> tuple[Module, ...]:
@@ -105,6 +134,7 @@ def off_after_keys(settings: Settings, modules: tuple[Module, ...] | None = None
 def open_all(core: Core, modules: tuple[Module, ...]) -> list[tuple[Module, object]]:
     """Open each module in order. On a StartError, the ones already open are stopped and it is raised."""
     opened: list[tuple[Module, object]] = []
+    core.modules = tuple(modules)
     for m in modules:
         try:
             state = m.open(core) if m.open else None

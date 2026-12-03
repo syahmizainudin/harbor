@@ -176,12 +176,27 @@ class JobOwners:
 class GuardedQueueAPI:
     """Wraps ConvertAPI (``kind="convert"``) or DownloadAPI (``kind="download"``)."""
 
-    def __init__(self, inner, queue, kind: str, owners: JobOwners, guests: bool = False, accounts=None):
+    def __init__(
+        self,
+        inner,
+        queue,
+        kind: str,
+        owners: JobOwners,
+        guests: bool = False,
+        accounts=None,
+        after_checks=None,
+    ):
         """``guests``: accounts are on, so no current user means a signed-out visitor.
-        ``accounts``: for download lanes limited to some roles."""
+        ``accounts``: for download lanes limited to some roles. ``after_checks``: the modules'
+        checks of a download's ``after`` (``module.after_refusals``; all of harbor's when not given)."""
         self.inner, self.queue, self.kind, self.owners = inner, queue, kind, owners
         self.guests = guests
         self.accounts = accounts
+        if after_checks is None and kind == "download":
+            from .module import after_refusals
+
+            after_checks = after_refusals()
+        self.after_checks = after_checks or []
         self.list_key = "jobs" if kind == "convert" else "downloads"
 
     def state(self) -> dict:
@@ -218,14 +233,12 @@ class GuardedQueueAPI:
                 return "you may not delete originals: untick “Delete original .zip”"
         else:
             after = body.get("after") or {}
-            if isinstance(after, dict) and after.get("games"):  # never converted: check_after
-                if "games.manage" not in perms:
-                    return "you may not add downloads to Games: choose Convert or Keep the file"
-            elif isinstance(after, dict) and after.get("convert", True):
-                if "convert" not in perms:
-                    return "you may not convert: untick “Convert .zip / .cbz downloads”"
-                if after.get("delete_original", True) and "delete_original" not in perms:
-                    return "you may not delete originals: untick “Delete original .zip” on the Convert tab"
+            for check in self.after_checks if isinstance(after, dict) else ():
+                refusal = check(after, perms)  # in priority order: Games before Convert
+                if refusal:
+                    return refusal
+                if refusal == "":  # allowed, and the later checks don't apply (Games: no converting)
+                    break
             lane = body.get("lane")
             if isinstance(lane, str) and lane.strip() in self._lanes_hidden(current_user()):
                 return f"you can't use the download lane {lane.strip()!r}"

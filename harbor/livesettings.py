@@ -17,31 +17,46 @@ from __future__ import annotations
 
 from .config import VARS, ConfigError, Settings
 
-# name -> (group, label, applies)
-EDITABLE: dict[str, tuple[str, str, str]] = {
-    "quality": ("Convert", "Quality (1-100)", "now"),
-    "method": ("Convert", "Effort (0-6)", "now"),
-    "delete_original": ("Convert", "Delete the original .zip after converting (true/false)", "now"),
-    "jobs": ("Convert", "Conversions at once", "restart"),
-    "threads": ("Convert", "Image threads per conversion", "restart"),
-    "download_dir": ("Download", "Default download folder", "now"),
-    "auth_mode": ("Download", "API key sent as (none, bearer, header, query)", "now"),
-    "auth_name": ("Download", "Header or parameter name for the key", "now"),
-    "downloads": ("Download", "Downloads at once", "restart"),
-    "retries": ("Download", "Extra attempts after a temporary failure", "now"),
-    "download_rate": ("Download", "Speed limit for all downloads, such as 5M (0: none)", "now"),
-    "download_hours": ("Download", "Hours new downloads may start, such as 01:00-07:00", "now"),
-    "download_fair": ("Download", "Take turns between sites (true/false)", "now"),
-    "watch_dirs": ("Watch folders", "Folders, separated by ;", "restart"),
-    "watch_poll": ("Watch folders", "Seconds between checks", "restart"),
+# Rows the core owns, and the order of the groups on the page. Each module adds its own rows
+# (``Module.editable``, ``Module.read_only``); a module's rows sit in their group, after the rows of
+# modules before it, with the core's rows between Download's and Library's.
+GROUPS = ("Convert", "Download", "Watch folders", "Accounts and records")
+CORE_EDITABLE: dict[str, tuple[str, str, str]] = {
     "session_days": ("Accounts and records", "Days a sign-in lasts", "now"),
     "history_days": ("Accounts and records", "Days finished jobs are kept in history (0: forever)", "now"),
     "audit_days": ("Accounts and records", "Days the audit log is kept (0: forever)", "now"),
-    "library_scan": ("Accounts and records", "Rescan the library at start-up (true/false)", "restart"),
 }
-READ_ONLY: dict[str, tuple[str, str]] = {
-    "watch_delete_original": ("Watch folders", "Delete originals of watched archives (only in .env)"),
-}
+CORE_FIRST = ("convert", "download")  # modules whose rows come before the core's
+
+
+def _grouped(rows: dict) -> dict:
+    order = {g: i for i, g in enumerate(GROUPS)}
+    return dict(sorted(rows.items(), key=lambda kv: order.get(kv[1][0], len(GROUPS))))  # stable
+
+
+def editable(modules=None) -> dict[str, tuple[str, str, str]]:
+    """name -> (group, label, applies): the core's rows and those of ``modules`` (default: all of
+    harbor's), in page order."""
+    from .module import builtin
+
+    modules = builtin() if modules is None else modules
+    rows: dict = {}
+    for m in modules:
+        if m.name in CORE_FIRST:
+            rows.update(m.editable)
+    rows.update(CORE_EDITABLE)
+    for m in modules:
+        if m.name not in CORE_FIRST:
+            rows.update(m.editable)
+    return _grouped(rows)
+
+
+def read_only(modules=None) -> dict[str, tuple[str, str]]:
+    from .module import builtin
+
+    return _grouped(
+        {k: v for m in (builtin() if modules is None else modules) for k, v in m.read_only.items()}
+    )
 
 
 def text(value) -> str:
@@ -80,25 +95,31 @@ def apply_saved(settings: Settings, saved: dict[str, str]) -> list[str]:
     return used
 
 
+EDITABLE = editable()  # every module's, on or off: a saved value is kept for when it's back on
+READ_ONLY = read_only()
+
+
 class LiveSettings:
     """The Settings tab's view of the running harbor, and the changes it makes."""
 
-    def __init__(
-        self, settings: Settings, accounts, convert_defaults=None, download_queue=None, history=None
-    ):
+    def __init__(self, settings: Settings, accounts, history=None, modules=None, appliers=None):
+        """``modules``: the loaded ones, whose rows are shown (default: all of harbor's).
+        ``appliers``: setting name -> ``apply(name, value)``, from the module that owns it, for
+        "now" settings that change a running module."""
         self.settings = settings
         self.accounts = accounts
-        self.convert_defaults = convert_defaults
-        self.download_queue = download_queue
         self.history = history
+        self.editable = editable(modules)
+        self.read_only = read_only(modules)
+        self.appliers = appliers or {}
         # What the running harbor started with, for "applies after restart" settings.
-        self.running = {name: getattr(settings, name) for name in EDITABLE}
+        self.running = {name: getattr(settings, name) for name in self.editable}
 
     def rows(self) -> list[dict]:
         saved = self.accounts.saved_settings()
         defaults = Settings()
         out = []
-        for name, (group, label, applies) in EDITABLE.items():
+        for name, (group, label, applies) in self.editable.items():
             value = getattr(self.settings, name)
             out.append(
                 {
@@ -114,7 +135,7 @@ class LiveSettings:
                     "locked": self.settings.explicit.get(name),
                 }
             )
-        for name, (group, label) in READ_ONLY.items():
+        for name, (group, label) in self.read_only.items():
             value = text(getattr(self.settings, name))
             out.append(
                 {
@@ -135,8 +156,8 @@ class LiveSettings:
     def set(self, name: str, raw) -> tuple[str, str]:
         """Save a setting ("" goes back to the default) and apply it if it applies now.
         Returns (old text, new text)."""
-        if name not in EDITABLE:
-            if name in READ_ONLY:
+        if name not in self.editable:
+            if name in self.read_only:
                 raise ValueError(f"{VARS[name][0]} can only be set in .env")
             raise KeyError(f"no setting {name!r}")
         if name in self.settings.explicit:
@@ -148,30 +169,19 @@ class LiveSettings:
         old = text(getattr(self.settings, name))
         self.accounts.save_setting(name, text(value) if raw.strip() else None)
         setattr(self.settings, name, value)
-        if EDITABLE[name][2] == "now":
+        if self.editable[name][2] == "now":
             self._apply(name, value)
         return old, text(value)
 
     def _apply(self, name: str, value) -> None:
-        """Change the running harbor. Settings the page reads (download folder, key mode, delete
-        original) come from ``settings.page_defaults()`` on every request already."""
-        dq = self.download_queue
-        if name in ("quality", "method") and self.convert_defaults is not None:
-            self.convert_defaults[name] = value
-        elif dq is not None and name == "retries":
-            dq.retries = value
-        elif dq is not None and name == "download_rate":
-            dq.limiter.rate = value
-        elif dq is not None and name == "download_hours":
-            from dlqueue.download import parse_hours
-
-            dq.hours = parse_hours(value) if value else None
-            dq.set_paused(dq.paused)  # wakes the workers, so a lifted window starts downloads now
-        elif dq is not None and name == "download_fair":
-            dq.fair = value
-        elif name == "session_days":
+        """Change the running harbor: the core's own settings here, a module's through its ``apply``.
+        Settings the page reads (download folder, key mode, delete original) come from
+        ``settings.page_defaults()`` on every request already."""
+        if name == "session_days":
             self.accounts.session_seconds = int(value) * 86400
         elif name == "audit_days":
             self.accounts.audit_days = value
         elif name == "history_days" and self.history is not None:
             self.history.keep_days = value
+        elif name in self.appliers:
+            self.appliers[name](name, value)

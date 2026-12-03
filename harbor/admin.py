@@ -8,11 +8,9 @@ can only:
 So managing users never leads to becoming an admin. The locked Admin role, and the rule that the
 last enabled admin stays, are enforced in ``Accounts``.
 
-Library access (``roles.manage``): who may see each library. A non-admin changes it only for
-libraries they can see, and only for roles within their own permissions.
-
-Download lanes (``download.lanes``): named lanes with their own downloads at once, speed limit,
-quiet hours and the roles that may use them. A change applies to the running download queue at once.
+Modules add their own actions (``module.AdminPart``): library access (Library, ``roles.manage``)
+and download lanes (Download, ``download.lanes``). Their permission is checked here, and they keep
+the same no-escalation rule through ``within``.
 
 Server settings (``settings.manage``): the Settings tab, through ``livesettings.LiveSettings``.
 """
@@ -21,33 +19,21 @@ from __future__ import annotations
 
 from cbzwebp.web import current_user
 
-from .accounts import ADMIN_ROLE, PERMISSIONS, Accounts, clean_perms
+from .accounts import PERMISSIONS, Accounts, clean_perms
 
 DENIED = {"error": "you don't have permission for this"}
 USER_ACTIONS = {"user-add", "user-role", "user-disable", "user-password", "user-remove"}
-ROLE_ACTIONS = {"role-add", "role-update", "role-remove", "library-access"}
-LANE_ACTIONS = {"lane-set", "lane-remove"}
-LANES = "download.lanes"
+ROLE_ACTIONS = {"role-add", "role-update", "role-remove"}
 SETTINGS = "settings.manage"
 
 
 class AdminAPI:
-    def __init__(self, accounts: Accounts, library=None, download_queue=None, live=None):
+    def __init__(self, accounts: Accounts, live=None, parts=()):
+        """``live``: ``livesettings.LiveSettings``, for the Settings tab. ``parts``: the loaded
+        modules' ``AdminPart``s."""
         self.accounts = accounts
-        self.library = library
-        self.download_queue = download_queue
-        self.live = live  # livesettings.LiveSettings, for the Settings tab
-
-    def _libraries(self, me) -> list[dict]:
-        """The libraries ``me`` can see, each with its access rule."""
-        from .perms import hidden_libraries
-
-        if self.library is None:
-            return []
-        rules, libs = self.accounts.library_rules(), self.library.libraries(counts=False)
-        hidden = hidden_libraries(rules, me)
-        open_rule = {"roles": None, "guests": True}
-        return [{**x, **rules.get(x["id"], open_rule)} for x in libs if x["id"] not in hidden]
+        self.live = live
+        self.parts = list(parts)
 
     def state(self) -> dict:
         me = current_user()
@@ -62,22 +48,11 @@ class AdminAPI:
         if perms & {"users.manage", "roles.manage"}:
             out["admin_roles"] = self.accounts.roles()
             out["permissions"] = [{"key": k, "label": label} for k, label in PERMISSIONS]
-        if "roles.manage" in perms and self.library is not None:
-            out["admin_libraries"] = self._libraries(me)
-        if LANES in perms:
-            out["admin_lanes"] = self.accounts.lanes()
-            out["lane_roles"] = [  # for "who can use it"; Admin always can
-                {"id": r["id"], "name": r["name"]} for r in self.accounts.roles() if r["id"] != ADMIN_ROLE
-            ]
+        for part in self.parts:
+            out.update(part.state(me, perms))
         if SETTINGS in perms and self.live is not None:
             out["admin_settings"] = self.live.rows()
         return out
-
-    def _apply_lanes(self) -> None:
-        if self.download_queue is not None:
-            from .app import queue_lanes
-
-            self.download_queue.set_lanes(queue_lanes(self.accounts))
 
     def get(self, action: str, query: dict):
         import json
@@ -108,7 +83,8 @@ class AdminAPI:
             return 403, DENIED
         if action in ROLE_ACTIONS and "roles.manage" not in mine:
             return 403, DENIED
-        if action in LANE_ACTIONS and LANES not in mine:
+        part = next((p for p in self.parts if action in p.actions), None)
+        if part is not None and part.actions[action] not in mine:
             return 403, DENIED
         if action == "setting-set" and SETTINGS not in mine:
             return 403, DENIED
@@ -132,6 +108,8 @@ class AdminAPI:
             return role
 
         try:
+            if part is not None:
+                return part.post(action, body, me, within)
             if action == "setting-set":
                 if self.live is None:
                     return 404, {"error": "settings can't be changed here"}
@@ -143,31 +121,6 @@ class AdminAPI:
                     "setting changed", VARS[name][0], f"{old or '(empty)'} → {new or '(empty)'}", actor=me
                 )
                 return 200, {"settings": self.live.rows()}
-            if action == "lane-set":
-                lane = acc.set_lane(
-                    str(body.get("name", "")),
-                    body.get("workers", 1),
-                    str(body.get("rate") or ""),
-                    str(body.get("hours") or ""),
-                    body.get("roles"),
-                )
-                self._apply_lanes()
-                rate = body.get("rate") or "no own limit"
-                names = {r["id"]: r["name"] for r in acc.roles()}
-                who = "every role" if lane["roles"] is None else ", ".join(names[r] for r in lane["roles"])
-                detail = (
-                    f"{lane['workers']} at once, {rate}, {lane['hours'] or 'queue hours'}, "
-                    f"for {who or 'Admin only'}"
-                )
-                acc.audit("download lane saved", lane["name"], detail, actor=me)
-                return 200, {"lanes": acc.lanes()}
-            if action == "lane-remove":
-                name = str(body.get("name", "")).strip()
-                if not acc.remove_lane(name):
-                    return 404, {"error": f"no download lane {name!r}"}
-                self._apply_lanes()
-                acc.audit("download lane removed", name, actor=me)
-                return 200, {"lanes": acc.lanes()}
             if action == "user-add":
                 role = role_to_give()
                 user = acc.add(str(body.get("name", "")), str(body.get("password", "")), role=role["id"])
@@ -224,35 +177,6 @@ class AdminAPI:
                     taken = [x for x in role["perms"] if x not in result["perms"]]
                     changes += [f"+{x}" for x in added] + [f"-{x}" for x in taken]
                 acc.audit("role changed", result["name"], " ".join(changes), actor=me)
-                return 200, result
-            if action == "library-access":
-                lid, roles, guests = int(body["id"]), body.get("roles"), body.get("guests", True)
-                if self.library is None:
-                    return 404, {"error": "there is no library"}
-                current = next((x for x in self._libraries(me) if x["id"] == lid), None)
-                if current is None:
-                    raise KeyError(f"no library {lid}")
-                if not me["admin"]:
-                    every = {r["id"] for r in acc.roles()} - {ADMIN_ROLE}  # Admin always sees all
-
-                    def seen(x):
-                        return every if x is None else set(x) - {ADMIN_ROLE}
-
-                    for rid in seen(current["roles"]) ^ seen(roles if isinstance(roles, list) else None):
-                        if rid in every and not within(acc.role(rid)["perms"]):
-                            raise PermissionError("that changes a role with permissions you don't have")
-                result = acc.set_library_access(lid, roles, guests)
-                acc.forget_libraries({x["id"] for x in self.library.libraries(counts=False)})
-                names = {r["id"]: r["name"] for r in acc.roles()}
-                who = (
-                    "every role" if result["roles"] is None else ", ".join(names[r] for r in result["roles"])
-                )
-                acc.audit(
-                    "library access",
-                    current["name"],
-                    f"{who or 'Admin only'}; guests {'yes' if guests else 'no'}",
-                    actor=me,
-                )
                 return 200, result
             if action == "role-remove":
                 role = acc.role(int(body["id"]))

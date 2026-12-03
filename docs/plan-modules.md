@@ -81,7 +81,7 @@ Module(
     part="games",  # harbor/ui/games.html, or None
     pages={"/games": GAMES_HTML},
     guest_paths=(),  # added to perms.guest_may (none for games)
-    after_perms={"games": "games.manage"},  # who may ask for this module's part of a download's after
+    after_refusal=(10, after_refusal),  # who may ask for its part of a download's after (GuardedQueueAPI)
     dir_perms=(),  # perms that open /api/dirs (HarborSignIn.allows): Convert, Download, Library
     admin={},  # actions added to /api/admin/ (Download: lane-set, lane-remove; Library: library-access)
     open=open_games,  # (core) -> state: opens databases, starts servers
@@ -122,7 +122,7 @@ Today's links as events:
 
 `download.check_after` keeps today's two cross-module rules:
 
-- Permissions are not checked in the event: dl-queue runs `check_after` inside `DownloadQueue.add` and turns any error there into a 400, never a 403. So `GuardedQueueAPI` keeps checking them before the add, from a table the modules declare (`Module.after_perms`: Games `{"games": "games.manage"}`, Convert `{"convert": "convert", "delete_original": "delete_original"}`), in the same priority order, so `after.games` without `games.manage` is refused before the convert checks, as today. `perms.py` stops naming those permissions for `after`.
+- Permissions are not checked in the event: dl-queue runs `check_after` inside `DownloadQueue.add` and turns any error there into a 400, never a 403. So `GuardedQueueAPI` keeps checking them before the add, with a check each module declares (`Module.after_refusal`, a function rather than a table, because the rules depend on each other). They run in the same priority order: Games refuses `after.games` without `games.manage`, and when it allows one, the convert checks are skipped, as today. Every built-in module's check runs, on or off, so a missing permission is a 403 before "Games is off" is a 400. `perms.py` stops naming those permissions for `after`.
 - Answers are merged in priority order, and an earlier subscriber's keys win. Games answers `convert: false, delete_original: false` when `games` is set, so a game zip is never converted or deleted, whatever the client sent.
 
 History and saved jobs are the core's and stay direct calls, not events. Admin actions and settings come from the module's declaration, under today's URLs so the Admin tab doesn't change:
