@@ -37,6 +37,7 @@ Both are dependencies in `pyproject.toml`, pinned by git tag.
 | `docs/plan-site-credentials.md` | The design for saved sign-in details per site (agreed, not built) |
 | `docs/plan-games.md` | The plan for the RPG Maker MV/MZ library and player (`rpgm-shelf`, a separate public tool; phases 1, 2 and MZ built), phase by phase |
 | `docs/plan-modules.md` | The plan for turning harbor into a core with modules (Convert, Download, Library, Games, third-party ones), events between modules, phase by phase; all three phases built |
+| `docs/plan-signin.md` | The plan for sign-in providers: today's sign-in as the `local` provider, then Tailscale identity headers (decisions settled, not built) |
 | `docs/modules.md` | The module interface (version `module.INTERFACE`) for third-party modules: what they declare, use and may not do. Change it with the code, and bump `INTERFACE` for a breaking change |
 | `harbor/extension.py` | The Chrome extension's fixed ID and origin |
 | `extension/` | The Chrome extension (Manifest V3): `background.js` (menus, badge), `popup.*`, `harbor.js` (talks to harbor), icons rendered from the logo |
