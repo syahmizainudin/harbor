@@ -2,7 +2,9 @@
 
 Each release has a `## <version>` section. The release pipeline publishes that section as the GitHub release notes, and refuses to release a version without one.
 
-## Unreleased
+## 0.3.0
+
+Pins cbz-webp 0.5.1, dl-queue 0.6.2, cbz-shelf 0.6.0 and rpgm-shelf 0.4.0 (all unchanged).
 
 - **Harbor is now a core with modules**: Convert, Download, Library and Games ([plan](docs/plan-modules.md)). Nothing changes when all four are on. Inside, the hand-offs between them (a download converted, unpacked into Games or added to the library) are events, and each module declares its settings, permissions, Admin page parts and start-up and shutdown steps.
 - **Each module can be turned off**: `HARBOR_CONVERT`, `HARBOR_DOWNLOAD` and `HARBOR_LIBRARY`, like `HARBOR_GAMES`. Its tab is hidden, and its saved jobs, database and role permissions are kept for when it's back on. Harbor won't start with every module off.
