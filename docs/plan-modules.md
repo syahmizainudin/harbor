@@ -69,25 +69,26 @@ One object per module:
 
 ```python
 Module(
-    name="games",                 # also its setting HARBOR_GAMES (decision 3)
-    interface=1,                  # the module interface version it was written for (decision 1)
+    name="games",  # also its setting HARBOR_GAMES (decision 3)
+    interface=1,  # the module interface version it was written for (decision 1)
     label="Games",
-    subscribe={"download.saved": (10, unpack_game)},   # event: (priority, handler); see "Events"
-    settings=("games_port", "games_db", "games_scan"),   # names in config.VARS it owns
-    editable={},                  # its rows for livesettings.EDITABLE / READ_ONLY
-    permissions=[("games.play", "Play games (own saves)"),
-                 ("games.manage", "Manage game folders and scans")],
-    grants={"Member": ["games.play"]},   # given once, the first time the module loads
+    subscribe={"download.saved": (10, unpack_game)},  # event: (priority, handler); see "Events"
+    settings=("games_port", "games_db", "games_scan"),  # names in config.VARS it owns
+    editable={},  # its rows for livesettings.EDITABLE / READ_ONLY
+    permissions=[("games.play", "Play games (own saves)"), ("games.manage", "Manage game folders and scans")],
+    grants={"Member": ["games.play"]},  # given once, the first time the module loads
     databases={"games": games_db_path},  # for backup and doctor, with the tool's MIGRATIONS
-    part="games",                 # harbor/ui/games.html, or None
+    part="games",  # harbor/ui/games.html, or None
     pages={"/games": GAMES_HTML},
-    guest_paths=(),               # added to perms.guest_may (none for games)
-    dir_perms=(),                 # perms that open /api/dirs (HarborSignIn.allows): Convert, Download, Library
-    admin={},                     # actions added to /api/admin/ (Download: lane-set, lane-remove; Library: library-access)
-    open=open_games,              # (core) -> state: opens databases, starts servers
-    apis=games_apis,              # (core, state) -> {"/api/games/": api}
-    start=start_games,            # after the server is up: scans, restores
-    stop=stop_games, stop_at=80,  # shutdown position (today's order: watcher 10 ... games 80)
+    guest_paths=(),  # added to perms.guest_may (none for games)
+    after_perms={"games": "games.manage"},  # who may ask for this module's part of a download's after
+    dir_perms=(),  # perms that open /api/dirs (HarborSignIn.allows): Convert, Download, Library
+    admin={},  # actions added to /api/admin/ (Download: lane-set, lane-remove; Library: library-access)
+    open=open_games,  # (core) -> state: opens databases, starts servers
+    apis=games_apis,  # (core, state) -> {"/api/games/": api}
+    start=start_games,  # after the server is up: scans, restores
+    stop=stop_games,
+    stop_at=80,  # shutdown position (today's order: watcher 10 ... games 80)
 )
 ```
 
@@ -97,31 +98,31 @@ Module(
 
 Modules connect only through events (decision 2). `Core.events` has three kinds:
 
-- **notify**: every subscriber runs, in priority order (`convert.changed`, `file.kept`).
-- **claim**: subscribers run in priority order until one returns True; the rest are skipped. This is how a download goes to Games *instead of* Convert (`download.saved`).
-- **collect**: every subscriber returns a dict, merged into one answer (`download.check_after`, `download.added`).
+- **notify**: every subscriber runs, in priority order (`convert.changed`, `file.kept`). An exception is printed with the module's name and the rest still run.
+- **claim**: subscribers run in priority order until one returns True; the rest are skipped. This is how a download goes to Games *instead of* Convert (`download.saved`). A subscriber that raises counts as having claimed, so the next one never gets a file the first may have half handled; the row says `saved; not handed on: <error>` and the file stays.
+- **collect**: every subscriber returns a dict, merged into one answer (`download.check_after`, `download.added`). It runs inside a request, so an exception (a `ValueError` for a bad value) goes to the caller.
 
 Rules every subscriber follows:
 
 1. It runs on the emitting thread (a download or convert worker), so it never waits on another worker. Slow work goes to its own thread.
-2. An exception is logged with the module's name and counts as "not claimed" or "nothing to add". It never stops the emitter or the other subscribers. A claim handler that fails after claiming puts its own note on the job row, as today (`saved; not added to Games: ...`).
+2. A failure a subscriber expects (a zip that isn't a game) is its own note on the job row, as today (`saved; not added to Games: ...`). Anything else follows the kind's rule above.
 3. Priorities are numbers declared by the module. All of them are listed in one table, below, and `tests/test_modules.py` pins that table, so the order stays readable in one place.
-4. An event's payload carries the job's owner (`owners.get_settled`), so a subscriber never looks it up through another module.
+4. Who queued a job comes from the core's `JobOwners`, never from another module: the Convert hand-off gives the new conversion the download's owner, and the core's `games.unpacked` subscriber looks up the owner for the audit line.
 
 Today's links as events:
 
 | Event | Kind | Emitted by | Subscribers (priority) |
 |---|---|---|---|
 | `download.saved(job, path)` | claim | Download | Games (10: `after.games`), Convert (20: an archive with `after.convert`) |
-| `file.kept(path, owner)` | notify | Download, when `download.saved` is unclaimed | Library (10: index it if it's in a library folder) |
-| `convert.changed(job, owner)` | notify | Convert | Library (10: index a finished conversion) |
-| `download.check_after(after, user)` | collect | Download, on add and on restore | Games (10: `games`), Convert (20: `convert`, `quality`, `delete_original`, `method`). A key no loaded module claims is refused, and on restore dropped with a note |
+| `file.kept(path)` | notify | Download, when `download.saved` is unclaimed | Library (10: index it if it's in a library folder) |
+| `convert.changed(job)` | notify | Convert | Library (10: index a finished conversion) |
+| `download.check_after(after)` | collect | Download, on add and on restore | Games (10: `games`), Convert (20: `convert`, `quality`, `delete_original`, `method`). Keys no module answers are dropped, as today (phase 2 refuses an `after` that names a module that is off) |
 | `download.added(urls, user)` | collect | Download, after an add | Library (`in_library`) |
-| `games.unpacked(job, zip, game, owner)` | notify | Games | the core's audit (`games unpacked`) |
+| `games.unpacked(job, zip, game)` | notify | Games | the core's audit (`games unpacked`) |
 
 `download.check_after` keeps today's two cross-module rules:
 
-- It runs in the same priority order as `download.saved`, and the payload carries the request user and their permissions. Each handler checks the permissions for its own keys and raises 403, so the first refusal wins: `after.games` without `games.manage` is refused before the convert checks, as today. `GuardedQueueAPI` stops naming `convert`, `delete_original` or `games.manage` for `after`.
+- Permissions are not checked in the event: dl-queue runs `check_after` inside `DownloadQueue.add` and turns any error there into a 400, never a 403. So `GuardedQueueAPI` keeps checking them before the add, from a table the modules declare (`Module.after_perms`: Games `{"games": "games.manage"}`, Convert `{"convert": "convert", "delete_original": "delete_original"}`), in the same priority order, so `after.games` without `games.manage` is refused before the convert checks, as today. `perms.py` stops naming those permissions for `after`.
 - Answers are merged in priority order, and an earlier subscriber's keys win. Games answers `convert: false, delete_original: false` when `games` is set, so a game zip is never converted or deleted, whatever the client sent.
 
 History and saved jobs are the core's and stay direct calls, not events. Admin actions and settings come from the module's declaration, under today's URLs so the Admin tab doesn't change:
@@ -142,7 +143,7 @@ History and saved jobs are the core's and stay direct calls, not events. Admin a
 ### Phase 1: the four features become modules, nothing changes for the user
 
 - `module.py` with `Module`, `Core`, the loader and the order. The four modules hold today's code, moved rather than rewritten.
-- `events.py`, and `cmd_ui` and `serve_harbor` loop over the modules instead of naming them. The links in "Today's coupling" become the events above, or move into the module that owns both ends (watch folders into Convert, lanes into Download); `make_on_saved`, `make_library_hook`, `make_library_file_hook`, `LibraryCheckDownloadAPI` and `check_after` go away as named functions.
+- `events.py`, and `cmd_ui` and `serve_harbor` loop over the modules instead of naming them. The links in "Today's coupling" become the events above, or move into the module that owns both ends (watch folders into Convert, lanes into Download). `build`, `serve_harbor`, `check_after`, `make_on_saved`, `make_library_hook` and `make_library_file_hook` stay, with the same signatures, as thin wrappers over the events and modules: the tests and any later caller use them.
 - `config.VARS`, `EDITABLE`, `PERMISSIONS`, `guest_may` and `maint`'s database list are gathered from the modules. The `Settings` fields stay where they are: the dataclass already holds them, and splitting it is not needed to load or leave out a module.
 - **Gate:** with every module on, the page is byte for byte the same (a test compares `page.build()` output before and after), every existing test passes unchanged, and `/api/state` has the same keys.
 - New tests (`tests/test_modules.py`): with a module left out, its tab, API prefix, `/api/state` keys, settings, permissions and databases are absent, and the start and stop order holds. With Games off it behaves as `HARBOR_GAMES=false` does today.

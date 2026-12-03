@@ -18,12 +18,13 @@ from cbzshelf.library import Library
 from cbzshelf.web import UI_HTML as LIBRARY_HTML
 from cbzshelf.web import LibraryAPI
 from cbzwebp.core import ARCHIVE_EXTS
-from cbzwebp.jobqueue import DONE, JobQueue
+from cbzwebp.jobqueue import JobQueue
 from cbzwebp.web import ConvertAPI, serve
 from dlqueue.download import Download, DownloadQueue, Lane, parse_hours
 from dlqueue.web import DownloadAPI
 
 from . import __version__, page
+from .events import Events
 from .config import Settings, xdg_path
 
 UI_HTML = page.build()
@@ -66,36 +67,63 @@ def missing_dependencies() -> list[str]:
     return missing
 
 
+def wire_after(events: Events, games_of: Callable[[], object] | None = None, convert: bool = True) -> None:
+    """Subscribe the modules' checks of a download's ``after`` (Games, then Convert)."""
+    from .modules import AFTER_CONVERT, AFTER_GAMES
+    from .modules import convert as convert_mod
+    from .modules import games as games_mod
+
+    events.on("download.check_after", AFTER_GAMES, games_mod.check_after(games_of), games_mod.NAME)
+    if convert:
+        events.on("download.check_after", AFTER_CONVERT, convert_mod.check_after, convert_mod.NAME)
+
+
+def wire_saved(
+    events: Events,
+    convert_queue: JobQueue | None,
+    owners=None,
+    games_of: Callable[[], object] | None = None,
+) -> None:
+    """Subscribe the hand-offs of a saved download: unpacked into Games, or queued for conversion."""
+    from .modules import SAVED_CONVERT, SAVED_GAMES
+    from .modules import convert as convert_mod
+    from .modules import games as games_mod
+
+    events.on("download.saved", SAVED_GAMES, games_mod.unpack_download(games_of, events), games_mod.NAME)
+    if convert_queue is not None:
+        events.on(
+            "download.saved", SAVED_CONVERT, convert_mod.hand_off(convert_queue, owners), convert_mod.NAME
+        )
+
+
+def after_checker(events: Events):
+    """dl-queue's ``check_after``: what a download does after it's saved, from every module that
+    answers ``download.check_after`` (raises ValueError)."""
+    return lambda after: events.collect("download.check_after", after)
+
+
+def saved_emitter(events: Events):
+    """dl-queue's ``on_saved``: ``download.saved`` (one module takes the file), else ``file.kept``."""
+
+    def on_saved(job: Download, path: Path) -> None:
+        claimed = events.claim("download.saved", job, path)
+        if claimed is False:
+            events.notify("file.kept", path)
+        elif claimed is not True:  # a module failed after taking it: the file stays where it is
+            job.message = f"saved; not handed on: {claimed}"
+
+    return on_saved
+
+
 def check_after(after: dict, games_of: Callable[[], object] | None = None) -> dict:
     """Validate and fill in what a download does after it's saved (raises ValueError): convert it
     (``convert``, ``quality``, ``delete_original``, ``method``), or unpack it into the Games library
     (``games: {root}``, a games folder id; ``games_of()`` gives rpgm-shelf's Library, None when
-    Games is off). A download for Games is never converted."""
-    convert = bool(after.get("convert", True))
-    quality = int(after.get("quality", 80))
-    if not 1 <= quality <= 100:
-        raise ValueError("quality must be 1-100")
-    method = int(after.get("method", 4))
-    if not 0 <= method <= 6:
-        raise ValueError("method must be 0-6")
-    out = {
-        "convert": convert,
-        "quality": quality,
-        "delete_original": bool(after.get("delete_original", True)),
-        "method": method,
-    }
-    games = after.get("games")
-    if games:
-        root = games.get("root") if isinstance(games, dict) else None
-        if isinstance(root, bool) or not isinstance(root, int):
-            raise ValueError("games must be {root: <games folder id>}")
-        games_lib = games_of() if games_of else None
-        if games_lib is None:
-            raise ValueError("Games is off (HARBOR_GAMES)")
-        if root not in {r["id"] for r in games_lib.roots()}:
-            raise ValueError("no such games folder")
-        out.update(convert=False, delete_original=False, games={"root": root})
-    return out
+    Games is off). A download for Games is never converted. Kept for callers outside the queues;
+    the queues use ``after_checker``."""
+    events = Events()
+    wire_after(events, games_of)
+    return after_checker(events)(after)
 
 
 def make_on_saved(
@@ -106,51 +134,19 @@ def make_on_saved(
     on_unpacked: Callable[[Download, Path, dict], None] | None = None,
 ):
     """After a download is saved: unpack it into Games if asked (``after.games``), else queue it
-    for conversion if it is an archive and asked for.
+    for conversion if it is an archive and asked for (``saved_emitter`` over the modules' handlers).
 
     ``on_kept(path)`` is called for a file that isn't converted (an .epub, or with conversion off),
     so harbor can add it to the library at once. ``on_unpacked(job, zip_path, game)`` after a
     game is unpacked (harbor audits it). The zip is always kept; a failed unpack says why on the
     download's row."""
-
-    def on_saved(job: Download, path: Path) -> None:
-        after = job.after
-        games = after.get("games")
-        if games:  # before the archive check: a game .zip must never go to the converter
-            games_lib = games_of() if games_of else None
-            if games_lib is None:
-                job.message = "saved; not added to Games: Games is off"
-                return
-            try:
-                game = games_lib.unpack(str(path), games["root"])
-            except KeyError:
-                job.message = "saved; not added to Games: that games folder was removed"
-                return
-            except (ValueError, OSError) as e:
-                job.message = f"saved; not added to Games: {e}"
-                return
-            job.message = f"saved; added to Games as {game['title']}"
-            if on_unpacked:
-                on_unpacked(job, path, game)
-            return
-        if not after.get("convert") or path.suffix.lower() not in ARCHIVE_EXTS:
-            if on_kept:
-                on_kept(path)
-            return
-        added, _ = convert_queue.add(
-            [path],
-            after["quality"],
-            delete_original=after["delete_original"],
-            recursive=False,
-            method=after.get("method", 4),
-        )
-        if added:
-            job.linked_id = added[0].id
-            job.message = "saved; queued for conversion"
-            if owners is not None:  # the conversion belongs to whoever queued the download
-                owners.set("convert", added[0].id, owners.get_settled("download", job.id))
-
-    return on_saved
+    events = Events()
+    wire_saved(events, convert_queue, owners, games_of)
+    if on_kept:
+        events.on("file.kept", 0, on_kept, "harbor")
+    if on_unpacked:
+        events.on("games.unpacked", 0, on_unpacked, "harbor")
+    return saved_emitter(events)
 
 
 def build(
@@ -169,6 +165,7 @@ def build(
     fair: bool = False,
     games_of: Callable[[], object] | None = None,
     on_unpacked: Callable[[Download, Path, dict], None] | None = None,
+    events: Events | None = None,
 ) -> tuple[JobQueue, DownloadQueue]:
     """Start both queues, with downloads handing archives to the convert queue.
 
@@ -176,19 +173,29 @@ def build(
     ``on_convert_change`` only for conversions (harbor adds finished ones to the library);
     ``on_download_kept`` with the path of a download that isn't converted. ``games_of()`` gives
     rpgm-shelf's Library (None while Games is off), for downloads sent to Games; ``on_unpacked``
-    runs after one is unpacked.
+    runs after one is unpacked. Those hooks are subscribed to ``events`` (a new ``Events`` when not
+    given), where modules may subscribe more.
     """
+    events = events if events is not None else Events()
 
     def convert_changed(job) -> None:
-        for hook in (on_change, on_convert_change):
-            if hook:
-                hook(job)
+        if on_change:
+            on_change(job)  # the core's (saved jobs, history) before the modules'
+        events.notify("convert.changed", job)
 
+    if on_convert_change:
+        events.on("convert.changed", 0, on_convert_change, "harbor")
+    if on_download_kept:
+        events.on("file.kept", 0, on_download_kept, "harbor")
+    if on_unpacked:
+        events.on("games.unpacked", 0, on_unpacked, "harbor")
     convert_queue = JobQueue(workers=jobs, image_threads=image_threads, on_change=convert_changed).start()
+    wire_after(events, games_of)
+    wire_saved(events, convert_queue, owners, games_of)
     download_queue = DownloadQueue(
         workers=downloads,
-        on_saved=make_on_saved(convert_queue, on_download_kept, owners, games_of, on_unpacked),
-        check_after=lambda after: check_after(after, games_of),
+        on_saved=saved_emitter(events),
+        check_after=after_checker(events),
         timeout=timeout,
         retries=retries,
         on_change=on_change,
@@ -209,25 +216,16 @@ def default_library_cache() -> Path:
 
 def make_library_file_hook(library: Library):
     """When a file lands inside a library folder (a download kept as it is, an .epub say), add it now."""
+    from .modules.library import index_file
 
-    def add(path: Path) -> None:
-        try:
-            library.scan_file(path)  # no-op outside the library's folders or for other file types
-        except Exception as e:  # noqa: BLE001 - the next full scan picks it up anyway
-            print(f"harbor: couldn't add {path} to the library: {e}", flush=True)
-
-    return add
+    return index_file(library)
 
 
 def make_library_hook(library: Library):
     """When a conversion finishes inside a library folder, add the new .cbz to the library now."""
-    add = make_library_file_hook(library)
+    from .modules.library import index_conversion
 
-    def on_convert_change(job) -> None:
-        if job.state == DONE and job.output:
-            add(job.output)
-
-    return on_convert_change
+    return index_conversion(library)
 
 
 class EnvKeyDownloadAPI(DownloadAPI):

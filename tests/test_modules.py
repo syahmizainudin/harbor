@@ -1,0 +1,107 @@
+"""Modules and the events between them (docs/plan-modules.md)."""
+
+import contextlib
+import io
+import unittest
+from pathlib import Path
+from unittest import mock
+
+from harbor.app import after_checker, saved_emitter, wire_after, wire_saved
+from harbor.events import Events
+
+# The order handlers run in on each event. A change here changes which module gets a download
+# first, or whose answer wins: update docs/plan-modules.md ("Events") with it.
+PRIORITIES = {
+    "download.check_after": [(10, "games"), (20, "convert")],
+    "download.saved": [(10, "games"), (20, "convert")],
+}
+
+
+def quiet():
+    return contextlib.redirect_stdout(io.StringIO())
+
+
+class EventsTests(unittest.TestCase):
+    def test_priority_order_and_clash(self):
+        ev, seen = Events(), []
+        ev.on("x", 20, lambda: seen.append("b"), "b")
+        ev.on("x", 10, lambda: seen.append("a"), "a")
+        ev.notify("x")
+        self.assertEqual(seen, ["a", "b"])
+        with self.assertRaises(ValueError) as cm:
+            ev.on("x", 10, lambda: None, "c")
+        self.assertIn("a's", str(cm.exception))
+        self.assertEqual(ev.priorities(), {"x": [(10, "a"), (20, "b")]})
+
+    def test_notify_survives_a_failing_handler(self):
+        ev, seen = Events(), []
+        ev.on("x", 1, lambda: 1 / 0, "bad")
+        ev.on("x", 2, lambda: seen.append("ran"), "good")
+        with quiet() as out:
+            ev.notify("x")
+        self.assertEqual(seen, ["ran"])
+        self.assertIn("bad failed on x", out.getvalue())
+
+    def test_claim_stops_at_the_first_taker_or_failure(self):
+        ev, seen = Events(), []
+        ev.on("x", 1, lambda: seen.append(1) or False, "a")
+        ev.on("x", 2, lambda: seen.append(2) or True, "b")
+        ev.on("x", 3, lambda: seen.append(3) or True, "c")
+        self.assertIs(ev.claim("x"), True)
+        self.assertEqual(seen, [1, 2])
+        self.assertIs(Events().claim("x"), False)
+        bad = Events()
+        bad.on("x", 1, mock.Mock(side_effect=OSError("disk full")), "a")
+        later = mock.Mock(return_value=True)
+        bad.on("x", 2, later, "b")
+        with quiet():
+            self.assertEqual(bad.claim("x"), "disk full")  # claimed: the next one never sees it
+        later.assert_not_called()
+
+    def test_collect_earlier_wins_and_errors_reach_the_caller(self):
+        ev = Events()
+        ev.on("x", 2, lambda: {"a": 2, "b": 2}, "late")
+        ev.on("x", 1, lambda: {"a": 1}, "early")
+        self.assertEqual(ev.collect("x"), {"a": 1, "b": 2})
+        self.assertEqual(list(ev.collect("x")), ["a", "b"])
+        ev.on("x", 3, mock.Mock(side_effect=ValueError("bad value")), "strict")
+        with self.assertRaises(ValueError):
+            ev.collect("x")
+
+
+class QueueEventsTests(unittest.TestCase):
+    def wired(self, games_lib=None):
+        ev = Events()
+        self.cq = mock.Mock()
+        self.cq.add.return_value = ([mock.Mock(id=7)], [])
+        wire_after(ev, lambda: games_lib)
+        wire_saved(ev, self.cq, None, lambda: games_lib)
+        return ev
+
+    def test_priorities_are_pinned(self):
+        self.assertEqual(self.wired().priorities(), PRIORITIES)
+
+    def test_saved_failure_keeps_the_file_and_says_why(self):
+        ev = self.wired()
+        self.cq.add.side_effect = OSError("queue closed")
+        kept = mock.Mock()
+        ev.on("file.kept", 10, kept, "library")
+        job = mock.Mock(after=after_checker(ev)({}), message="saved")
+        with quiet():
+            saved_emitter(ev)(job, Path("/dl/a.zip"))
+        self.assertEqual(job.message, "saved; not handed on: queue closed")
+        kept.assert_not_called()
+
+    def test_unclaimed_download_is_kept(self):
+        ev = self.wired()
+        kept = mock.Mock()
+        ev.on("file.kept", 10, kept, "library")
+        job = mock.Mock(after=after_checker(ev)({"convert": False}), message="saved")
+        saved_emitter(ev)(job, Path("/dl/a.zip"))
+        kept.assert_called_once_with(Path("/dl/a.zip"))
+        self.cq.add.assert_not_called()
+        self.assertEqual(job.message, "saved")
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,11 @@
+"""Harbor's modules: Convert, Download, Library and Games (``docs/plan-modules.md``).
+
+Each file holds one module's glue around its tool. Modules connect only through ``harbor.events``;
+the handlers here are what ``app.build`` and the modules' declarations subscribe.
+"""
+
+# Priorities on each event, lower first. ``tests/test_modules.py`` pins this table.
+SAVED_GAMES, SAVED_CONVERT = 10, 20  # download.saved: a game zip goes to Games instead of Convert
+AFTER_GAMES, AFTER_CONVERT = 10, 20  # download.check_after: Games' answer wins over Convert's
+KEPT_LIBRARY = 10  # file.kept
+CONVERTED_LIBRARY = 10  # convert.changed
