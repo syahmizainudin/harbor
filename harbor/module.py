@@ -144,7 +144,16 @@ def load_extra(settings: Settings) -> tuple[Module, ...]:
     from .config import ConfigError, extra_entries
 
     extras: list[Module] = []
-    taken = {m.name for m in builtin()} | {"api", "login", "admin", "account", "harbor", "history", "state"}
+    taken = {m.name for m in builtin()} | {
+        "api",
+        "login",
+        "admin",
+        "account",
+        "harbor",
+        "history",
+        "state",
+        "dirs",
+    }
     for entry in extra_entries(settings):
         path, _, attr = entry.partition(":")
         try:
@@ -157,6 +166,12 @@ def load_extra(settings: Settings) -> tuple[Module, ...]:
         problems = _extra_problems(m, taken)
         if problems:
             raise ConfigError(f"HARBOR_MODULES_EXTRA: module {m.name!r} ({entry}): {'; '.join(problems)}")
+        labels = list(m.databases(settings)) if m.databases else []
+        if bad := [x for x in labels if x != m.name and not x.startswith(m.name + ".")]:
+            raise ConfigError(
+                f"HARBOR_MODULES_EXTRA: module {m.name!r}: database labels must be {m.name!r} or "
+                f"start with {m.name + '.'!r}: {', '.join(bad)}"
+            )
         taken.add(m.name)
         values = {}
         for key, (conv, default) in m.options.items():
@@ -170,6 +185,13 @@ def load_extra(settings: Settings) -> tuple[Module, ...]:
     if left:
         raise ConfigError(f"{settings.source}: unknown setting(s): {', '.join(left)}")
     return tuple(extras)
+
+
+def _guarded_stop(m: Module, stop, core: Core, state) -> None:
+    try:
+        stop(core, state)
+    except Exception as e:  # noqa: BLE001
+        print(f"harbor: module {m.name!r} failed to stop: {e}", flush=True)
 
 
 ORIGINS: dict[str, str] = {}  # third-party module name -> the file it was imported from
@@ -209,6 +231,22 @@ def _extra_problems(m: Module, taken: set[str]) -> list[str]:
     if m.admin:
         out.append("Admin page parts are not for third-party modules yet")
     return out
+
+
+class GuestHiddenAPI:
+    """A third-party module's API with accounts on: a signed-out visitor's ``/api/state`` gets
+    nothing from it (its other paths already need a signed-in user, ``perms.guest_may``)."""
+
+    def __init__(self, inner):
+        self.inner = inner
+
+    def state(self) -> dict:
+        from cbzwebp.web import current_user
+
+        return self.inner.state() if current_user() is not None else {}
+
+    def __getattr__(self, name):
+        return getattr(self.inner, name)
 
 
 def check_served(m: Module, apis: dict, pages: dict) -> None:
@@ -256,6 +294,9 @@ def open_all(core: Core, modules: tuple[Module, ...]) -> list[tuple[Module, obje
         except StartError:
             stop_all(core, opened, save=False)
             raise
+        except Exception as e:  # a module's bug, or an event priority clash: a clean stop, not a traceback
+            stop_all(core, opened, save=False)
+            raise StartError(f"harbor: module {m.name!r} failed to open: {e}") from e
         core.states[m.name] = state
         opened.append((m, state))
     return opened
@@ -279,8 +320,12 @@ def stop_all(core: Core, opened: list[tuple[Module, object]], save: bool) -> Non
         # Jobs cancelled by the shutdown are restored next time, not recorded as finished.
         steps.append((STOP_DISABLE, lambda: setattr(core.history, "enabled", False)))
         steps.append((STOP_HISTORY, core.history.close))
+    ours = builtin()
     for m, state in opened:
         for at, stop in m.stops:
-            steps.append((at, lambda stop=stop, state=state: stop(core, state)))
+            if m in ours:
+                steps.append((at, lambda stop=stop, state=state: stop(core, state)))
+            else:  # a third-party module's failure never keeps harbor's own steps from running
+                steps.append((at, lambda stop=stop, state=state, m=m: _guarded_stop(m, stop, core, state)))
     for _, step in sorted(steps, key=lambda s: s[0]):  # stable: same position keeps listed order
         step()

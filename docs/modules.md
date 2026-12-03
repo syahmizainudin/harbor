@@ -48,7 +48,9 @@ MODULE = Module(
 
 ### Rules harbor checks at start-up
 
-- Its name is new: not a built-in module's (`convert`, `download`, `library`, `games`), not one of harbor's paths (`api`, `admin`, `account`, `login`, `harbor`, `history`, `state`), and not another listed module's.
+- Its name is new: not a built-in module's (`convert`, `download`, `library`, `games`), not one of harbor's paths (`api`, `admin`, `account`, `login`, `harbor`, `history`, `state`, `dirs`), and not another listed module's.
+- Its database labels are its name or start with `<name>.`, so it can't stand in for one of harbor's files in a backup.
+- If its `open` raises (a bug, or an event priority that's taken), harbor stops starting cleanly and names the module. If a `stop` raises, harbor says so and goes on shutting down.
 - Its permissions start with `<name>.`. `grants`, `dir_perms` and `tab_perm` name only its own permissions.
 - It serves only under its name: APIs under `/api/<name>/`, pages at `/<name>` or `/<name>/...`, and its tab frames one of those pages.
 - Its settings are its `options`, read from `HARBOR_<NAME>_<KEY>`. It doesn't own harbor's settings and adds no Settings tab rows. A `HARBOR_` name in `.env` that neither harbor nor a listed module knows still stops start-up.
@@ -57,6 +59,6 @@ MODULE = Module(
 
 ### What harbor does for it
 
-- Every page and API needs a signed-in user when accounts are on; guests reach none of a module's paths. The shared server's guards (Host, Origin, JSON-only POST) apply as for harbor's own APIs. The permission checks inside its API are its own.
+- Every page and API needs a signed-in user when accounts are on; guests reach none of a module's paths, and a signed-out visitor's `/api/state` gets nothing from its `state()`. The shared server's guards (Host, Origin, JSON-only POST) apply as for harbor's own APIs. The permission checks inside its API are its own.
 - Its permissions show on the Admin page's roles matrix while it's loaded. Taken off the allow list, roles keep them, harbor ignores them, and they come back when it's listed again.
 - Its databases are in `harbor backup`, and its `stops` run at shutdown at their position among harbor's own (`harbor.module.STOP_*`; the built-in modules use 10 to 90).

@@ -571,15 +571,17 @@ def serve_modules(port: int, core, opened: list) -> ThreadingHTTPServer:
     settings, accounts = core.settings, core.accounts
     apis: dict = {}
     pages: dict = {}
-    from .module import builtin, check_served
+    from .module import GuestHiddenAPI, builtin, check_served
 
     ours = builtin()
     tabs = []
     for m, state in opened:
         m_apis = m.apis(core, state) if m.apis else {}
         m_pages = m.pages() if m.pages else {}
-        if m not in ours:  # a third-party module serves only under its own name
+        if m not in ours:  # a third-party module serves only under its own name, and nothing to guests
             check_served(m, m_apis, m_pages)
+            if core.guests:
+                m_apis = {prefix: GuestHiddenAPI(api) for prefix, api in m_apis.items()}
             if m.tab:
                 tabs.append({"name": m.name, "label": m.label, "page": m.tab, "perm": m.tab_perm})
         apis.update(m_apis)

@@ -1,7 +1,9 @@
 """Third-party modules from HARBOR_MODULES_EXTRA (docs/plan-modules.md, phase 3)."""
 
+import contextlib
 import http.client
 import importlib
+import io
 import json
 import sys
 import tempfile
@@ -119,6 +121,14 @@ class LoadTests(ExtraBase):
             with self.subTest(words), self.assertRaises(ConfigError) as cm:
                 module.load_extra(self.settings(f"HARBOR_MODULES_EXTRA={name}\n"))
             self.assertIn(words, str(cm.exception))
+        self.write(
+            "harbor_db",
+            "from harbor.module import Module\n"
+            "MODULE = Module('a', 'A', databases=lambda s: {'accounts': 1})\n",
+        )
+        with self.assertRaises(ConfigError) as cm:  # would replace harbor's own file in backup
+            module.load_extra(self.settings("HARBOR_MODULES_EXTRA=harbor_db\n"))
+        self.assertIn("database labels", str(cm.exception))
         self.write("harbor_twice", "from harbor_notes import MODULE\n")
         with self.assertRaises(ConfigError) as cm:
             module.load_extra(self.settings("HARBOR_MODULES_EXTRA=harbor_notes,harbor_twice\n"))
@@ -190,6 +200,65 @@ class ServeTests(ExtraBase):
             m = module.Module("notes", "Notes", apis=lambda c, s, a=apis: a, pages=lambda p=pages: p)
             with self.subTest(apis=list(apis), pages=list(pages)), self.assertRaises(ConfigError):
                 self.serve(m)
+
+    def test_guests_get_none_of_its_state(self):
+        from harbor.app import serve_modules
+        from harbor.perms import JobOwners
+
+        (m,) = module.load_extra(self.settings("HARBOR_MODULES_EXTRA=harbor_notes\n"))
+        accounts.register_modules((m,))
+        acc = accounts.Accounts(self.dir / "harbor.db")
+        self.addCleanup(acc.close)
+        acc.add("ann", "secret-pass-123", role=accounts.ADMIN_ROLE)
+        core = module.Core(
+            Settings(convert=False, download=False, library=False, games=False), Events(), JobOwners(), acc
+        )
+        core.modules = (m,)
+        server = serve_modules(0, core, [(m, None)])
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        port = server.server_address[1]
+        guest = json.loads(self.get(port, "/api/state")[1])
+        self.assertNotIn("notes_count", guest)
+        self.assertEqual(self.get(port, "/notes")[0], 303)  # pages need a signed-in user (sent to sign in)
+        conn = http.client.HTTPConnection("127.0.0.1", port, timeout=10)
+        body = json.dumps({"name": "ann", "password": "secret-pass-123"})
+        headers = {"Content-Type": "application/json", "Origin": f"http://127.0.0.1:{port}"}
+        conn.request("POST", "/api/account/login", body, headers)
+        resp = conn.getresponse()
+        resp.read()
+        cookie = resp.getheader("Set-Cookie").split(";")[0]
+        conn.request("GET", "/api/state", headers={"Cookie": cookie})
+        signed_in = json.loads(conn.getresponse().read())
+        conn.close()
+        self.assertEqual(signed_in["notes_count"], 0)
+
+
+class LifecycleTests(ExtraBase):
+    def test_open_failure_is_a_clean_stop(self):
+        stopped = []
+        first = module.Module("a", "A", open=lambda c: "a", stops=((10, lambda c, s: stopped.append(s)),))
+
+        def clash(core):
+            core.events.on("download.saved", 10, lambda job, path: False, "b")  # Games' priority
+
+        core = module.Core(Settings(), Events(), None)
+        core.events.on("download.saved", 10, lambda job, path: False, "games")
+        with self.assertRaises(module.StartError) as cm:
+            module.open_all(core, (first, module.Module("b", "B", open=clash)))
+        self.assertIn("module 'b' failed to open", str(cm.exception))
+        self.assertEqual(stopped, ["a"])
+
+    def test_a_failing_third_party_stop_doesnt_stop_shutdown(self):
+        ran = []
+        bad = module.Module("b", "B", stops=((15, lambda c, s: 1 / 0),))
+        core = module.Core(Settings(), Events(), None)
+        core.history = type("H", (), {"close": lambda self: ran.append("history"), "enabled": True})()
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            module.stop_all(core, [(bad, None)], save=False)
+        self.assertEqual(ran, ["history"])
+        self.assertIn("module 'b' failed to stop", out.getvalue())
 
 
 if __name__ == "__main__":
