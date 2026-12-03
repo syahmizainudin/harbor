@@ -22,7 +22,7 @@ dependencies = [
 harbor = "harbor.cli:main"
 
 [tool.setuptools]
-packages = ["harbor"]
+packages = ["harbor", "harbor.modules"]
 
 [tool.setuptools.package-data]
 harbor = ["ui/*.html", "login.html"]

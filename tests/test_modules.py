@@ -355,5 +355,17 @@ class LibraryOnlyTests(unittest.TestCase):
         self.assertFalse(perms.may_browse_folders({"perms": ["convert"]}, {"library.manage"}))
 
 
+class PackagingTests(unittest.TestCase):
+    def test_every_package_is_in_the_wheel(self):
+        """CI's wheel failed to start once because harbor.modules wasn't listed (0.3.0)."""
+        import re  # not tomllib: Python 3.10 has none
+
+        root = Path(__file__).resolve().parent.parent
+        line = re.search(r"^packages = \[(.*)\]$", (root / "pyproject.toml").read_text(), re.M).group(1)
+        listed = set(re.findall(r'"([^"]+)"', line))
+        found = {".".join(p.parent.relative_to(root).parts) for p in (root / "harbor").rglob("__init__.py")}
+        self.assertEqual(listed, found)
+
+
 if __name__ == "__main__":
     unittest.main()
