@@ -60,7 +60,7 @@ class Core:
         return self.accounts is not None
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, eq=False)  # one object per module: compared and hashed by identity
 class Module:
     name: str
     label: str

@@ -221,7 +221,7 @@ $("preset").onchange = () => {
       $("dlThen").value = ok ? "games" : "keep";
       if (ok) $("dlGamesRoot").value = String(p.games);
       else say($("dlMsg"), "The preset's games folder isn't available to you any more: files will only be saved.", true);
-    } else if ("convert" in p) $("dlThen").value = p.convert && has("convert") ? "convert" : "keep";
+    } else if ("convert" in p) $("dlThen").value = p.convert && has("convert") && convertOn ? "convert" : "keep";
     const lanes = [...$("dlLane").options].map(o => o.value);
     $("dlLane").value = lanes.includes(p.lane || "") ? p.lane || "" : "";
     if (p.lane && !lanes.includes(p.lane)) say($("dlMsg"), `The preset's lane “${p.lane}” no longer exists: downloads use the default lane.`, true);
