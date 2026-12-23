@@ -2,9 +2,12 @@
 
 Each release has a `## <version>` section. The release pipeline publishes that section as the GitHub release notes, and refuses to release a version without one.
 
-## Unreleased
+## 0.3.1
+
+Pins cbz-webp 0.5.1, dl-queue 0.6.2, cbz-shelf 0.6.0 (unchanged) and rpgm-shelf 0.5.0 (local saves).
 
 - **Local game saves** (`HARBOR_GAMES_LOCAL_SAVES=true`, rpgm-shelf 0.5.0): the Games tab keeps saves in each game's own `save/` folder, in the engine's format, so browser and desktop play share them. Every account shares one set per game. Off by default; saves in `games.db` are kept.
+- Sign-in is now a chain of providers (`HarborSignIn(providers=)`), with today's sign-in as the `local` provider. Nothing changes for users; it prepares Tailscale sign-in ([plan](docs/plan-signin.md)).
 
 ## 0.3.0
 
