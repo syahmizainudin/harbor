@@ -2,11 +2,14 @@
 
 Each release has a `## <version>` section. The release pipeline publishes that section as the GitHub release notes, and refuses to release a version without one.
 
-## Unreleased
+## 0.3.3
+
+Pins cbz-webp 0.5.1, dl-queue 0.6.2, cbz-shelf 0.6.0 and rpgm-shelf 0.5.0 (all unchanged).
 
 - **The page gets a Node build step** (`web/`, Svelte 5 and Vite; plan in `docs/plan-frontend.md`). `npm run build` writes `harbor/ui/app.js`, which is committed and inlined into the page before the hand-written script, so running or installing harbor still never needs Node. Tabs move to it one at a time. CI checks that the committed file matches the source.
 - **The Convert tab is the first Svelte part** (`web/src/Convert.svelte`): the form, the totals and the queue. It looks and works as before; the queue table now updates only the rows that changed. The Download tab's "Then: Convert" still uses its quality, effort and delete settings.
 - **The Download tab is Svelte too** (`web/src/Download.svelte`): the form, presets, lanes and the queue, looking and working as before. Its "Then: Convert" note now follows the Convert tab's settings as you change them.
+- **Fixed:** on the Download tab, the "Then" choice no longer runs over its note on a wide window, and on a phone the games folder gets its own line instead of being squeezed to nothing.
 
 ## 0.3.2
 

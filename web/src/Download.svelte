@@ -214,19 +214,21 @@
   </div>
 
   <div class="row">
-    <span class="field" style="flex:1 1 20em; min-width:0; align-items:center">
+    <!-- The field keeps its natural width and the note takes the rest; on a narrow screen the selects shrink
+         with the field instead of spilling over the note or out of the panel. -->
+    <span class="field then">
       <label for="dlThen" style="margin:0">Then</label>
-      <select id="dlThen" title="What happens to each file once it's downloaded" value={dl.then} onchange={setThen}>
+      <select id="dlThen" class="shrink" title="What happens to each file once it's downloaded" value={dl.then} onchange={setThen}>
         <option value="convert" disabled={!dl.canConvert} hidden={!dl.convertOn}>Convert .zip / .cbz to WebP .cbz</option>
         <option value="games" hidden={!dl.gamesRoots.length} disabled={!dl.gamesRoots.length}>Add to Games (unpack the game .zip)</option>
         <option value="keep">Keep the file</option>
       </select>
-      <select aria-label="Games folder to unpack into" style="flex:1; min-width:0; max-width:32em" hidden={dl.then !== "games"}
+      <select aria-label="Games folder to unpack into" class="games-root" hidden={dl.then !== "games"}
         value={dl.gamesRoot} onchange={e => (dl.gamesRoot = +e.target.value)}>
         {#each dl.gamesRoots as r (r.id)}<option value={r.id}>{r.path}</option>{/each}
       </select>
     </span>
-    <span class="note" id="dlConvertNote">{note}</span>
+    <span class="note then-note" id="dlConvertNote">{note}</span>
     <button class="primary" onclick={add}>Add to queue</button>
   </div>
   <div class="msg" id="dlMsg" bind:this={msg}></div>
@@ -293,3 +295,10 @@
     </tbody>
   </table>
 </section>
+
+<style>
+  .then { flex: 0 1 auto; min-width: 0; flex-wrap: wrap; align-items: center; }
+  .games-root { flex: 1 1 12em; min-width: 0; max-width: 32em; }
+  .shrink { min-width: 0; }
+  .then-note { flex: 1 1 16em; }
+</style>
