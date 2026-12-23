@@ -1,6 +1,7 @@
 <!-- The Convert tab's form and queue (cbz-webp's queue). Mounted into #convertApp in harbor/ui/convert.html;
-     the History section below it is still the hand-written shell's. Names like api, say, refresh,
-     savePref, convertNote, openPicker, fmt and base are the hand-written script's globals: use them only
+     the History section below it is still the hand-written shell's. The Download tab's "Then: Convert" note
+     follows quality, method and deleteOriginal by itself. Names like api, say, refresh,
+     savePref, openPicker, fmt and base are the hand-written script's globals: use them only
      in handlers and in markup that needs a poll (st), never while mounting, which runs before that script. -->
 <script>
   import { convert as cv } from "./convert.svelte.js";
@@ -35,17 +36,14 @@
 
   function setQuality(e) {
     cv.quality = e.target.value === "" ? null : +e.target.value;
-    convertNote();
     if (cv.quality >= 1 && cv.quality <= 100) savePref({ quality: cv.quality });
   }
   function setMethod(e) {
     cv.method = +e.target.value;
-    convertNote();
     savePref({ method: cv.method });
   }
   function setDelete(e) {
     cv.deleteOriginal = e.target.checked;
-    convertNote();
     savePref({ delete_original: cv.deleteOriginal });
   }
 

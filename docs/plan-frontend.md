@@ -1,7 +1,7 @@
 # Plan: the front end built with Node (Svelte)
 
 Status: decided 2026-11-23 (planned-features list: "Front end in Node.js, back end in Python"); framework and
-the committed build settled 2026-12-23. Steps 1 and 2 built on main 2026-12-23.
+the committed build settled 2026-12-23. Steps 1 to 3 built on main 2026-12-23.
 
 ## What was asked
 
@@ -52,8 +52,12 @@ the committed build settled 2026-12-23. Steps 1 and 2 built on main 2026-12-23.
 2. **Convert tab** (built). `web/src/Convert.svelte`: the form, the stats and the queue table, as markup instead of
    HTML strings. The shell's `render()` sets `cv.st` each poll. The History section stays in
    `harbor/ui/convert.html` and moves with the shell.
-3. **Download, Admin**, then the shell (sidebar, dialogs, history, polling). Library and Games are frames and
-   move with the shell.
+3. **Download tab** (built). `web/src/Download.svelte`: the form, presets, lanes and the queue; its state in
+   `download.svelte.js` with `downloadAfter()`. The "Then: Convert" note is `$derived` from both tabs' state, so the
+   `convertNote()` calls are gone. `savePref`, `applyHarborDefaults`, `storedPresets` and `toggleLane` (the Admin
+   page uses it) moved to `shell.html`; the shell fills `dl` from this browser's storage at load.
+4. **Admin**, then the shell (sidebar, dialogs, history, polling). Library and Games are frames and move with the
+   shell.
 
 ## Rules that stay
 

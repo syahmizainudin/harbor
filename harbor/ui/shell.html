@@ -317,10 +317,58 @@ const store = {
   get(k, d = null) { try { const v = localStorage.getItem("cbzwebp." + k); return v === null ? d : v; } catch { return d; } },
   set(k, v) { try { v === null ? localStorage.removeItem("cbzwebp." + k) : localStorage.setItem("cbzwebp." + k, v); } catch {} },
 };
-let dlPaused = false, defaultsSet = false;
-// The Convert tab's form and queue (web/src/Convert.svelte): its values are shared state, never read or
-// written through its inputs.
-const cv = harborApp.convert;
+let defaultsSet = false;
+// The Convert and Download tabs (web/src/Convert.svelte, Download.svelte): their values are shared state,
+// never read or written through their inputs.
+const cv = harborApp.convert, dl = harborApp.download;
+
+/* ---------- your defaults ---------- */
+// With accounts, the Convert and Download fields are your own defaults, saved with your account ("harbor"
+// and "defaults" in the state already carry them). Without accounts, this browser remembers the download
+// ones, as before.
+let accountsOn = false, prefTimer = null, pendingPrefs = {};
+dl.dest = store.get("dest", "");
+dl.authMode = store.get("authMode", "bearer");
+dl.authName = store.get("authName", "");
+if (store.get("apiKey")) { dl.apiKey = store.get("apiKey"); dl.rememberKey = true; }
+// While a preset is chosen, the download fields hold the preset's values: they aren't your defaults.
+const DOWNLOAD_PREFS = ["download_dir", "auth_mode", "auth_name", "convert_downloads"];
+function savePref(changes) {
+  if (dl.preset) changes = Object.fromEntries(Object.entries(changes).filter(([k]) => !DOWNLOAD_PREFS.includes(k)));
+  if (!accountsOn || !Object.keys(changes).length) return;
+  Object.assign(pendingPrefs, changes);
+  clearTimeout(prefTimer);
+  prefTimer = setTimeout(() => {
+    const body = { changes: pendingPrefs };
+    pendingPrefs = {};
+    api("/api/account/prefs", body).catch(e => say($("msg"), "Couldn't save your defaults: " + e.message, true));
+  }, 600);
+}
+function applyHarborDefaults(h) {
+  if (!h) return;
+  if (accountsOn) {
+    dl.dest = h.download_dir || "";
+    dl.authMode = h.auth_mode || "bearer";
+    dl.authName = h.auth_name || "";
+    dl.then = h.convert_downloads !== false && has("convert") && convertOn ? "convert" : "keep";
+  } else {
+    // .env values fill fields this browser hasn't remembered its own value for.
+    if (store.get("dest") === null && h.download_dir) dl.dest = h.download_dir;
+    if (store.get("authMode") === null && h.auth_mode) dl.authMode = h.auth_mode;
+    if (store.get("authName") === null && h.auth_name) dl.authName = h.auth_name;
+  }
+  cv.deleteOriginal = !!h.delete_original && has("delete_original");
+  dl.envKey = !!h.has_key;
+  if (h.notes && h.notes.length) say($("msg"), h.notes.join(" · "), h.notes.some(n => n.startsWith("not restored")));
+}
+function storedPresets() { try { return JSON.parse(store.get("presets", "[]")) || []; } catch { return []; } }
+// Pause or resume one lane from its row on the Admin page (the Download tab's chips do it themselves).
+async function toggleLane(b, msgEl) {
+  try {
+    await api("/api/download/lane-pause", { name: b.dataset.lanePause, paused: b.dataset.paused !== "1" });
+    refresh();
+  } catch (err) { say(msgEl, err.message, true); }
+}
 
 function fmt(n) {
   if (!n) return "–";
@@ -389,15 +437,13 @@ function applyAccess() {
     const first = Object.keys(TAB_NEEDS).find(t => TAB_NEEDS[t]());
     if (first) showTab(first);
   }
-  for (const id of ["dlPause", "dlCancelAll", "dlClear"]) $(id).hidden = !has("jobs.see_all");
-  cv.seeAll = has("jobs.see_all");
+  cv.seeAll = dl.seeAll = has("jobs.see_all");
+  dl.lanePause = has("download.lanes");
   cv.canDelete = has("delete_original");
   if (!cv.canDelete) cv.deleteOriginal = false;
-  const conv = $("dlThen").querySelector('option[value="convert"]');
-  conv.disabled = !has("convert") || !convertOn;
-  conv.hidden = !convertOn;
-  if (conv.disabled && $("dlThen").value === "convert") $("dlThen").value = "keep";
-  gamesRootsJson = null;  // Add to Games depends on games.manage
+  dl.convertOn = convertOn;
+  dl.canConvert = has("convert") && convertOn;
+  if (!dl.canConvert && dl.then === "convert") dl.then = "keep";
   admAllowed.users = has("users.manage") && perms !== null;
   admAllowed.roles = (has("users.manage") || has("roles.manage")) && perms !== null;
   admAllowed.series = libraryOn && has("library.edit") && perms !== null;
@@ -463,11 +509,10 @@ $("pickerUse").onclick = () => {
     if (!lines.includes(p)) lines.push(p);
     cv.paths = lines.join("\n");
   } else {
-    $("dest").value = p; if (!activePreset) store.set("dest", p); savePref({ download_dir: p });
+    dl.dest = p; if (!dl.preset) store.set("dest", p); savePref({ download_dir: p });
   }
   $("picker").close();
 };
-$("browseDest").onclick = () => openPicker("download", $("dest").value.trim());
 
 /* ---------- rendering ---------- */
 function counts(jobs) { const c = {}; for (const j of jobs) c[j.state] = (c[j.state] || 0) + 1; return c; }
@@ -579,12 +624,12 @@ function render(st) {
     }
     applyHarborDefaults(st.harbor);
     defaultsSet = true;
-    convertNote();
   }
-  renderPresets(accountsOn ? st.harbor?.download_presets || [] : storedPresets());
+  dl.setPresets(accountsOn ? st.harbor?.download_presets || [] : storedPresets());
   if (convertOn) cv.st = st;
-  if (downloadOn) renderDownloads(st);
-  renderGamesRoots(st);
+  if (downloadOn) dl.st = st;
+  // "Add to Games" is for users with games.manage, with Games on and at least one games folder.
+  dl.setGamesRoots((gamesOn && has("games.manage") && st.games_roots) || []);
   historyTick(st);
   renderAccount(st.account);
   applyPerms(st.account ? st.account.perms : accountsOn ? GUEST_PERMS : null);
@@ -607,8 +652,8 @@ function renderAccount(a) {
   $("tokenList").innerHTML = a.tokens.length ? a.tokens.map(t => `<li><span>${esc(t.label)} <span class="note">· ${t.scope === "reader" ? "reader app" : "Chrome extension"}</span><br><span class="note">created ${new Date(t.created_at * 1000).toLocaleDateString()}${t.last_used ? `, last used ${new Date(t.last_used * 1000).toLocaleDateString()}` : ", not used yet"}</span></span>
     <button class="small" data-revoke="${t.id}">Revoke</button></li>`).join("") : `<li class="note">No tokens.</li>`;
   const sites = a.site_keys;
-  $("authAuto").hidden = sites === null;
-  if (sites === null && $("authMode").value === "auto") { $("authMode").value = "bearer"; authUI(); }
+  dl.autoKeys = sites !== null;
+  if (sites === null && dl.authMode === "auto") dl.authMode = "bearer";
   if (sites !== null) {
     const how = { bearer: "Bearer", header: "header", query: "query parameter" };
     $("siteKeyList").innerHTML = sites.length ? sites.map(k => `<li><span>${esc(k.label)} <span class="note mono">${esc(k.host + k.path)}</span><br>

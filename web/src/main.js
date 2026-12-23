@@ -3,8 +3,11 @@
 // script can use harborApp.<tab> at load. See docs/plan-frontend.md.
 import { mount } from "svelte";
 import Convert from "./Convert.svelte";
+import Download from "./Download.svelte";
 import { convert } from "./convert.svelte.js";
+import { download } from "./download.svelte.js";
 
-export { convert };
+export { convert, download };
 
 mount(Convert, { target: document.getElementById("convertApp") });
+mount(Download, { target: document.getElementById("downloadApp") });
