@@ -151,7 +151,10 @@ class LiveSettings:
                     "locked": self.settings.explicit.get(name) or ".env only",
                 }
             )
-        return out
+        # One run per group, so the page shows each group's heading once: a read-only row goes after
+        # its group's editable rows, not after every editable row.
+        order = {g: i for i, g in enumerate(GROUPS)}
+        return sorted(out, key=lambda r: order.get(r["group"], len(GROUPS)))  # stable
 
     def set(self, name: str, raw) -> tuple[str, str]:
         """Save a setting ("" goes back to the default) and apply it if it applies now.

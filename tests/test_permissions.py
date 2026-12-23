@@ -483,6 +483,12 @@ class ServerSettingsTests(HttpBase):
         names = set(self.rows())
         self.assertFalse(names & {"api_key", "port", "host", "accounts", "tls_key", "accounts_db"})
 
+    def test_each_group_is_one_run_of_rows(self):
+        groups = [r["group"] for r in self.req("Ann", "GET", "/api/state")[1]["admin_settings"]]
+        runs = [g for i, g in enumerate(groups) if i == 0 or g != groups[i - 1]]
+        self.assertEqual(len(runs), len(set(runs)), groups)  # the page shows each heading once
+        self.assertIn("watch_delete_original", self.rows())  # the read-only row is still there
+
 
 class LibraryAccessTests(HttpBase):
     """Who sees which library: the Admin tab's matrix, enforced through cbz-shelf's ``visible``."""

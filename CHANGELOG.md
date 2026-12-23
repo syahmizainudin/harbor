@@ -5,6 +5,7 @@ Each release has a `## <version>` section. The release pipeline publishes that s
 ## Unreleased
 
 - **The Admin tab is Svelte** (`web/src/Admin.svelte`): users, roles, library access, audit log, lanes, settings and series, looking and working as before. A change the server refuses (such as taking away the only admin) now puts the box or choice back at once.
+- **Fixed:** the Settings tab showed the Watch folders heading twice; each group's rows now come together.
 
 ## 0.3.3
 
