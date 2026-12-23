@@ -20,7 +20,7 @@ from .config import VARS, ConfigError, Settings
 # Rows the core owns, and the order of the groups on the page. Each module adds its own rows
 # (``Module.editable``, ``Module.read_only``); a module's rows sit in their group, after the rows of
 # modules before it, with the core's rows between Download's and Library's.
-GROUPS = ("Convert", "Download", "Watch folders", "Accounts and records")
+GROUPS = ("Convert", "Download", "Watch folders", "Accounts and records", "Games")
 CORE_EDITABLE: dict[str, tuple[str, str, str]] = {
     "session_days": ("Accounts and records", "Days a sign-in lasts", "now"),
     "history_days": ("Accounts and records", "Days finished jobs are kept in history (0: forever)", "now"),

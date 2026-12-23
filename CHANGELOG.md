@@ -2,6 +2,12 @@
 
 Each release has a `## <version>` section. The release pipeline publishes that section as the GitHub release notes, and refuses to release a version without one.
 
+## 0.3.2
+
+Pins cbz-webp 0.5.1, dl-queue 0.6.2, cbz-shelf 0.6.0 and rpgm-shelf 0.5.0 (all unchanged).
+
+- **Local game saves** can be turned on or off on the Admin page's Settings tab (Games group, `settings.manage`). It applies at the next restart, so no game that's open keeps saving in the old format.
+
 ## 0.3.1
 
 Pins cbz-webp 0.5.1, dl-queue 0.6.2, cbz-shelf 0.6.0 (unchanged) and rpgm-shelf 0.5.0 (local saves).

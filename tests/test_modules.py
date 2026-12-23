@@ -209,6 +209,7 @@ class ModuleTests(unittest.TestCase):
                 "history_days",
                 "audit_days",
                 "library_scan",
+                "games_local_saves",
             ],
         )
         self.assertEqual(list(livesettings.READ_ONLY), ["watch_delete_original"])

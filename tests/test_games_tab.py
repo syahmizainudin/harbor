@@ -145,6 +145,21 @@ class GamesTabTests(HttpBase):
         self.assertTrue(job.message.startswith("saved; not added to Games: can't unpack"), job.message)
         self.assertTrue((out / "comic.zip").is_file())
 
+    def test_local_saves_on_the_settings_tab_apply_after_restart(self):
+        status, res = self.req(
+            "Ann", "POST", "/api/admin/setting-set", {"name": "games_local_saves", "value": "true"}
+        )
+        self.assertEqual(status, 200, res)
+        row = {r["name"]: r for r in res["settings"]}["games_local_saves"]
+        got = (row["group"], row["applies"], row["value"], row["running"])
+        self.assertEqual(got, ("Games", "restart", "true", "false"))
+        self.assertEqual(self.acc.saved_settings()["games_local_saves"], "true")
+        self.assertFalse(self.games[0].local_saves)  # open games keep their format until a restart
+        self.assertEqual(
+            self.req("Ann", "POST", "/api/admin/setting-set", {"name": "games_local_saves", "value": "x"})[0],
+            400,
+        )
+
     def test_reader_and_guest_cant_play(self):
         self.add_folder()
         rea = self.req("Rea", "GET", "/api/state")[1]

@@ -163,6 +163,18 @@ def after_refusal(after: dict, perms: set) -> str | None:
     return ""
 
 
+# "restart", not "now": a game open in the old mode would send its saves in the old format (an MV
+# save compressed into games.db, or uncompressed to a save/ file). Play tokens live in memory, so
+# after a restart every game is opened again in the new mode.
+EDITABLE = {
+    "games_local_saves": (
+        "Games",
+        "Keep saves in each game's own save/ folder, shared by every user (true/false)",
+        "restart",
+    )
+}
+
+
 def _module():
     from ..module import Module
 
@@ -171,6 +183,7 @@ def _module():
         label="Games",
         setting="games",
         settings=("games", "games_port", "games_db", "games_scan", "games_local_saves"),
+        editable=EDITABLE,
         databases=_databases,
         schema=_schema,
         permissions=(
