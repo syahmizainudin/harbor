@@ -357,7 +357,7 @@ PYTHONPATH=.deps python3 -m unittest discover -s tests
 ruff check . && ruff format --check .
 ```
 
-Part of the page is written in Svelte under `web/` and built with Node into `harbor/ui/app.js`, which is committed, so running harbor never needs Node. After changing anything in `web/`:
+The page's code is written in Svelte under `web/` and built with Node into `harbor/ui/app.js`, which is committed, so running harbor never needs Node. `harbor/ui/` holds only the static HTML and CSS. After changing anything in `web/`:
 
 ```bash
 cd web && npm ci && npm run build                    # Node 24; writes harbor/ui/app.js

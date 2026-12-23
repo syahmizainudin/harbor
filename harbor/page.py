@@ -1,27 +1,22 @@
 """The console page, put together from ``harbor/ui/``.
 
-``ui/shell.html`` is the page around the tabs: the sidebar, the shared CSS, the Account, sign-in and
-folder-picker dialogs, and the JS every tab uses (``api``, ``showTab``, permissions, history, ``render``,
-polling). Each tab has its own file, ``ui/<name>.html``, with up to five sections, each starting on a
-marker line of its own:
+The page is static HTML plus one built script. ``ui/shell.html`` is the page around the tabs: the head
+and every shared style, the sidebar with the logo, ``<main>``, and the mount points the script fills
+(the sidebar's account button, the dialogs). Each tab has its own file, ``ui/<name>.html``, with up to
+four sections, each starting on a marker line of its own:
 
     <!-- @style -->   <style> … </style>    CSS only this tab uses
     <!-- @tab -->     the sidebar button
-    <!-- @pane -->    the tab's pane, inside <main>
+    <!-- @pane -->    the tab's pane, inside <main> (a mount point for its component, or a frame)
     <!-- @dialog -->  dialogs only this tab opens
-    <!-- @script -->  <script> … </script>  its JS
 
 ``@tab`` and ``@pane`` are required. Anything before the first marker is a comment for the reader and is
-dropped. ``build`` puts each section, in ``PARTS`` order, where the shell's matching ``@parts:`` line
-is. The result is one page with one ``<style>`` and one ``<script>``, as before the split: the tabs'
-scripts share the shell's top-level names, and nothing in a tab's script may run at load time that needs
-a name the shell defines after the ``@parts:script`` line (``render``, history, account, polling).
+dropped. ``build`` puts each section, in ``PARTS`` order, where the shell's matching ``@parts:`` line is.
 
-``ui/app.js`` is the built part: the Svelte tabs, compiled from ``web/`` by ``npm run build`` and committed,
-so running harbor never needs Node (``docs/plan-frontend.md``). ``build`` puts it in its own ``<script>`` at
-the shell's ``@parts:app`` line, just before the hand-written script. So it runs first: the tabs it mounts are
-in the DOM when the hand-written script starts, and that script can use ``harborApp`` at load. The built
-code may use the hand-written script's names only from handlers and from what a poll renders.
+``ui/app.js`` is everything that runs: the Svelte components and modules in ``web/``, compiled by
+``npm run build`` and committed, so running harbor never needs Node (``docs/plan-frontend.md``). ``build``
+puts it in the page's only ``<script>``, at the shell's ``@parts:app`` line after every pane and dialog,
+so all it mounts into is there when it runs.
 
 ``build`` runs once, when ``harbor.app`` is imported.
 """
@@ -37,9 +32,9 @@ APP = "app.js"  # written by ``npm run build`` in web/
 # Sidebar order. Every part is always in the page; ``applyPerms`` hides the tabs a user can't use.
 PARTS = ("convert", "download", "library", "games", "admin")
 
-SECTIONS = ("style", "tab", "pane", "dialog", "script")
+SECTIONS = ("style", "tab", "pane", "dialog")
 REQUIRED = ("tab", "pane")
-WRAPPED = {"style": "style", "script": "script"}  # sections written inside <style> / <script> tags
+WRAPPED = {"style": "style"}  # sections written inside <style> tags
 
 _MARKER = re.compile(r"^<!-- @(\w+) -->\n", re.MULTILINE)
 _SLOT = re.compile(r"^[ \t]*(?:<!--|/\*) @parts:(\w+) (?:-->|\*/)\n", re.MULTILINE)

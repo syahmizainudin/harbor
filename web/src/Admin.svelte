@@ -1,11 +1,11 @@
 <!-- The Admin tab: users, roles, library access, audit log, series, lanes and settings. Mounted into
-     #adminApp in harbor/ui/admin.html. Names like api, say, refresh, store and fmt are the hand-written
-     script's globals: use them only in handlers and in what a poll renders, never while mounting, which
-     runs before that script. An input shows the state; when the server refuses a change, put the input
+     #adminApp in harbor/ui/admin.html. An input shows the state; when the server refuses a change, put the input
      back by hand (Svelte only writes it when the state changes). Write a leading space as {" "}. -->
 <script>
   import { untrack } from "svelte";
   import { admin as adm } from "./admin.svelte.js";
+  import { api, fmt, say, store } from "./core.js";
+  import { refresh } from "./poll.js";
 
   const SECTIONS = [
     ["users", "Users"], ["roles", "Roles and permissions"], ["libs", "Library access"], ["audit", "Audit log"],

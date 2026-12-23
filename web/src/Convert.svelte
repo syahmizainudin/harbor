@@ -1,10 +1,13 @@
-<!-- The Convert tab's form and queue (cbz-webp's queue). Mounted into #convertApp in harbor/ui/convert.html;
-     the History section below it is still the hand-written shell's. The Download tab's "Then: Convert" note
-     follows quality, method and deleteOriginal by itself. Names like api, say, refresh,
-     savePref, openPicker, fmt and base are the hand-written script's globals: use them only
-     in handlers and in markup that needs a poll (st), never while mounting, which runs before that script. -->
+<!-- The Convert tab (cbz-webp's queue): the form, the queue and its history. Mounted into #convertApp in
+     harbor/ui/convert.html. The Download tab's "Then: Convert" note follows quality, method and
+     deleteOriginal by itself. -->
 <script>
   import { convert as cv } from "./convert.svelte.js";
+  import { api, base, fmt, say } from "./core.js";
+  import { picker } from "./dialogs.js";
+  import History from "./History.svelte";
+  import { refresh } from "./poll.js";
+  import { savePref } from "./prefs.js";
 
   const STATES = ["queued", "running", "done", "skipped", "failed", "cancelled"];
   let msg; // #msg is also the page's message line: the hand-written script writes to it with say()
@@ -66,7 +69,7 @@
 <section class="panel">
   <div class="label-row">
     <label for="paths">Folders or archive files (one per line)</label>
-    <button class="small" type="button" onclick={() => openPicker("convert", lines().at(-1))}>Open folder…</button>
+    <button class="small" type="button" onclick={() => picker.open("convert", lines().at(-1))}>Open folder…</button>
   </div>
   <textarea id="paths" placeholder={"/mnt/d/Comics\nC:\\Comics\\Series A"} bind:value={cv.paths}></textarea>
   <div class="row">
@@ -138,6 +141,8 @@
     </tbody>
   </table>
 </section>
+
+<History kind="convert" id="cvHist" what="finished conversions, kept after Clear finished and restarts" jobs={jobs} />
 
 <style>
   .q { display: flex; align-items: center; gap: 10px; }

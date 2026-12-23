@@ -1,7 +1,7 @@
 # Plan: the front end built with Node (Svelte)
 
 Status: decided 2026-11-23 (planned-features list: "Front end in Node.js, back end in Python"); framework and
-the committed build settled 2026-12-23. Steps 1 to 3 released in harbor 0.3.3; step 4 built on main 2026-12-23.
+the committed build settled 2026-12-23. Steps 1 to 3 released in harbor 0.3.3; steps 4 and 5 built on main 2026-12-23, so every step is built.
 
 ## What was asked
 
@@ -23,6 +23,10 @@ the committed build settled 2026-12-23. Steps 1 to 3 released in harbor 0.3.3; s
 3. **One tab at a time.** Nothing is broken today, so the page is never rewritten in one go.
 
 ## How it fits together
+
+Now (after step 5): `harbor/ui/` is static HTML and CSS, and `app.js`, built from `web/src/`, is the page's only
+script, last in the page. `AGENTS.md` ("Where page code goes", "Writing the page") has the rules. The notes below
+are how it worked during the move (steps 1 to 4), kept for the reasons behind it.
 
 - `web/` holds the Node side: `package.json` with exact versions, `package-lock.json`, `vite.config.js` and
   `src/` (`main.js` and the Svelte components). `node_modules/` is git-ignored.
@@ -60,8 +64,13 @@ the committed build settled 2026-12-23. Steps 1 to 3 released in harbor 0.3.3; s
    allowed sections and the permissions, and `adm.wake()` reloads the audit log and series when the tab opens.
    The "don't redraw while focused" keys are gone: an input changes only when its state does, so a refused change
    is put back by hand. `toggleLane` left the shell.
-5. **The shell** (sidebar, Account and sign-in dialogs, folder picker, history, polling). Library and Games are
-   frames and move with it.
+5. **The shell** (built). The hand-written script is gone: its helpers are modules (`core.js`, `shell.svelte.js`,
+   `tabs.js`, `poll.js`, `prefs.js`), and History, the folder picker, the Account and sign-in dialogs and the
+   sidebar's account button are components. Nothing is global any more (`harborApp` exports nothing).
+   **Changed from the plan:** the static HTML stays in `harbor/ui/` (head and CSS, the sidebar with the logo, each
+   tab's button and pane, the Library and Games frames) instead of moving into Svelte. It has no behaviour, the
+   logo checks (`LogoTests`, shared with `login.html`) keep working, and a module's `part` still names its file.
+   `page.build` no longer takes `@script` sections, and the page has one `<script>`, `app.js`, last.
 
 ## Rules that stay
 

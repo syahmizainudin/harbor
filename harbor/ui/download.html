@@ -1,5 +1,5 @@
 <!-- The Download tab: dl-queue's queue, its presets and lanes. The form and the queue are web/src/Download.svelte,
-     built into ui/app.js and mounted at #downloadApp; the History section is still here. harbor/page.py joins this
+     built into ui/app.js and mounted at #downloadApp, with its History section. harbor/page.py joins this
      file into harbor/ui/shell.html; see the notes there. -->
 <!-- @tab -->
     <button class="tab" role="tab" id="tab-download" aria-controls="pane-download" data-tab="download" title="Download"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/></svg><span class="txt">Download</span><span class="badge" id="badge-download"></span></button>
@@ -7,22 +7,4 @@
   <!-- ===================== Download ===================== -->
   <div id="pane-download" role="tabpanel" aria-labelledby="tab-download" hidden><div class="pane-inner">
     <div id="downloadApp"></div>
-    <section class="panel">
-      <details class="hist" id="dlHist" data-kind="download">
-        <summary><strong>History</strong> <span class="note">finished downloads, kept after Clear finished and restarts</span></summary>
-        <div class="bar-head" style="margin-top:8px">
-          <div class="stats" id="dlHistStats"></div>
-          <div class="actions">
-            <select id="dlHistState" aria-label="Show"><option value="">Everything</option><option value="done">Done</option><option value="failed">Failed</option><option value="skipped">Skipped</option><option value="cancelled">Cancelled</option></select>
-            <label class="check seeall" hidden><input type="checkbox" id="dlHistAll"> Everyone's</label>
-            <button id="dlHistRefresh">Refresh</button>
-          </div>
-        </div>
-        <table>
-          <thead><tr><th>File</th><th>Result</th><th>Size</th><th>Finished</th></tr></thead>
-          <tbody id="dlHistRows"></tbody>
-        </table>
-        <div class="msg" id="dlHistMsg"></div>
-      </details>
-    </section>
   </div></div>

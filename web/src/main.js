@@ -1,16 +1,29 @@
-// The built part of harbor's page. It runs before the hand-written script (harbor/page.py puts it at
-// the shell's @parts:app line), so each moved tab is in the DOM when that script starts, and the
-// script can use harborApp.<tab> at load. See docs/plan-frontend.md.
-import { mount } from "svelte";
+// The page's script, built into harbor/ui/app.js. harbor/page.py puts it after the static page (sidebar,
+// panes, mount points), so everything it mounts into is there. See docs/plan-frontend.md.
+import { flushSync, mount } from "svelte";
+import Account from "./Account.svelte";
 import Admin from "./Admin.svelte";
-import Convert from "./Convert.svelte";
-import Download from "./Download.svelte";
 import { admin } from "./admin.svelte.js";
-import { convert } from "./convert.svelte.js";
-import { download } from "./download.svelte.js";
+import Convert from "./Convert.svelte";
+import { $, store } from "./core.js";
+import { signIn } from "./dialogs.js";
+import Download from "./Download.svelte";
+import Picker from "./Picker.svelte";
+import { refresh, startPolling } from "./poll.js";
+import { loadStored } from "./prefs.js";
+import SideAccount from "./SideAccount.svelte";
+import SignIn from "./SignIn.svelte";
+import { startTabs } from "./tabs.js";
 
-export { admin, convert, download };
+mount(SideAccount, { target: $("sideAcctApp") });
+mount(Convert, { target: $("convertApp") });
+mount(Download, { target: $("downloadApp") });
+mount(Admin, { target: $("adminApp") });
+for (const dialog of [Account, SignIn, Picker]) mount(dialog, { target: $("dialogsApp") });
+flushSync(); // bind:this and the dialogs' open() are set before anything below uses them
 
-mount(Convert, { target: document.getElementById("convertApp") });
-mount(Download, { target: document.getElementById("downloadApp") });
-mount(Admin, { target: document.getElementById("adminApp") });
+loadStored();
+admin.tab = store.get("adminTab", "");
+startTabs(tab => { if (tab === "convert" || tab === "download") refresh(); });
+if (new URLSearchParams(location.search).has("signin")) signIn.open();
+startPolling();

@@ -1,10 +1,13 @@
-<!-- The Download tab's form, presets, lanes and queue (dl-queue's queue). Mounted into #downloadApp in
-     harbor/ui/download.html; the History section below it is still the hand-written shell's. Names like
-     api, say, refresh, savePref, store, has, openPicker, showTab and fmt are the hand-written script's
-     globals: use them only in handlers and in markup that needs a poll (st), never while mounting,
-     which runs before that script. Write a leading space as {" "}: Svelte drops it otherwise. -->
+<!-- The Download tab (dl-queue's queue): the form, presets, lanes, the queue and its history. Mounted into
+     #downloadApp in harbor/ui/download.html. Write a leading space as {" "}: Svelte drops it otherwise. -->
 <script>
-  import { convert as cv } from "./convert.svelte.js";
+  import { api, fmt, say, store } from "./core.js";
+  import { picker } from "./dialogs.js";
+  import History from "./History.svelte";
+  import { refresh } from "./poll.js";
+  import { savePref } from "./prefs.js";
+  import { shell } from "./shell.svelte.js";
+  import { showTab } from "./tabs.js";
   import { download as dl, downloadAfter } from "./download.svelte.js";
 
   const STATES = ["queued", "running", "done", "skipped", "failed", "cancelled"];
@@ -92,7 +95,7 @@
   }
   async function savePresets(list, select) {
     try {
-      if (accountsOn) await api("/api/account/prefs", { changes: { download_presets: list.length ? list : null } });
+      if (shell.accountsOn) await api("/api/account/prefs", { changes: { download_presets: list.length ? list : null } });
       else store.set("presets", list.length ? JSON.stringify(list) : null);
       dl.setPresets(list);
       choosePreset(select);
@@ -180,7 +183,7 @@
       <label for="dest">Save to folder</label>
       <div class="field">
         <input type="text" id="dest" class="mono" placeholder="/mnt/d/Downloads/Comics" value={dl.dest} oninput={e => (dl.dest = e.target.value)} onchange={setDest}>
-        <button class="small" type="button" onclick={() => openPicker("download", dl.dest.trim())}>Open folder…</button>
+        <button class="small" type="button" onclick={() => picker.open("download", dl.dest.trim())}>Open folder…</button>
       </div>
     </div>
     <div>
@@ -295,6 +298,8 @@
     </tbody>
   </table>
 </section>
+
+<History kind="download" id="dlHist" what="finished downloads, kept after Clear finished and restarts" jobs={jobs} />
 
 <style>
   .then { flex: 0 1 auto; min-width: 0; flex-wrap: wrap; align-items: center; }

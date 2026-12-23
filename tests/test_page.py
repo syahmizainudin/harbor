@@ -16,10 +16,8 @@ GOOD_PART = """<!-- a note -->
     <button class="tab" data-tab="x">X</button>
 <!-- @pane -->
   <div id="pane-x"></div>
-<!-- @script -->
-<script>
-const x = 1;
-</script>
+<!-- @dialog -->
+<dialog id="x-dlg"></dialog>
 """
 
 SHELL = """<style>
@@ -33,9 +31,6 @@ SHELL = """<style>
 </main>
 <!-- @parts:dialog -->
 <!-- @parts:app -->
-<script>
-/* @parts:script */
-</script>
 """
 
 APP = "var harborApp=(function(e){return e})({});\n"
@@ -45,20 +40,20 @@ class BuiltPageTests(unittest.TestCase):
     def setUp(self):
         self.page = page.build().decode()
 
-    def test_no_markers_left_one_style_and_the_two_scripts(self):
+    def test_no_markers_left_one_style_and_one_built_script_last(self):
         self.assertNotIn("@parts:", self.page)
         for name in page.SECTIONS:
             self.assertNotIn(f"<!-- @{name} -->", self.page)
         self.assertEqual(self.page.count("<style>"), 1)
-        # The built script (web/ -> ui/app.js) first, after every pane and dialog, then the hand-written one.
-        self.assertEqual(self.page.count("<script>"), 2)
+        # Everything that runs is the built script (web/ -> ui/app.js), after every pane and mount point.
+        self.assertEqual(self.page.count("<script>"), 1)
         app = (page.UI / page.APP).read_text().rstrip("\n")
-        built, hand = self.page.index(f"<script>\n{app}\n</script>\n<script>\n"), self.page.rindex("<script>")
-        self.assertLess(built, hand)
-        hand_written = self.page.replace(app, "")  # app.js has the components' own markup, dialogs too
-        self.assertLess(hand_written.rindex("</dialog>"), built)
-        for mount in ("convertApp", "downloadApp", "adminApp"):
-            self.assertLess(self.page.index(f'id="{mount}"'), built)
+        self.assertTrue(self.page.endswith(f"<script>\n{app}\n</script>\n</body>\n</html>\n"))
+        static = self.page[: self.page.index("<script>")]
+        handler = re.search(r"<[^>]*\son[a-z]+=", static)
+        self.assertIsNone(handler, "handlers belong in web/, not in the static page")
+        for mount in ("sideAcctApp", "convertApp", "downloadApp", "adminApp", "dialogsApp"):
+            self.assertEqual(self.page.count(f'id="{mount}"'), 1, mount)
         self.assertTrue(self.page.startswith("<!doctype html>"))
         self.assertTrue(self.page.rstrip().endswith("</html>"))
 
@@ -96,9 +91,8 @@ class ReadPartTests(unittest.TestCase):
     def test_sections_unwrapped(self):
         got = page.read_part(self.write("x.html", GOOD_PART))
         self.assertEqual(got["style"], "  .x { color: red; }\n")
-        self.assertEqual(got["script"], "const x = 1;\n")
         self.assertEqual(got["pane"], '  <div id="pane-x"></div>\n')
-        self.assertNotIn("dialog", got)
+        self.assertEqual(got["dialog"], '<dialog id="x-dlg"></dialog>\n')
 
     def test_build_from_a_shell(self):
         self.write("x.html", GOOD_PART)
@@ -107,9 +101,8 @@ class ReadPartTests(unittest.TestCase):
         out = page.build(self.dir, ("x",)).decode()
         self.assertIn("<style>\n  .x { color: red; }\n</style>", out)
         self.assertIn('<main>\n  <div id="pane-x"></div>\n</main>', out)
-        self.assertIn("<script>\nconst x = 1;\n</script>", out)
+        self.assertIn('<dialog id="x-dlg"></dialog>\n<script>\n' + APP + "</script>\n", out)
         self.assertNotIn("@parts:", out)
-        self.assertIn(f"<script>\n{APP}</script>\n<script>\nconst x = 1;", out)
 
     def test_a_built_part_that_would_end_the_script_is_refused(self):
         self.write("x.html", GOOD_PART)
@@ -123,7 +116,8 @@ class ReadPartTests(unittest.TestCase):
             "unknown": GOOD_PART.replace("@style", "@styles"),
             "twice": GOOD_PART + "<!-- @tab -->\n<button></button>\n",
             "no pane": GOOD_PART.replace("<!-- @pane -->\n", ""),
-            "unwrapped": GOOD_PART.replace("<script>\n", ""),
+            "unwrapped": GOOD_PART.replace("<style>\n", ""),
+            "a script": GOOD_PART + "<!-- @script -->\n<script>\nlet x;\n</script>\n",  # JS is in web/
         }
         for why, text in cases.items():
             with self.subTest(why), self.assertRaisesRegex(ValueError, r"^bad\.html: "):

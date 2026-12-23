@@ -1,27 +1,9 @@
 <!-- The Convert tab: cbz-webp's queue. The form and the queue are web/src/Convert.svelte, built into ui/app.js and
-     mounted at #convertApp; the History section is still here. harbor/page.py joins this file into harbor/ui/shell.html; see the notes there. -->
+     mounted at #convertApp, with its History section. harbor/page.py joins this file into harbor/ui/shell.html; see the notes there. -->
 <!-- @tab -->
     <button class="tab" role="tab" id="tab-convert" aria-controls="pane-convert" data-tab="convert" title="Convert"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h13l-3-3M20 17H7l3 3"/></svg><span class="txt">Convert</span><span class="badge" id="badge-convert"></span></button>
 <!-- @pane -->
   <!-- ===================== Convert ===================== -->
   <div id="pane-convert" role="tabpanel" aria-labelledby="tab-convert"><div class="pane-inner">
     <div id="convertApp"></div>
-    <section class="panel">
-      <details class="hist" id="cvHist" data-kind="convert">
-        <summary><strong>History</strong> <span class="note">finished conversions, kept after Clear finished and restarts</span></summary>
-        <div class="bar-head" style="margin-top:8px">
-          <div class="stats" id="cvHistStats"></div>
-          <div class="actions">
-            <select id="cvHistState" aria-label="Show"><option value="">Everything</option><option value="done">Done</option><option value="failed">Failed</option><option value="skipped">Skipped</option><option value="cancelled">Cancelled</option></select>
-            <label class="check seeall" hidden><input type="checkbox" id="cvHistAll"> Everyone's</label>
-            <button id="cvHistRefresh">Refresh</button>
-          </div>
-        </div>
-        <table>
-          <thead><tr><th>Archive</th><th>Result</th><th>Size</th><th>Finished</th></tr></thead>
-          <tbody id="cvHistRows"></tbody>
-        </table>
-        <div class="msg" id="cvHistMsg"></div>
-      </details>
-    </section>
   </div></div>

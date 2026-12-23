@@ -1,0 +1,117 @@
+// The sidebar: the tabs (static buttons in harbor/ui/<name>.html, plus third-party modules' tabs added
+// here), what each user may see, and collapsing. The panes are static too; this shows one at a time.
+import { admin as adm } from "./admin.svelte.js";
+import { convert as cv } from "./convert.svelte.js";
+import { $, store } from "./core.js";
+import { download as dl } from "./download.svelte.js";
+import { can, shell } from "./shell.svelte.js";
+
+const startTab = store.get("tab"); // a third-party module's tab is only known after the first state
+
+export function showTab(name) {
+  for (const t of document.querySelectorAll(".tab")) {
+    const on = t.dataset.tab === name;
+    t.setAttribute("aria-selected", on);
+    $("pane-" + t.dataset.tab).hidden = !on;
+  }
+  // The library loads the first time its tab opens, not with every harbor page view.
+  if (name === "library" && !$("libFrame").src) $("libFrame").src = "/library";
+  if (name === "games" && !$("gamesFrame").src) $("gamesFrame").src = "/games";
+  const frame = $("pane-" + name)?.querySelector("iframe[data-src]"); // a third-party module's tab
+  if (frame && !frame.src) frame.src = frame.dataset.src;
+  if (name === "admin") adm.wake(); // the audit log and series load again
+  store.set("tab", name);
+}
+export const currentTab = () => document.querySelector('.tab[aria-selected="true"]')?.dataset.tab;
+
+const on = () => shell.on;
+const TAB_NEEDS = {
+  convert: () => on().convert && can("convert"),
+  download: () => on().download && can("download"),
+  library: () => on().library && can("library.read"),
+  games: () => on().games && (can("games.play") || can("games.manage")),
+  admin: () => shell.perms !== null && (can("users.manage") || can("roles.manage") || (on().library && can("library.edit"))
+    || (on().download && can("download.lanes")) || can("settings.manage")),
+};
+
+// What the user may use, from their permissions and the modules that are on: the tabs, the queue-wide
+// buttons, the "Then" choice and the Admin sections.
+export function applyAccess() {
+  for (const [tab, ok] of Object.entries(TAB_NEEDS)) $("tab-" + tab).hidden = !ok();
+  const current = currentTab();
+  if (!current || !TAB_NEEDS[current]()) {
+    const first = Object.keys(TAB_NEEDS).find(t => TAB_NEEDS[t]());
+    if (first) showTab(first);
+  }
+  const perms = shell.perms;
+  cv.seeAll = dl.seeAll = can("jobs.see_all");
+  dl.lanePause = can("download.lanes");
+  cv.canDelete = can("delete_original");
+  if (!cv.canDelete) cv.deleteOriginal = false;
+  dl.convertOn = on().convert;
+  dl.canConvert = can("convert") && on().convert;
+  if (!dl.canConvert && dl.then === "convert") dl.then = "keep";
+  adm.perms = perms;
+  Object.assign(adm.allowed, { // Library access is offered when the state has admin_libraries
+    users: can("users.manage") && perms !== null,
+    roles: (can("users.manage") || can("roles.manage")) && perms !== null,
+    series: on().library && can("library.edit") && perms !== null,
+    audit: can("users.manage") && perms !== null,
+    lanes: on().download && can("download.lanes") && perms !== null,
+    settings: can("settings.manage") && perms !== null,
+  });
+  adm.wake();
+}
+
+// harbor.tabs: modules from HARBOR_MODULES_EXTRA that frame one of their pages in a tab of their own,
+// shown to those with its permission (any signed-in user when it names none).
+export function renderExtraTabs(list) {
+  let added = false;
+  for (const t of list || []) {
+    if (TAB_NEEDS[t.name] || $("tab-" + t.name)) continue;
+    const b = document.createElement("button");
+    Object.assign(b, { className: "tab", id: "tab-" + t.name, title: t.label, hidden: true });
+    b.setAttribute("role", "tab");
+    b.setAttribute("aria-controls", "pane-" + t.name);
+    b.dataset.tab = t.name;
+    b.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 10h16M10 10v10"/></svg><span class="txt"></span>';
+    b.querySelector(".txt").textContent = t.label;
+    b.onclick = () => showTab(t.name);
+    $("tab-admin").before(b);
+    const pane = document.createElement("div");
+    Object.assign(pane, { id: "pane-" + t.name, className: "pane-frame", hidden: true });
+    pane.setAttribute("role", "tabpanel");
+    const frame = document.createElement("iframe");
+    frame.title = t.label;
+    frame.dataset.src = t.page;
+    pane.append(frame);
+    $("pane-admin").before(pane);
+    TAB_NEEDS[t.name] = t.perm ? () => can(t.perm) : () => !shell.accountsOn || shell.account !== null;
+    added = true;
+  }
+  if (!added) return;
+  applyAccess();
+  const t = (list || []).find(x => x.name === startTab);
+  if (t && TAB_NEEDS[t.name]()) showTab(t.name);
+}
+
+function setNarrow(narrow) {
+  document.body.classList.toggle("narrow", narrow);
+  $("collapse").firstElementChild.textContent = narrow ? "»" : "«";
+  $("collapse").title = narrow ? "Expand the sidebar" : "Collapse the sidebar";
+  store.set("narrow", narrow ? "1" : "");
+}
+
+// Once, at load: the tab buttons, the remembered tab and sidebar width, and the library reader's messages.
+export function startTabs(onTabClick) {
+  for (const t of document.querySelectorAll(".tab")) t.onclick = () => { showTab(t.dataset.tab); onTabClick(t.dataset.tab); };
+  showTab(["download", "library", "games", "admin"].includes(startTab) ? startTab : "convert");
+  if (startTab === "admin") $("tab-admin").hidden = false;
+  $("collapse").onclick = () => setNarrow(!document.body.classList.contains("narrow"));
+  setNarrow(store.get("narrow") === "1");
+  // The library's reader says when a book opens or closes; the sidebar steps aside while it's open.
+  window.addEventListener("message", e => {
+    if (e.origin !== location.origin || e.source !== $("libFrame").contentWindow) return;
+    if (e.data?.type === "shelf-reader") document.body.classList.toggle("reading", !!e.data.open);
+  });
+}
