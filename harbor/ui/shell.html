@@ -320,7 +320,8 @@ const store = {
 let defaultsSet = false;
 // The Convert and Download tabs (web/src/Convert.svelte, Download.svelte): their values are shared state,
 // never read or written through their inputs.
-const cv = harborApp.convert, dl = harborApp.download;
+const cv = harborApp.convert, dl = harborApp.download, adm = harborApp.admin;
+adm.tab = store.get("adminTab", "");
 
 /* ---------- your defaults ---------- */
 // With accounts, the Convert and Download fields are your own defaults, saved with your account ("harbor"
@@ -362,13 +363,6 @@ function applyHarborDefaults(h) {
   if (h.notes && h.notes.length) say($("msg"), h.notes.join(" · "), h.notes.some(n => n.startsWith("not restored")));
 }
 function storedPresets() { try { return JSON.parse(store.get("presets", "[]")) || []; } catch { return []; } }
-// Pause or resume one lane from its row on the Admin page (the Download tab's chips do it themselves).
-async function toggleLane(b, msgEl) {
-  try {
-    await api("/api/download/lane-pause", { name: b.dataset.lanePause, paused: b.dataset.paused !== "1" });
-    refresh();
-  } catch (err) { say(msgEl, err.message, true); }
-}
 
 function fmt(n) {
   if (!n) return "–";
@@ -401,7 +395,7 @@ function showTab(name) {
   if (name === "games" && !$("gamesFrame").src) $("gamesFrame").src = "/games";
   const frame = $("pane-" + name)?.querySelector("iframe[data-src]");  // a third-party module's tab
   if (frame && !frame.src) frame.src = frame.dataset.src;
-  if (name === "admin") setTimeout(() => { loadAdminSeries(); loadAudit(); });  // after the script has fully loaded
+  if (name === "admin") adm.wake();  // the audit log and series load again
   store.set("tab", name);
 }
 for (const t of document.querySelectorAll(".tab")) t.onclick = () => showTab(t.dataset.tab);
@@ -444,14 +438,16 @@ function applyAccess() {
   dl.convertOn = convertOn;
   dl.canConvert = has("convert") && convertOn;
   if (!dl.canConvert && dl.then === "convert") dl.then = "keep";
-  admAllowed.users = has("users.manage") && perms !== null;
-  admAllowed.roles = (has("users.manage") || has("roles.manage")) && perms !== null;
-  admAllowed.series = libraryOn && has("library.edit") && perms !== null;
-  admAllowed.audit = has("users.manage") && perms !== null;
-  admAllowed.lanes = downloadOn && has("download.lanes") && perms !== null;
-  admAllowed.settings = has("settings.manage") && perms !== null;
-  renderAdminTabs();
-  if (!$("pane-admin").hidden) { loadAdminSeries(); loadAudit(); }
+  adm.perms = perms;
+  Object.assign(adm.allowed, {  // Library access is offered when the state has admin_libraries
+    users: has("users.manage") && perms !== null,
+    roles: (has("users.manage") || has("roles.manage")) && perms !== null,
+    series: libraryOn && has("library.edit") && perms !== null,
+    audit: has("users.manage") && perms !== null,
+    lanes: downloadOn && has("download.lanes") && perms !== null,
+    settings: has("settings.manage") && perms !== null,
+  });
+  adm.wake();
 }
 
 /* ---------- sidebar ---------- */
@@ -633,7 +629,7 @@ function render(st) {
   historyTick(st);
   renderAccount(st.account);
   applyPerms(st.account ? st.account.perms : accountsOn ? GUEST_PERMS : null);
-  renderAdmin(st);
+  adm.st = st;
   document.body.classList.remove("loading");
 }
 

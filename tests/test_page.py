@@ -55,8 +55,10 @@ class BuiltPageTests(unittest.TestCase):
         app = (page.UI / page.APP).read_text().rstrip("\n")
         built, hand = self.page.index(f"<script>\n{app}\n</script>\n<script>\n"), self.page.rindex("<script>")
         self.assertLess(built, hand)
-        self.assertLess(self.page.rindex("</dialog>"), built)
-        self.assertLess(self.page.index('id="convertApp"'), built)
+        hand_written = self.page.replace(app, "")  # app.js has the components' own markup, dialogs too
+        self.assertLess(hand_written.rindex("</dialog>"), built)
+        for mount in ("convertApp", "downloadApp", "adminApp"):
+            self.assertLess(self.page.index(f'id="{mount}"'), built)
         self.assertTrue(self.page.startswith("<!doctype html>"))
         self.assertTrue(self.page.rstrip().endswith("</html>"))
 

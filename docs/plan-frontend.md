@@ -1,7 +1,7 @@
 # Plan: the front end built with Node (Svelte)
 
 Status: decided 2026-11-23 (planned-features list: "Front end in Node.js, back end in Python"); framework and
-the committed build settled 2026-12-23. Steps 1 to 3 built on main 2026-12-23.
+the committed build settled 2026-12-23. Steps 1 to 3 released in harbor 0.3.3; step 4 built on main 2026-12-23.
 
 ## What was asked
 
@@ -56,8 +56,12 @@ the committed build settled 2026-12-23. Steps 1 to 3 built on main 2026-12-23.
    `download.svelte.js` with `downloadAfter()`. The "Then: Convert" note is `$derived` from both tabs' state, so the
    `convertNote()` calls are gone. `savePref`, `applyHarborDefaults`, `storedPresets` and `toggleLane` (the Admin
    page uses it) moved to `shell.html`; the shell fills `dl` from this browser's storage at load.
-4. **Admin**, then the shell (sidebar, dialogs, history, polling). Library and Games are frames and move with the
-   shell.
+4. **Admin tab** (built). `web/src/Admin.svelte`: every section and the series dialog; `adm` holds the state, the
+   allowed sections and the permissions, and `adm.wake()` reloads the audit log and series when the tab opens.
+   The "don't redraw while focused" keys are gone: an input changes only when its state does, so a refused change
+   is put back by hand. `toggleLane` left the shell.
+5. **The shell** (sidebar, Account and sign-in dialogs, folder picker, history, polling). Library and Games are
+   frames and move with it.
 
 ## Rules that stay
 
