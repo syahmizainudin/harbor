@@ -196,6 +196,29 @@ class GamesSettingsTests(unittest.TestCase):
 
         s = Settings()
         self.assertEqual((s.games, s.games_port, s.games_db, s.games_scan), (True, 8768, "", True))
+        self.assertFalse(s.games_local_saves)
+
+    def open_games(self, **settings):
+        import tempfile
+
+        from harbor.config import Settings
+        from harbor.events import Events
+        from harbor.module import Core
+        from harbor.modules import games
+
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        s = Settings(games_db=str(Path(tmp.name) / "games.db"), games_port=0, **settings)
+        st = games._open(Core(settings=s, events=Events(), owners=None))
+        self.addCleanup(st.library.close)
+        self.addCleanup(st.server.stop)
+        return st.library
+
+    def test_local_saves_off_by_default(self):
+        self.assertFalse(self.open_games().local_saves)
+
+    def test_local_saves_reach_the_games_library(self):
+        self.assertTrue(self.open_games(games_local_saves=True).local_saves)
 
 
 if __name__ == "__main__":

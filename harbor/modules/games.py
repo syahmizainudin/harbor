@@ -94,7 +94,7 @@ def _open(core) -> State:
 
     s = core.settings
     try:
-        games_lib = GamesLibrary(_databases(s)["games"])
+        games_lib = GamesLibrary(_databases(s)["games"], local_saves=s.games_local_saves)
     except (OSError, sqlite3.Error) as e:
         raise StartError(f"harbor: cannot open the games database: {e}") from e
     try:
@@ -170,7 +170,7 @@ def _module():
         name=NAME,
         label="Games",
         setting="games",
-        settings=("games", "games_port", "games_db", "games_scan"),
+        settings=("games", "games_port", "games_db", "games_scan", "games_local_saves"),
         databases=_databases,
         schema=_schema,
         permissions=(

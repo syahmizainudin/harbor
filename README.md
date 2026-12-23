@@ -163,7 +163,8 @@ The **Games** tab is [rpgm-shelf](https://github.com/syahmizainudin/rpgm-shelf):
 - Someone with `games.manage` adds folders of games under **Folders**. Each game is a folder with `index.html` and `data/System.json` (or a `www/` folder holding them).
 - **Game zips:** in **Folders**, *Unpack a zip* puts a game `.zip` into a new folder named after it. On the Download tab, **Then: Add to Games** does the same for a downloaded `.zip` once it's saved (with `games.manage`; presets and the Chrome extension can use it too). The zip is always kept, and a zip that isn't a game is left where it is, with the reason on its row.
 - **Play** opens the game in a new tab. Games run on their own port (`HARBOR_GAMES_PORT`, default 8768, on 127.0.0.1), never on harbor's: a game is someone else's JavaScript, and this keeps it away from your harbor sign-in. For now games can be played only on the computer running harbor.
-- Turn it off with `HARBOR_GAMES=false`. Settings: `HARBOR_GAMES_PORT`, `HARBOR_GAMES_DB` (default `~/.local/share/harbor/games.db`), `HARBOR_GAMES_SCAN` (rescan at start-up).
+- **Local saves** (`HARBOR_GAMES_LOCAL_SAVES=true`, off by default): saves go to each game's own `save/` folder, as the files the engine writes when you play it on the desktop, so browser and desktop play share them. Every account then shares one set of saves per game, and rpgm-shelf writes into game folders (only `save/`). Saves already kept per account stay in `games.db`, hidden while it's on. `harbor backup` copies `games.db` only, so saves in game folders aren't in its backups.
+- Turn it off with `HARBOR_GAMES=false`. Settings: `HARBOR_GAMES_PORT`, `HARBOR_GAMES_DB` (default `~/.local/share/harbor/games.db`), `HARBOR_GAMES_SCAN` (rescan at start-up), `HARBOR_GAMES_LOCAL_SAVES`.
 
 ## Saved site keys
 

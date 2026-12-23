@@ -117,6 +117,9 @@ class Settings:
     games_port: int = 8768  # the games server, on 127.0.0.1 only: games never run on harbor's port
     games_db: str = ""  # default ~/.local/share/harbor/games.db
     games_scan: bool = True  # rescan the game folders at start-up
+    # Saves in each game's own save/ folder (the engine's files, shared with desktop play and by
+    # every user) instead of per user in games.db. rpgm-shelf then writes into game folders.
+    games_local_saves: bool = False
     # Modules from other packages, comma-separated "package.module" or "package.module:ATTR". They
     # run inside harbor with full access: this list is the only thing that lets one in.
     modules_extra: str = ""
@@ -294,6 +297,7 @@ VARS = {
     "games_port": ("HARBOR_GAMES_PORT", _int(1, 65535)),
     "games_db": ("HARBOR_GAMES_DB", _text),
     "games_scan": ("HARBOR_GAMES_SCAN", _bool),
+    "games_local_saves": ("HARBOR_GAMES_LOCAL_SAVES", _bool),
 }
 
 
