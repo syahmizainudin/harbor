@@ -2,7 +2,9 @@
 
 Each release has a `## <version>` section. The release pipeline publishes that section as the GitHub release notes, and refuses to release a version without one.
 
-## Unreleased
+## 0.3.4
+
+Pins cbz-webp 0.5.1, dl-queue 0.6.2, cbz-shelf 0.6.0 and rpgm-shelf 0.5.0 (all unchanged).
 
 - **The Admin tab is Svelte** (`web/src/Admin.svelte`): users, roles, library access, audit log, lanes, settings and series, looking and working as before. A change the server refuses (such as taking away the only admin) now puts the box or choice back at once.
 - **The rest of the page is Svelte too**: the sidebar's account button, History, the folder picker, the Account and sign-in dialogs, tab switching and polling. All of the page's code is now built from `web/`; `harbor/ui/` keeps only the static HTML and CSS.
