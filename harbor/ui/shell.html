@@ -310,13 +310,17 @@
   </div>
 </dialog>
 
+<!-- @parts:app -->
 <script>
 const $ = id => document.getElementById(id);
 const store = {
   get(k, d = null) { try { const v = localStorage.getItem("cbzwebp." + k); return v === null ? d : v; } catch { return d; } },
   set(k, v) { try { v === null ? localStorage.removeItem("cbzwebp." + k) : localStorage.setItem("cbzwebp." + k, v); } catch {} },
 };
-let paused = false, dlPaused = false, defaultsSet = false;
+let dlPaused = false, defaultsSet = false;
+// The Convert tab's form and queue (web/src/Convert.svelte): its values are shared state, never read or
+// written through its inputs.
+const cv = harborApp.convert;
 
 function fmt(n) {
   if (!n) return "–";
@@ -385,9 +389,10 @@ function applyAccess() {
     const first = Object.keys(TAB_NEEDS).find(t => TAB_NEEDS[t]());
     if (first) showTab(first);
   }
-  for (const id of ["pause", "cancelAll", "clear", "dlPause", "dlCancelAll", "dlClear"]) $(id).hidden = !has("jobs.see_all");
-  $("del").disabled = !has("delete_original");
-  if (!has("delete_original")) $("del").checked = false;
+  for (const id of ["dlPause", "dlCancelAll", "dlClear"]) $(id).hidden = !has("jobs.see_all");
+  cv.seeAll = has("jobs.see_all");
+  cv.canDelete = has("delete_original");
+  if (!cv.canDelete) cv.deleteOriginal = false;
   const conv = $("dlThen").querySelector('option[value="convert"]');
   conv.disabled = !has("convert") || !convertOn;
   conv.hidden = !convertOn;
@@ -454,17 +459,13 @@ $("pickerUse").onclick = () => {
   const p = pickerCurrent.path;
   store.set("lastDir", p);
   if (pickerTarget === "convert") {
-    const lines = $("paths").value.split("\n").map(s => s.trim()).filter(Boolean);
+    const lines = cv.paths.split("\n").map(s => s.trim()).filter(Boolean);
     if (!lines.includes(p)) lines.push(p);
-    $("paths").value = lines.join("\n");
+    cv.paths = lines.join("\n");
   } else {
     $("dest").value = p; if (!activePreset) store.set("dest", p); savePref({ download_dir: p });
   }
   $("picker").close();
-};
-$("browseConvert").onclick = () => {
-  const lines = $("paths").value.split("\n").map(s => s.trim()).filter(Boolean);
-  openPicker("convert", lines[lines.length - 1]);
 };
 $("browseDest").onclick = () => openPicker("download", $("dest").value.trim());
 
@@ -573,15 +574,15 @@ function render(st) {
   renderExtraTabs(st.harbor?.tabs);
   if (!defaultsSet) {
     if (st.defaults) {
-      $("qr").value = $("qn").value = st.defaults.quality;
-      $("method").value = st.defaults.method ?? 4;
+      cv.quality = st.defaults.quality;
+      cv.method = st.defaults.method ?? 4;
     }
     applyHarborDefaults(st.harbor);
     defaultsSet = true;
     convertNote();
   }
   renderPresets(accountsOn ? st.harbor?.download_presets || [] : storedPresets());
-  if (convertOn) renderConvert(st);
+  if (convertOn) cv.st = st;
   if (downloadOn) renderDownloads(st);
   renderGamesRoots(st);
   historyTick(st);
@@ -817,6 +818,5 @@ for (const t of document.querySelectorAll(".tab"))
   t.addEventListener("click", () => { if (["convert", "download"].includes(t.dataset.tab)) refresh(); });
 refresh();
 </script>
-<!-- @parts:app -->
 </body>
 </html>

@@ -138,7 +138,7 @@ function applyHarborDefaults(h) {
     if (store.get("authMode") === null && h.auth_mode) $("authMode").value = h.auth_mode;
     if (store.get("authName") === null && h.auth_name) $("authName").value = h.auth_name;
   }
-  $("del").checked = !!h.delete_original && has("delete_original");
+  cv.deleteOriginal = !!h.delete_original && has("delete_original");
   envKey = !!h.has_key;
   $("apiKey").placeholder = envKey ? "Using the key from .env" : "";
   $("envKeyNote").hidden = !envKey;
@@ -183,9 +183,9 @@ function downloadAfter() {
   const then = $("dlThen").value;
   const a = {
     convert: then === "convert",
-    quality: p.quality ?? parseInt($("qn").value, 10),
-    method: p.method ?? +$("method").value,
-    delete_original: (p.delete_original ?? $("del").checked) && has("delete_original"),
+    quality: p.quality ?? cv.quality,
+    method: p.method ?? cv.method,
+    delete_original: (p.delete_original ?? cv.deleteOriginal) && has("delete_original"),
   };
   if (then === "games" && $("dlGamesRoot").value) Object.assign(a, { convert: false, delete_original: false, games: { root: +$("dlGamesRoot").value } });
   return a;

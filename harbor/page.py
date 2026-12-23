@@ -19,7 +19,9 @@ a name the shell defines after the ``@parts:script`` line (``render``, history, 
 
 ``ui/app.js`` is the built part: the Svelte tabs, compiled from ``web/`` by ``npm run build`` and committed,
 so running harbor never needs Node (``docs/plan-frontend.md``). ``build`` puts it in its own ``<script>`` at
-the shell's ``@parts:app`` line, after the hand-written script, so it runs after it and can use its names.
+the shell's ``@parts:app`` line, just before the hand-written script. So it runs first: the tabs it mounts are
+in the DOM when the hand-written script starts, and that script can use ``harborApp`` at load. The built
+code may use the hand-written script's names only from handlers and from what a poll renders.
 
 ``build`` runs once, when ``harbor.app`` is imported.
 """

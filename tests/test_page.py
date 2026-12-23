@@ -32,10 +32,10 @@ SHELL = """<style>
   <!-- @parts:pane -->
 </main>
 <!-- @parts:dialog -->
+<!-- @parts:app -->
 <script>
 /* @parts:script */
 </script>
-<!-- @parts:app -->
 """
 
 APP = "var harborApp=(function(e){return e})({});\n"
@@ -50,10 +50,13 @@ class BuiltPageTests(unittest.TestCase):
         for name in page.SECTIONS:
             self.assertNotIn(f"<!-- @{name} -->", self.page)
         self.assertEqual(self.page.count("<style>"), 1)
-        # The hand-written script, then the built one (web/ -> ui/app.js), last before </body>.
+        # The built script (web/ -> ui/app.js) first, after every pane and dialog, then the hand-written one.
         self.assertEqual(self.page.count("<script>"), 2)
         app = (page.UI / page.APP).read_text().rstrip("\n")
-        self.assertTrue(self.page.endswith(f"<script>\n{app}\n</script>\n</body>\n</html>\n"))
+        built, hand = self.page.index(f"<script>\n{app}\n</script>\n<script>\n"), self.page.rindex("<script>")
+        self.assertLess(built, hand)
+        self.assertLess(self.page.rindex("</dialog>"), built)
+        self.assertLess(self.page.index('id="convertApp"'), built)
         self.assertTrue(self.page.startswith("<!doctype html>"))
         self.assertTrue(self.page.rstrip().endswith("</html>"))
 
@@ -104,7 +107,7 @@ class ReadPartTests(unittest.TestCase):
         self.assertIn('<main>\n  <div id="pane-x"></div>\n</main>', out)
         self.assertIn("<script>\nconst x = 1;\n</script>", out)
         self.assertNotIn("@parts:", out)
-        self.assertTrue(out.endswith(f"</script>\n<script>\n{APP}</script>\n"))
+        self.assertIn(f"<script>\n{APP}</script>\n<script>\nconst x = 1;", out)
 
     def test_a_built_part_that_would_end_the_script_is_refused(self):
         self.write("x.html", GOOD_PART)
