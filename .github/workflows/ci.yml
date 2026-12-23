@@ -31,6 +31,25 @@ jobs:
       - name: Format
         run: ruff format --check .
 
+  web:
+    # harbor/ui/app.js is built from web/ and committed (docs/plan-frontend.md): rebuild it and fail if the
+    # committed file is not what the source builds. Node is only here; the test matrix stays Node-free.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - run: npm ci --no-audit --no-fund
+        working-directory: web
+      - run: npm run build
+        working-directory: web
+      - name: The committed app.js matches the source
+        run: |
+          git status --porcelain
+          git diff --exit-code -- harbor/ui/app.js
+          test -z "$(git status --porcelain)"
+
   test:
     name: test (Python ${{ matrix.python }})
     runs-on: ubuntu-latest
@@ -52,7 +71,7 @@ jobs:
         run: python -m unittest discover -s tests -v
 
   package:
-    needs: [lint, test]
+    needs: [lint, test, web]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5

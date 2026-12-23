@@ -2,6 +2,10 @@
 
 Each release has a `## <version>` section. The release pipeline publishes that section as the GitHub release notes, and refuses to release a version without one.
 
+## Unreleased
+
+- **The page gets a Node build step** (`web/`, Svelte 5 and Vite; plan in `docs/plan-frontend.md`). `npm run build` writes `harbor/ui/app.js`, which is committed and inlined into the page after the hand-written script, so running or installing harbor still never needs Node. Nothing is in it yet; tabs move to it one at a time. CI checks that the committed file matches the source.
+
 ## 0.3.2
 
 Pins cbz-webp 0.5.1, dl-queue 0.6.2, cbz-shelf 0.6.0 and rpgm-shelf 0.5.0 (all unchanged).

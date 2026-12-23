@@ -1,8 +1,9 @@
 __pycache__/
 *.pyc
 *.part
-build/
-dist/
+/build/
+/dist/
+node_modules/
 *.egg-info/
 .deps/
 .env

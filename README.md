@@ -357,4 +357,10 @@ PYTHONPATH=.deps python3 -m unittest discover -s tests
 ruff check . && ruff format --check .
 ```
 
-GitHub Actions runs lint, the tests on Python 3.10 to 3.14 against the pinned versions, and a package smoke test on every push to `main` and every pull request. Pushing a `v<version>` tag publishes a GitHub release. [AGENTS.md](AGENTS.md) has the release steps and the rules for changing the code.
+Part of the page is written in Svelte under `web/` and built with Node into `harbor/ui/app.js`, which is committed, so running harbor never needs Node. After changing anything in `web/`:
+
+```bash
+cd web && npm ci && npm run build                    # Node 24; writes harbor/ui/app.js
+```
+
+GitHub Actions runs lint, the tests on Python 3.10 to 3.14 against the pinned versions, and a check that the committed `harbor/ui/app.js` matches `web/`, and a package smoke test on every push to `main` and every pull request. Pushing a `v<version>` tag publishes a GitHub release. [AGENTS.md](AGENTS.md) has the release steps and the rules for changing the code.

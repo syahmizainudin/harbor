@@ -38,12 +38,14 @@ Both are dependencies in `pyproject.toml`, pinned by git tag.
 | `docs/plan-games.md` | The plan for the RPG Maker MV/MZ library and player (`rpgm-shelf`, a separate public tool; phases 1, 2 and MZ built), phase by phase |
 | `docs/plan-modules.md` | The plan for turning harbor into a core with modules (Convert, Download, Library, Games, third-party ones), events between modules, phase by phase; all three phases built |
 | `docs/plan-signin.md` | The plan for sign-in providers: today's sign-in as the `local` provider, then Tailscale identity headers (decisions settled, not built) |
+| `docs/plan-frontend.md` | The plan for the Node build of the page (Svelte 5, Vite, the built `harbor/ui/app.js` committed), step by step |
 | `docs/modules.md` | The module interface (version `module.INTERFACE`) for third-party modules: what they declare, use and may not do. Change it with the code, and bump `INTERFACE` for a breaking change |
 | `harbor/extension.py` | The Chrome extension's fixed ID and origin |
 | `extension/` | The Chrome extension (Manifest V3): `background.js` (menus, badge), `popup.*`, `harbor.js` (talks to harbor), icons rendered from the logo |
 | `ecosystem.config.cjs` | pm2 config that keeps harbor running |
-| `harbor/ui/` | The page, in parts: `shell.html` (head, shared CSS, sidebar, the Account, sign-in and folder-picker dialogs, the shared JS: `api`, `showTab`, `applyPerms`, history, `render`, polling) and one file per tab (`convert`, `download`, `library`, `games`, `admin`.html) with its `@style`, `@tab`, `@pane`, `@dialog` and `@script` sections. Served as one page, CSS and JS inline (including the logo and favicon), no external requests |
-| `harbor/page.py` | `build()` joins `ui/` into that one page (each part's sections at the shell's `@parts:` lines, in `PARTS` order) when `harbor.app` is imported. `tests/test_page.py` |
+| `harbor/ui/` | The page, in parts: `shell.html` (head, shared CSS, sidebar, the Account, sign-in and folder-picker dialogs, the shared JS: `api`, `showTab`, `applyPerms`, history, `render`, polling) and one file per tab (`convert`, `download`, `library`, `games`, `admin`.html) with its `@style`, `@tab`, `@pane`, `@dialog` and `@script` sections, plus `app.js`, built from `web/` (never edit it by hand). Served as one page, CSS and JS inline (including the logo and favicon), no external requests |
+| `web/` | The Node build of the page's Svelte part (Vite; `package.json` pins exact versions, `package-lock.json` committed): `npm run build` writes `harbor/ui/app.js`. Build-only, harbor never runs Node. Plan: `docs/plan-frontend.md` (step 1, the pipeline, built; tabs move one at a time) |
+| `harbor/page.py` | `build()` joins `ui/` into that one page (each part's sections at the shell's `@parts:` lines, in `PARTS` order, and `app.js` in its own `<script>` at `@parts:app`, after the hand-written one) when `harbor.app` is imported. `tests/test_page.py` |
 | `assets/logo.svg` | The logo. The page inlines it twice (header and favicon data URI); `LogoTests` checks they match |
 | `.env.example` | Every setting, commented. Real `.env` files are git-ignored |
 | `harbor/cli.py` | `harbor ui`, and `harbor user add/passwd/list/disable/enable/remove` |
@@ -59,6 +61,7 @@ Both are dependencies in `pyproject.toml`, pinned by git tag.
   3. Bump the tag in this repo's `pyproject.toml`.
 - **The page is harbor's own.** It is the union of the two tools' pages: the Convert tab (`harbor/ui/convert.html`) is `cbzwebp/ui.html`'s body and the Download tab (`harbor/ui/download.html`) is `dlqueue/ui.html`'s, plus the tabs and the "Then" choice (Convert / Add to Games / Keep the file). When either tool's page changes, carry the change over here by hand.
 - **Where page code goes.** What only one tab uses goes in its file under `harbor/ui/`; what several use (shared CSS pieces, dialogs, helpers) goes in `shell.html`. `page.build` puts every part's `@script` at the shell's `@parts:script` line, so the page is still one script: a tab's top-level code runs before the shell's history, `render`, account and polling sections, and may only call into them from handlers, never at load. A new tab is a new file plus its name in `page.PARTS`.
+- **The Svelte part** (`web/`, `docs/plan-frontend.md`). Tabs move to Svelte one at a time: a moved tab keeps its `harbor/ui/<name>.html` for `@tab` and an empty `@pane`, and `web/src/main.js` mounts its component there. The built script runs after the hand-written one. After any change in `web/`, run `npm run build` there and commit `harbor/ui/app.js` with the source: the user's harbor runs from this checkout without Node, and CI's `web` job fails when the committed file isn't what the source builds. New npm packages are build-only devDependencies with exact versions; nothing they add may fetch anything at run time.
 - **The page's JS reads these `/api/state` keys:** `jobs`, `paused`, `workers`, `image_threads`, `defaults` (from `ConvertAPI`), `downloads`, `downloads_paused`, `download_workers`, `download_rate`, `download_fair`, `download_hours`, `download_waiting`, `download_lanes` (from `DownloadAPI`), `history_saved` (`HistoryAPI`), `harbor.modules` (the modules that are on; not for guests, the Chrome extension reads it), and in the Library frame `library`, `library_list`, `library_can`, `library_prefs` (cbz-shelf), and in the Games frame `games`, `games_roots`, `games_can` (rpgm-shelf; only with `HARBOR_GAMES`, and the page shows the Games tab only when `games_can` is there). `test_page_and_merged_state` pins them. A download sends what happens after it as `after: {convert, quality, delete_original, method}`, or `games: {root}` added for Add to Games, which `check_after` validates (a known games folder; it forces `convert` and `delete_original` off); `linked_id` on a download is its convert job's id.
 
 ## The rules of the two tools still apply
@@ -175,6 +178,7 @@ Downloads and conversions write and delete the user's files, and the API key is 
 pip install --target .deps .        # once, or after bumping a pin; .deps is git-ignored
 PYTHONPATH=.deps python3 -m unittest discover -s tests
 ruff check . && ruff format --check .
+(cd web && npm ci && npm run build) # after changing web/; commit harbor/ui/app.js with it
 ```
 
 To test against local checkouts of the two tools instead of the pinned tags: `pip install --target .deps ../cbz-webp ../dl-queue`.
@@ -183,7 +187,7 @@ To test against local checkouts of the two tools instead of the pinned tags: `pi
 
 ## Rules for the code
 
-- **No dependencies besides the tools and `cryptography`** (and Pillow through cbz-webp). `cryptography` is only for saved site keys (`sitekeys.py`), pinned in `pyproject.toml`, and checked by `missing_dependencies`. Standard library otherwise; the page is plain JS with no CDN.
+- **No dependencies besides the tools and `cryptography`** (and Pillow through cbz-webp). `cryptography` is only for saved site keys (`sitekeys.py`), pinned in `pyproject.toml`, and checked by `missing_dependencies`. Standard library otherwise. The page has no CDN and makes no external requests: it is hand-written JS plus the Svelte part compiled from `web/`, whose npm packages are build-time only.
 - **Python 3.10+.** CI tests 3.10 through 3.14.
 - **The console stays local and guarded.** The guards live in the shared `serve` from cbz-webp. Don't add a handler here; add an action to an API object in the right tool instead.
 - **Reaching harbor from other devices** goes through `config.check_reach`, which `cli.cmd_ui` and `harbor doctor` both run: anything but a loopback `HARBOR_HOST`, or `HARBOR_TRUST_PROXY`, needs HTTPS (harbor's own certificate, or a proxy on this machine), `HARBOR_SECURE_COOKIE`, accounts, and `HARBOR_ALLOWED_HOSTS`. Never weaken a rule there without the user asking; add a case to `tests/test_reach.py` for any change. The shared server only trusts `X-Forwarded-*` from loopback connections. The Chrome extension stays on localhost: with harbor's own HTTPS, `HARBOR_LOCAL_PORT` opens a second, plain-HTTP server on 127.0.0.1 only (`server.local_server`, same APIs and checks, started and stopped by `cli.cmd_ui`). It never binds anything but 127.0.0.1. Test HTTPS against a throwaway certificate made with `openssl` in a temp folder, never the user's.

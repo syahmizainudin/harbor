@@ -35,19 +35,25 @@ SHELL = """<style>
 <script>
 /* @parts:script */
 </script>
+<!-- @parts:app -->
 """
+
+APP = "var harborApp=(function(e){return e})({});\n"
 
 
 class BuiltPageTests(unittest.TestCase):
     def setUp(self):
         self.page = page.build().decode()
 
-    def test_no_markers_left_and_one_style_and_script(self):
+    def test_no_markers_left_one_style_and_the_two_scripts(self):
         self.assertNotIn("@parts:", self.page)
         for name in page.SECTIONS:
             self.assertNotIn(f"<!-- @{name} -->", self.page)
         self.assertEqual(self.page.count("<style>"), 1)
-        self.assertEqual(self.page.count("<script>"), 1)
+        # The hand-written script, then the built one (web/ -> ui/app.js), last before </body>.
+        self.assertEqual(self.page.count("<script>"), 2)
+        app = (page.UI / page.APP).read_text().rstrip("\n")
+        self.assertTrue(self.page.endswith(f"<script>\n{app}\n</script>\n</body>\n</html>\n"))
         self.assertTrue(self.page.startswith("<!doctype html>"))
         self.assertTrue(self.page.rstrip().endswith("</html>"))
 
@@ -66,6 +72,10 @@ class BuiltPageTests(unittest.TestCase):
     def test_every_ui_file_is_a_part_or_the_shell(self):
         files = {p.stem for p in page.UI.glob("*.html")}
         self.assertEqual(files, {"shell", *page.PARTS})
+
+    def test_the_built_part_is_packaged(self):
+        toml = (page.UI.parent.parent / "pyproject.toml").read_text()
+        self.assertIn(f'"ui/{page.APP}"', toml)
 
 
 class ReadPartTests(unittest.TestCase):
@@ -88,11 +98,20 @@ class ReadPartTests(unittest.TestCase):
     def test_build_from_a_shell(self):
         self.write("x.html", GOOD_PART)
         self.write("shell.html", SHELL)
+        self.write("app.js", APP)
         out = page.build(self.dir, ("x",)).decode()
         self.assertIn("<style>\n  .x { color: red; }\n</style>", out)
         self.assertIn('<main>\n  <div id="pane-x"></div>\n</main>', out)
         self.assertIn("<script>\nconst x = 1;\n</script>", out)
         self.assertNotIn("@parts:", out)
+        self.assertTrue(out.endswith(f"</script>\n<script>\n{APP}</script>\n"))
+
+    def test_a_built_part_that_would_end_the_script_is_refused(self):
+        self.write("x.html", GOOD_PART)
+        self.write("shell.html", SHELL)
+        self.write("app.js", 'var s = "</SCRIPT><img src=x>";\n')
+        with self.assertRaisesRegex(ValueError, "app.js"):
+            page.build(self.dir, ("x",))
 
     def test_malformed_parts_name_the_file(self):
         cases = {
@@ -107,9 +126,11 @@ class ReadPartTests(unittest.TestCase):
 
     def test_shell_missing_a_slot(self):
         self.write("x.html", GOOD_PART)
-        self.write("shell.html", SHELL.replace("<!-- @parts:dialog -->\n", ""))
-        with self.assertRaisesRegex(ValueError, "shell.html"):
-            page.build(self.dir, ("x",))
+        self.write("app.js", APP)
+        for slot in ("dialog", "app"):
+            self.write("shell.html", SHELL.replace(f"<!-- @parts:{slot} -->\n", ""))
+            with self.subTest(slot), self.assertRaisesRegex(ValueError, "shell.html"):
+                page.build(self.dir, ("x",))
 
 
 if __name__ == "__main__":

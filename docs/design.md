@@ -8,7 +8,7 @@ The five pages (harbor's, built from `harbor/ui/`, and the pages of cbz-webp, dl
 
 ### Ground rules
 
-- **One served file per page, no CDN.** CSS and JS are inline, and the page works offline. Harbor's page is written as parts in `harbor/ui/` (the shell, and one file per tab) and joined into that one file by `harbor/page.py`, with no build tools; see `AGENTS.md`, "Where page code goes". The tools' pages are one file each.
+- **One served file per page, no CDN.** CSS and JS are inline, and the page works offline. Harbor's page is written as parts in `harbor/ui/` (the shell, and one file per tab) and joined into that one file by `harbor/page.py`, together with `harbor/ui/app.js`, the Svelte part built from `web/` with Node and committed (`docs/plan-frontend.md`); see `AGENTS.md`, "Where page code goes". Node is a build tool only: nothing from npm runs or loads at run time. The tools' pages are one file each.
 - **Dark mode comes from the colour tokens.** Never write a colour outside `:root`; use `var(--…)`. Every new piece is checked in both themes.
 - **System font:** `14px/1.45 system-ui`. Monospace (`.mono`, 13px) for paths, URLs, tokens and code.
 - **Redraw only what changes.** `render()` runs every poll. It rewrites stats and table bodies through `setHTML`/`setText`, which skip unchanged content. Forms, dialogs and anything holding focus stay outside what it rewrites.

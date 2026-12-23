@@ -17,7 +17,11 @@ is. The result is one page with one ``<style>`` and one ``<script>``, as before 
 scripts share the shell's top-level names, and nothing in a tab's script may run at load time that needs
 a name the shell defines after the ``@parts:script`` line (``render``, history, account, polling).
 
-This is what a Node build step would do later; until then it runs once, when ``harbor.app`` is imported.
+``ui/app.js`` is the built part: the Svelte tabs, compiled from ``web/`` by ``npm run build`` and committed,
+so running harbor never needs Node (``docs/plan-frontend.md``). ``build`` puts it in its own ``<script>`` at
+the shell's ``@parts:app`` line, after the hand-written script, so it runs after it and can use its names.
+
+``build`` runs once, when ``harbor.app`` is imported.
 """
 
 from __future__ import annotations
@@ -26,6 +30,7 @@ import re
 from pathlib import Path
 
 UI = Path(__file__).parent / "ui"
+APP = "app.js"  # written by ``npm run build`` in web/
 
 # Sidebar order. Every part is always in the page; ``applyPerms`` hides the tabs a user can't use.
 PARTS = ("convert", "download", "library", "games", "admin")
@@ -65,7 +70,16 @@ def build(ui: Path = UI, parts: tuple[str, ...] = PARTS) -> bytes:
     loaded = [read_part(ui / f"{name}.html") for name in parts]
     shell = (ui / "shell.html").read_text()
     slots = _SLOT.findall(shell)
-    if sorted(slots) != sorted(SECTIONS):
-        raise ValueError(f"shell.html: needs one @parts: line for each of {', '.join(SECTIONS)}; has {slots}")
-    page = _SLOT.sub(lambda m: "".join(p.get(m.group(1), "") for p in loaded), shell)
-    return page.encode()
+    if sorted(slots) != sorted((*SECTIONS, "app")):
+        want = ", ".join((*SECTIONS, "app"))
+        raise ValueError(f"shell.html: needs one @parts: line for each of {want}; has {slots}")
+    app = (ui / APP).read_text().rstrip("\n")
+    if "</script" in app.lower():
+        raise ValueError(f"{APP}: contains </script, which would end the page's script early")
+
+    def fill(m: re.Match) -> str:
+        if m.group(1) == "app":
+            return f"<script>\n{app}\n</script>\n"
+        return "".join(p.get(m.group(1), "") for p in loaded)
+
+    return _SLOT.sub(fill, shell).encode()
