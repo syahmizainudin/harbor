@@ -1,6 +1,6 @@
 # Plan: a video series library and player
 
-Status: planned 2026-12-24, from the planned-features Inbox. **Phase 0 done 2026-12-24** (findings below, the user's Windows Chrome included). **Phase 1 built 2026-12-24** in a local `video-shelf` repo, not pushed or released. **Decided 2026-12-24**: the user answered Q1–Q8 (see "Decisions" at the end). Q1–Q4 went with the recommendation. Q5 (metadata) and Q6 (guests) went with the alternative, and the sections below are written for those answers. Nothing is built yet.
+Status: planned 2026-12-24, from the planned-features Inbox. **Phase 0 done 2026-12-24** (findings below, the user's Windows Chrome included). **Phase 1 built 2026-12-24** in `video-shelf` (public on GitHub, not tagged or released). **Decided 2026-12-24**: the user answered Q1–Q8 (see "Decisions" at the end). Q1–Q4 went with the recommendation. Q5 (metadata) and Q6 (guests) went with the alternative, and the sections below are written for those answers. Nothing is built yet.
 
 ## What was asked
 
@@ -244,7 +244,7 @@ Off by default. When it is on, the **server** asks an outside service about a se
 - The `video-shelf` command runs it alone (one user, 127.0.0.1), like `rpgm-shelf`.
 - Files the browser can't play show "can't play in the browser yet" with the reason (container or codec).
 
-**Built 2026-12-24** in a new local repo, `/app/tools/video-shelf`. It has three commits under the personal noreply address, and no GitHub repo yet: creating and pushing it is the user's call.
+**Built 2026-12-24** in a new local repo, `/app/tools/video-shelf`. It has three commits under the personal noreply address. Pushed 2026-12-24 to the public repo https://github.com/syahmizainudin/video-shelf, where CI passes (lint, Python 3.10–3.14 with ffmpeg, the built page, the wheel smoke test). Not tagged.
 
 - **What it contains:**
   - `Library`: scan, `scan_file`, `.nfo`, posters, thumbnails, subtitles, progress, favourites and Continue watching.
@@ -270,7 +270,7 @@ Off by default. When it is on, the **server** asks an outside service about a se
   - **Scans from the page run in a thread**, and their progress is shown in the Folders dialog.
 - **Still open for phase 1:**
   - Try it on a few real files: their names, how long pulling the subtitles out of a 1 GB+ MKV takes, and an HEVC episode on the user's own computer (the page's verdicts have only run in Linux Chrome).
-  - Then create the GitHub repo, push, and tag 0.1.0, all when the user asks.
+  - Then tag 0.1.0, when the user asks. The user has no video files on this computer yet, so the real-file trial waits.
 
 ### Phase 2: harbor's Video tab (harbor 0.4.0)
 
