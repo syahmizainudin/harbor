@@ -36,7 +36,7 @@ Both are dependencies in `pyproject.toml`, pinned by git tag.
 | `docs/design.md` | How harbor looks (colours, layout, the shared pieces, words) and how a request flows; follow it for new features |
 | `docs/plan-site-credentials.md` | The design for saved sign-in details per site (agreed, not built) |
 | `docs/plan-games.md` | The plan for the RPG Maker MV/MZ library and player (`rpgm-shelf`, a separate public tool; phases 1, 2 and MZ built), phase by phase |
-| `docs/plan-video.md` | The plan for a video series library and player (`video-shelf`, a new public tool, plus a built-in `video` module; decided 2026-12-24, not built) |
+| `docs/plan-video.md` | The plan for a video series library and player (`video-shelf`, a new public tool, plus a built-in `video` module; decided 2026-12-24; phases 0 and 1 built, the tool in a local repo not yet on GitHub) |
 | `docs/plan-modules.md` | The plan for turning harbor into a core with modules (Convert, Download, Library, Games, third-party ones), events between modules, phase by phase; all three phases built |
 | `docs/plan-signin.md` | The plan for sign-in providers: today's sign-in as the `local` provider, then Tailscale identity headers (decisions settled, not built) |
 | `docs/plan-frontend.md` | The plan for the Node build of the page (Svelte 5, Vite, the built `harbor/ui/app.js` committed), step by step |

@@ -244,7 +244,7 @@ Off by default. When it is on, the **server** asks an outside service about a se
 - The `video-shelf` command runs it alone (one user, 127.0.0.1), like `rpgm-shelf`.
 - Files the browser can't play show "can't play in the browser yet" with the reason (container or codec).
 
-**Built 2026-12-24** in a new local repo, `/app/tools/video-shelf`. It has two commits under the personal noreply address, and no GitHub repo yet: creating and pushing it is the user's call.
+**Built 2026-12-24** in a new local repo, `/app/tools/video-shelf`. It has three commits under the personal noreply address, and no GitHub repo yet: creating and pushing it is the user's call.
 
 - **What it contains:**
   - `Library`: scan, `scan_file`, `.nfo`, posters, thumbnails, subtitles, progress, favourites and Continue watching.
@@ -254,8 +254,13 @@ Off by default. When it is on, the **server** asks an outside service about a se
   - The Svelte page.
   - CI: ffmpeg installed for the real-ffmpeg tests, the built `app.js` checked against its source, and a wheel smoke test.
 - **Checks:**
-  - 57 Python tests and 7 `node --test` cases for `playable.js`.
-  - `tests/e2e/check.cjs` and `ui.cjs` in branded Chrome over the generated clips: every playability verdict as phase 0 measured, playback after a seek for every direct file, subtitles, pictures, progress into Continue watching, both themes, phone width.
+  - 58 Python tests and 8 `node --test` cases for `playable.js`.
+  - `tests/e2e/check.cjs` in branded Chrome over the generated clips. Every file the page lets play is played after a seek, and its sound is compared with the verdict:
+    - Sound and picture: H.264 8- and 10-bit with AAC, FLAC or Opus in MKV and MP4, and VP9/Opus WebM.
+    - Picture only, as predicted: AC3, E-AC3 and DTS.
+    - Refused, as predicted: HEVC 10-bit.
+  - `ui.cjs` in branded Chrome: subtitles, pictures, progress into Continue watching, the next-episode countdown (and leaving during it), both themes, phone width.
+  - Thumbnails and subtitles run at most two ffmpegs at once, and each file is made once. A season page of new episodes asks for a dozen at the same time.
 - **Where the build differs from the outline above:**
   - **The page decides what plays**, not the server. The server sends each episode's container and codec strings (from ffprobe), and `web/src/playable.js` asks the browser. The answer depends only on the browser, so the server doesn't need to know what each browser supports.
   - **AC3 (sound the browser can't play):** the player offers **Play without sound** with the reason, instead of refusing. Picture the browser can't decode is refused with the reason. Both are written in video-shelf's AGENTS.md.
@@ -264,7 +269,7 @@ Off by default. When it is on, the **server** asks an outside service about a se
   - **Lists are not in `/api/state`**, because harbor polls it every second. The state has `video_can`, plus `video_roots` and `video_scan` for managers. Series and episodes come from `GET /api/video/series`, `show` and `episode`.
   - **Scans from the page run in a thread**, and their progress is shown in the Folders dialog.
 - **Still open for phase 1:**
-  - Try it on a few real files: their names, and an HEVC episode on the user's own computer.
+  - Try it on a few real files: their names, how long pulling the subtitles out of a 1 GB+ MKV takes, and an HEVC episode on the user's own computer (the page's verdicts have only run in Linux Chrome).
   - Then create the GitHub repo, push, and tag 0.1.0, all when the user asks.
 
 ### Phase 2: harbor's Video tab (harbor 0.4.0)
