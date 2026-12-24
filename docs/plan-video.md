@@ -1,6 +1,6 @@
 # Plan: a video series library and player
 
-Status: planned 2026-12-24, from the planned-features Inbox. **Phase 0 done 2026-12-24** (findings below, the user's Windows Chrome included). **Decided 2026-12-24**: the user answered Q1–Q8 (see "Decisions" at the end). Q1–Q4 went with the recommendation. Q5 (metadata) and Q6 (guests) went with the alternative, and the sections below are written for those answers. Nothing is built yet.
+Status: planned 2026-12-24, from the planned-features Inbox. **Phase 0 done 2026-12-24** (findings below, the user's Windows Chrome included). **Phase 1 built 2026-12-24** in a local `video-shelf` repo, not pushed or released. **Decided 2026-12-24**: the user answered Q1–Q8 (see "Decisions" at the end). Q1–Q4 went with the recommendation. Q5 (metadata) and Q6 (guests) went with the alternative, and the sections below are written for those answers. Nothing is built yet.
 
 ## What was asked
 
@@ -225,7 +225,7 @@ Off by default. When it is on, the **server** asks an outside service about a se
 - **Phase 3's audio conversion is now the most useful step after phase 1**, because AC3 tracks are silent even on the user's own computer.
 - **The playability check from point 2 is what makes this work across devices.** The same HEVC file plays directly on the user's Windows Chrome and is "can't play yet" on Linux Chrome. That decision comes from each browser's `isTypeSupported`, never from a fixed list.
 
-### Phase 1: the tool, direct play (`video-shelf` 0.1.0)
+### Phase 1: the tool, direct play (`video-shelf` 0.1.0; built 2026-12-24, not released)
 
 - `Library`:
   - Roots, series, seasons and episodes.
@@ -243,6 +243,29 @@ Off by default. When it is on, the **server** asks an outside service about a se
   - Continue watching. Mobile layout.
 - The `video-shelf` command runs it alone (one user, 127.0.0.1), like `rpgm-shelf`.
 - Files the browser can't play show "can't play in the browser yet" with the reason (container or codec).
+
+**Built 2026-12-24** in a new local repo, `/app/tools/video-shelf`. It has two commits under the personal noreply address, and no GitHub repo yet: creating and pushing it is the user's call.
+
+- **What it contains:**
+  - `Library`: scan, `scan_file`, `.nfo`, posters, thumbnails, subtitles, progress, favourites and Continue watching.
+  - `names.py`, `probe.py` (codec strings), `nfo.py`.
+  - `VideoAPI(user_of=, can=, visible=)`.
+  - The `video-shelf` command (default port 8772).
+  - The Svelte page.
+  - CI: ffmpeg installed for the real-ffmpeg tests, the built `app.js` checked against its source, and a wheel smoke test.
+- **Checks:**
+  - 57 Python tests and 7 `node --test` cases for `playable.js`.
+  - `tests/e2e/check.cjs` and `ui.cjs` in branded Chrome over the generated clips: every playability verdict as phase 0 measured, playback after a seek for every direct file, subtitles, pictures, progress into Continue watching, both themes, phone width.
+- **Where the build differs from the outline above:**
+  - **The page decides what plays**, not the server. The server sends each episode's container and codec strings (from ffprobe), and `web/src/playable.js` asks the browser. The answer depends only on the browser, so the server doesn't need to know what each browser supports.
+  - **AC3 (sound the browser can't play):** the player offers **Play without sound** with the reason, instead of refusing. Picture the browser can't decode is refused with the reason. Both are written in video-shelf's AGENTS.md.
+  - **Embedded text subtitles** (SRT and ASS inside an MKV) are in phase 1, not phase 3. ffmpeg pulls them out once, they are kept in the data folder, and the prototype showed it was simple. Most of the user's anime files carry them.
+  - **Guests:** a `None` user gets 200 with `saved: false` from the tool itself, so harbor needs no wrapper like `GuestSafeLibraryAPI`.
+  - **Lists are not in `/api/state`**, because harbor polls it every second. The state has `video_can`, plus `video_roots` and `video_scan` for managers. Series and episodes come from `GET /api/video/series`, `show` and `episode`.
+  - **Scans from the page run in a thread**, and their progress is shown in the Folders dialog.
+- **Still open for phase 1:**
+  - Try it on a few real files: their names, and an HEVC episode on the user's own computer.
+  - Then create the GitHub repo, push, and tag 0.1.0, all when the user asks.
 
 ### Phase 2: harbor's Video tab (harbor 0.4.0)
 
