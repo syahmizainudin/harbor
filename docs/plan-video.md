@@ -1,6 +1,6 @@
 # Plan: a video series library and player
 
-Status: planned 2026-12-24, from the planned-features Inbox. **Phase 0 done 2026-12-24** (findings below, the user's Windows Chrome included). **Phase 1 built 2026-12-24** in `video-shelf`, **released 2026-12-28 as video-shelf 0.1.0** (public on GitHub). **Phase 2 built 2026-12-28** in harbor (on a branch with a pull request, not merged or released; it pins video-shelf v0.1.0). **Decided 2026-12-24**: the user answered Q1–Q8 (see "Decisions" at the end). Q1–Q4 went with the recommendation. Q5 (metadata) and Q6 (guests) went with the alternative, and the sections below are written for those answers.
+Status: planned 2026-12-24, from the planned-features Inbox. **Phase 0 done 2026-12-24** (findings below, the user's Windows Chrome included). **Phase 1 built 2026-12-24** in `video-shelf`, **released 2026-12-28 as video-shelf 0.1.0** (public on GitHub). **Phase 2 built 2026-12-28** in harbor (merged, not released). **Phase 3 built 2026-12-28** on branches in both repos (video-shelf 0.2.0, not tagged): converted copies are MP4 files, not HLS. **Decided 2026-12-24**: the user answered Q1–Q8 (see "Decisions" at the end). Q1–Q4 went with the recommendation. Q5 (metadata) and Q6 (guests) went with the alternative, and the sections below are written for those answers.
 
 ## What was asked
 
@@ -21,7 +21,7 @@ The item asks for the best stack, not Python by default. So each part is argued 
 | Part | Recommended | Why |
 |---|---|---|
 | Decoding, probing, remuxing, transcoding, subtitle extraction | **ffmpeg / ffprobe** (C, a system program) | Nothing else comes close. Every media server (Jellyfin, Plex, Emby) runs ffmpeg underneath. Whatever language the tool uses, its media work is starting ffmpeg and reading the result. |
-| Playing in the browser | **`<video>`** for files the browser plays as they are, and **hls.js** (bundled, no CDN) for remuxed or transcoded streams | `<video>` with Range requests is all direct play needs. HLS is how a browser plays a stream made while you watch, and supports seeking. |
+| Playing in the browser | **`<video>`**, for files the browser plays as they are and for converted copies | `<video>` with Range requests is all both need. (Planned first with hls.js for streams made while you watch; dropped in phase 3.) |
 | The page | **Svelte 5 + Vite**, built file committed | The same as harbor's page (`docs/plan-frontend.md`), so one toolchain. Node only builds it; nothing from npm runs at run time. |
 | Database | **SQLite** | The same as every other tool here. Backup and doctor already handle it. |
 | Server, scanner and harbor glue | **Python**, inside harbor's process, on harbor's own port | Explained below. |
@@ -304,7 +304,23 @@ Off by default. When it is on, the **server** asks an outside service about a se
 - **Still open:**
   - Release harbor 0.4.0, when the user asks.
 
-### Phase 3: remux and audio transcode (`video-shelf` 0.2.0)
+### Phase 3: remux and audio transcode (`video-shelf` 0.2.0; built 2026-12-28, not released)
+
+**Built** on `video-phase3-convert` in video-shelf and `claude/planned-list-1669a7` in harbor.
+
+- **One finished MP4 instead of HLS** (the user chose this on 2026-12-28). The outline below already let the job finish before playing, and then HLS adds only hls.js (610 KB), playlists and segments. An MP4 plays with Range like any other file.
+- **Measured here** on a generated 24-minute 1080p episode (H.264/AC3 5.1, 1.1 GB): 1 min 45 s to convert the sound (14×), 22 s to repackage. Real files aren't measured yet.
+- **So the first episode waits and the next one doesn't:** it is converted while you watch, and gives way when somebody waits for another.
+- **Where it is:** `videoshelf/convert.py` (`Converter`: jobs, limits, cache), `POST convert` and `GET converted`, `playable()`'s `convert` answer, and the player's waiting screen with **Play without sound now**.
+- **Settings:** `HARBOR_VIDEO_STREAMS`, `HARBOR_VIDEO_GUEST_STREAMS` and `HARBOR_VIDEO_CACHE` (whole GB, 20), all "now" on the Settings tab. The cache folder isn't a setting. Copies are kept across restarts, because making one again costs minutes.
+- **A job stops after 150 seconds** without a request, not 60: browsers slow a hidden tab's timers to one a minute.
+- **Checked in Linux Chrome 149** with generated clips: AC3, E-AC3 and DTS play with sound after converting, an MPEG-TS file plays after repackaging, a copy removed while watching is made again and carries on, and a signed-out visitor gets the same in harbor's tab.
+- **Still open:**
+  - HEVC with AC3 on the user's Windows Chrome. The copy is tagged `hvc1`, but this machine can't play HEVC.
+  - Choosing another sound track: only the first one plays or is converted.
+  - Release video-shelf 0.2.0, then harbor 0.4.0, which pins it (harbor's CI can't pass before that tag exists).
+
+**The outline it was built from:**
 
 - HLS by ffmpeg into the cache: `-c:v copy`, with `-c:a copy` or `aac` depending on what the browser said it plays. Mostly for audio Chrome can't decode (AC3, E-AC3, DTS, TrueHD), and for browsers that can't open MKV.
 - The whole playlist is written up front (phase 0: a growing playlist limits seeking). For remux and audio conversion (23–150× real time), the simplest form is to let the job finish first and serve a complete `VOD` playlist. Phase 4's live conversion, if chosen, starts ffmpeg at the segment asked for.
@@ -337,7 +353,7 @@ The user answered each question by picking an option.
 2. **Q2, stack:**
    - Python for the server and glue, on harbor's port.
    - ffmpeg for all media work.
-   - Svelte with a bundled hls.js for the page.
+   - Svelte with a bundled hls.js for the page. (Changed by the user on 2026-12-28: converted files are finished MP4 copies, so no hls.js.)
    - SQLite.
    - Not chosen: a Go server, or Jellyfin.
 3. **Q3, module:** a new public tool `video-shelf`, with a built-in harbor module `video`.

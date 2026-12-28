@@ -212,6 +212,9 @@ class ModuleTests(unittest.TestCase):
                 "library_scan",
                 "games_local_saves",
                 "video_scan",
+                "video_streams",
+                "video_guest_streams",
+                "video_cache",
             ],
         )
         self.assertEqual(list(livesettings.READ_ONLY), ["watch_delete_original"])

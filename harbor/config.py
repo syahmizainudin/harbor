@@ -125,7 +125,11 @@ class Settings:
     video: bool = False
     video_db: str = ""  # default ~/.local/share/harbor/video.db
     video_scan: bool = True  # rescan the video folders at start-up
-    video_ffmpeg: str = "ffmpeg"  # thumbnails and subtitles
+    # Files a browser can't play as they are get a converted copy (the sound, or only the container).
+    video_streams: int = 1  # most files converted at once; 0 = never convert
+    video_guest_streams: int = 1  # of those, the most for signed-out visitors alone; 0 = none
+    video_cache: int = 20  # GB the converted copies may take
+    video_ffmpeg: str = "ffmpeg"  # thumbnails, subtitles and converted copies
     video_ffprobe: str = "ffprobe"  # reads each file's codecs: required
     # Modules from other packages, comma-separated "package.module" or "package.module:ATTR". They
     # run inside harbor with full access: this list is the only thing that lets one in.
@@ -308,6 +312,9 @@ VARS = {
     "video": ("HARBOR_VIDEO", _bool),
     "video_db": ("HARBOR_VIDEO_DB", _text),
     "video_scan": ("HARBOR_VIDEO_SCAN", _bool),
+    "video_streams": ("HARBOR_VIDEO_STREAMS", _int(0, 16)),
+    "video_guest_streams": ("HARBOR_VIDEO_GUEST_STREAMS", _int(0, 16)),
+    "video_cache": ("HARBOR_VIDEO_CACHE", _int(1, 100000)),
     "video_ffmpeg": ("HARBOR_VIDEO_FFMPEG", _text),
     "video_ffprobe": ("HARBOR_VIDEO_FFPROBE", _text),
 }

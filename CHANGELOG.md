@@ -4,10 +4,11 @@ Each release has a `## <version>` section. The release pipeline publishes that s
 
 ## Unreleased
 
-Pins video-shelf 0.1.0 (new). cbz-webp 0.5.1, dl-queue 0.6.2, cbz-shelf 0.6.0 and rpgm-shelf 0.5.0 are unchanged.
+Pins video-shelf 0.2.0 (new). cbz-webp 0.5.1, dl-queue 0.6.2, cbz-shelf 0.6.0 and rpgm-shelf 0.5.0 are unchanged.
 
 - **The Video tab** (`HARBOR_VIDEO=true`, off by default): your own series played in the browser with [video-shelf](https://github.com/syahmizainudin/video-shelf), with progress, watched marks and favourites per account. It needs ffmpeg; with Video on, harbor won't start without ffprobe, and `harbor doctor` checks both. A download that lands in a video folder is added at once.
 - **Permissions:** `video.watch` (Member and Reader get it the first time Video is turned on) and `video.manage` (folders and scans). Adding and removing a folder is in the audit log.
+- **Sound the browser can't play** (AC3, E-AC3, DTS) **is converted**, and so are files it can't open: ffmpeg makes an MP4 copy with the picture untouched, the next episode while you watch. Copies are cached up to `HARBOR_VIDEO_CACHE` GB (20). `HARBOR_VIDEO_STREAMS` (1) limits conversions at once and `HARBOR_VIDEO_GUEST_STREAMS` (1) those for signed-out visitors; all three are on the Settings tab.
 - **Signed-out visitors can watch** too, without their place being kept. **Admin → Video guests** hides a folder from them (audited as `video guests changed`).
 - Settings: `HARBOR_VIDEO_DB`, `HARBOR_VIDEO_SCAN` (also on the Settings tab), `HARBOR_VIDEO_FFMPEG`, `HARBOR_VIDEO_FFPROBE`. `harbor backup` copies `video.db`.
 - **Fixed:** since 0.3.4 the sidebar and the open tab stopped about a third short of the bottom of the window, leaving an empty strip (the dialogs' mount point took a row of the page's layout).

@@ -6,6 +6,7 @@ import base64
 import http.client
 import json
 import shutil
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -118,6 +119,46 @@ class VideoTabTests(HttpBase):
         self.assertEqual(self.guest("POST", "/api/video/add-root", {"path": "/tmp"})[0], 401)
         self.assertEqual(self.guest("GET", "/api/video/roots")[0], 401)
 
+    def converter(self):
+        """A stand-in ffmpeg that writes its output and stops; the real one is video-shelf's to test."""
+        fake = self.dir / "ffmpeg"
+        fake.write_text('#!/bin/sh\nfor out; do :; done\nprintf converted > "$out"\n')
+        fake.chmod(0o755)
+        self.video.converter.ffmpeg = str(fake)
+        return self.video.converter
+
+    def until_ready(self, ask, body):
+        end = time.monotonic() + 10
+        while (got := ask("POST", "/api/video/convert", body))[1].get("state") != "ready":
+            self.assertIn(got[1].get("state"), ("waiting", "running"), got)
+            self.assertLess(time.monotonic(), end)
+            time.sleep(0.05)
+
+    def test_converting_for_users_and_guests(self):
+        self.add_folder()
+        self.converter()
+        first, second = (e["id"] for e in self.video.episodes_of(self.video.series_list()[0]["id"]))
+        body, url = {"id": first, "audio": "aac"}, f"/api/video/converted?id={first}&audio=aac"
+        self.assertEqual(self.guest("GET", url)[0], 404)
+        self.until_ready(self.guest, body)
+        self.assertEqual(self.guest("GET", url, headers={"Range": "bytes=2-4"}), (206, b"nve"))
+        self.until_ready(lambda *a: self.req("Rea", *a), {"id": second, "audio": "aac"})
+        # Another site can't start one: the shared server checks the Origin of a POST.
+        evil = {"Origin": "http://evil.invalid"}
+        self.assertEqual(self.guest("POST", "/api/video/convert", body, headers=evil)[0], 403)
+
+    def test_converting_not_for_guests(self):
+        root = self.add_folder()
+        conv = self.converter()
+        body = {"id": self.episode_id(), "audio": "aac"}
+        conv.guest_streams = 0
+        self.assertEqual(self.guest("POST", "/api/video/convert", body)[1]["state"], "off")
+        self.until_ready(lambda *a: self.req("Mo", *a), body)
+        self.assertEqual(self.guest("POST", "/api/video/convert", body)[1]["state"], "ready")
+        self.acc.set_video_guests(root["id"], False)  # a hidden folder's copies are hidden too
+        self.assertEqual(self.guest("POST", "/api/video/convert", body)[0], 404)
+        self.assertEqual(self.guest("GET", f"/api/video/converted?id={body['id']}&audio=aac")[0], 404)
+
     def test_a_folder_hidden_from_guests(self):
         root = self.add_folder()
         eid = self.episode_id()
@@ -179,11 +220,12 @@ class VideoTabTests(HttpBase):
 
 class GuestRuleTests(unittest.TestCase):
     def test_only_named_video_actions(self):
-        for action in ("series", "show", "episode", "stream", "thumb", "poster", "subs"):
+        for action in ("series", "show", "episode", "stream", "converted", "thumb", "poster", "subs"):
             self.assertTrue(guest_may("GET", f"/api/video/{action}"), action)
         for action in ("roots", "anything-new", "series/x"):
             self.assertFalse(guest_may("GET", f"/api/video/{action}"), action)
-        self.assertTrue(guest_may("POST", "/api/video/progress"))
+        for action in ("progress", "convert"):
+            self.assertTrue(guest_may("POST", f"/api/video/{action}"), action)
         for action in ("watched", "favourite", "add-root", "remove-root", "scan"):
             self.assertFalse(guest_may("POST", f"/api/video/{action}"), action)
         self.assertTrue(guest_may("GET", "/video"))
@@ -219,6 +261,20 @@ class ModuleTests(unittest.TestCase):
         self.addCleanup(lib.close)
         self.assertEqual(len(core.notes), 1)
         self.assertIn("ffmpeg not found", core.notes[0])
+
+    @unittest.skipUnless(shutil.which("ffprobe"), "needs ffprobe")
+    def test_converting_limits_at_start_and_live(self):
+        s = self.settings(video_streams=3, video_guest_streams=2, video_cache=5)
+        core = Core(s, Events(), None)
+        with mock.patch("harbor.modules.video.default_video_data", return_value=self.dir / "data"):
+            lib = V.MODULE.open(core)
+        self.addCleanup(lib.close)
+        c = lib.converter
+        self.assertEqual((c.streams, c.guest_streams, c.cache_bytes), (3, 2, 5 * V.GB))
+        for name in ("video_streams", "video_guest_streams"):
+            V.MODULE.apply(core, lib, name, 0)
+        V.MODULE.apply(core, lib, "video_cache", 7)
+        self.assertEqual((c.streams, c.guest_streams, c.cache_bytes), (0, 0, 7 * V.GB))
 
     def test_a_kept_download_is_indexed_off_the_worker(self):
         from videoshelf.library import Library

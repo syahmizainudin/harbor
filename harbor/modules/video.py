@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import ClassVar
 
 NAME = "video"
+GB = 1024**3
 
 
 def index_file(library):
@@ -44,7 +45,7 @@ def default_video_db() -> Path:
 
 
 def default_video_data() -> Path:
-    """Thumbnails and subtitles converted to WebVTT: made again when lost."""
+    """Thumbnails, subtitles converted to WebVTT and converted copies: made again when lost."""
     from ..app import xdg_path
 
     return xdg_path("XDG_CACHE_HOME", "harbor", "video")
@@ -61,8 +62,8 @@ def _schema() -> dict[str, int]:
 
 
 def missing_programs(settings) -> list[str]:
-    """ffprobe is required (it decides what a browser can play); ffmpeg makes thumbnails and
-    subtitles. Returns the problems, worst first."""
+    """ffprobe is required (it decides what a browser can play); ffmpeg makes thumbnails,
+    subtitles and converted copies. Returns the problems, worst first."""
     out = []
     if not shutil.which(settings.video_ffprobe):
         out.append(
@@ -70,7 +71,8 @@ def missing_programs(settings) -> list[str]:
         )
     if not shutil.which(settings.video_ffmpeg):
         out.append(
-            f"ffmpeg not found ({settings.video_ffmpeg}): no thumbnails or subtitles until it is installed"
+            f"ffmpeg not found ({settings.video_ffmpeg}): no thumbnails, subtitles or "
+            "converted files until it is installed"
         )
     return out
 
@@ -95,6 +97,9 @@ def _open(core):
             data_dir=default_video_data(),
             ffmpeg=s.video_ffmpeg,
             ffprobe=s.video_ffprobe,
+            streams=s.video_streams,
+            guest_streams=s.video_guest_streams,
+            cache_bytes=s.video_cache * GB,
         )
     except (OSError, sqlite3.Error) as e:
         raise StartError(f"harbor: cannot open the video database: {e}") from e
@@ -187,7 +192,17 @@ def _start(core, library) -> None:
 
 
 def _stop(core, library) -> None:
-    library.close()  # a scan still running stops at its next file
+    library.close()  # stops conversions, and a scan still running at its next file
+
+
+def _apply(core, library, name: str, value) -> None:
+    """The converter reads its limits each time it starts a job, so a change counts from the next one."""
+    if name == "video_streams":
+        library.converter.streams = value
+    elif name == "video_guest_streams":
+        library.converter.guest_streams = value
+    elif name == "video_cache":
+        library.converter.cache_bytes = value * GB
 
 
 class VideoGuestsAdmin:
@@ -235,7 +250,16 @@ def _admin(core, library):
     return VideoGuestsAdmin(core.accounts, library)
 
 
-EDITABLE = {"video_scan": ("Video", "Rescan the video folders at start-up (true/false)", "restart")}
+EDITABLE = {
+    "video_scan": ("Video", "Rescan the video folders at start-up (true/false)", "restart"),
+    "video_streams": (
+        "Video",
+        "Files converted at once, for browsers that can't play them (0: never)",
+        "now",
+    ),
+    "video_guest_streams": ("Video", "Of those, the most for signed-out visitors (0: none)", "now"),
+    "video_cache": ("Video", "Space for converted files, in GB", "now"),
+}
 
 
 def _module():
@@ -245,7 +269,16 @@ def _module():
         name=NAME,
         label="Video",
         setting="video",
-        settings=("video", "video_db", "video_scan", "video_ffmpeg", "video_ffprobe"),
+        settings=(
+            "video",
+            "video_db",
+            "video_scan",
+            "video_streams",
+            "video_guest_streams",
+            "video_cache",
+            "video_ffmpeg",
+            "video_ffprobe",
+        ),
         databases=_databases,
         schema=_schema,
         permissions=(
@@ -255,6 +288,7 @@ def _module():
         # By role name, the first time Video loads: the two default roles that read the library.
         grants={"Member": ("video.watch",), "Reader": ("video.watch",)},
         editable=EDITABLE,
+        apply=_apply,
         admin=_admin,
         part="video",
         pages=_pages,

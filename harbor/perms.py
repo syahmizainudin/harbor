@@ -37,8 +37,9 @@ GUEST_PAGES = frozenset({"/", "/library", "/video", "/api/state"})
 LIBRARY_PREFIX = "/api/library/"
 VIDEO_PREFIX = "/api/video/"
 # By name: anything video-shelf adds later stays signed-in only until it is listed here.
-GUEST_VIDEO_GETS = frozenset({"series", "show", "episode", "stream", "thumb", "poster", "subs"})
-GUEST_VIDEO_POSTS = frozenset({"progress"})  # answered 200 with saved: false
+GUEST_VIDEO_GETS = frozenset({"series", "show", "episode", "stream", "converted", "thumb", "poster", "subs"})
+# progress is answered 200 with saved: false; convert stays within HARBOR_VIDEO_GUEST_STREAMS (video-shelf).
+GUEST_VIDEO_POSTS = frozenset({"progress", "convert"})
 # A signed-out reader app gets a Basic challenge for these instead of the guest view, so it asks
 # for its account name and reader token.
 READER_APP_ACTIONS = frozenset({"opds", "file"})

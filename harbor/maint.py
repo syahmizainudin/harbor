@@ -180,7 +180,7 @@ def _video_programs(settings: Settings) -> list[tuple[str, str]]:
                 [program, "-version"], capture_output=True, text=True, timeout=10, check=True
             )
         except (OSError, subprocess.SubprocessError):
-            why = "Video won't start" if level == FAIL else "no thumbnails or subtitles"
+            why = "Video won't start" if level == FAIL else "no thumbnails, subtitles or converted files"
             var = f"HARBOR_VIDEO_{name.upper()}"
             out.append(
                 (
