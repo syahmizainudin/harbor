@@ -2,6 +2,7 @@
 grants, guests (who may watch, but not in a folder hidden from them), audit lines, downloads
 indexed as they land, and ffprobe required at start-up."""
 
+import base64
 import http.client
 import json
 import shutil
@@ -9,7 +10,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from test_permissions import HttpBase, fake_probe
+from test_permissions import PW, HttpBase, fake_probe
 
 from harbor.config import Settings
 from harbor.events import Events
@@ -124,7 +125,9 @@ class VideoTabTests(HttpBase):
             self.req("Mo", "POST", "/api/admin/video-guests", {"id": root["id"], "guests": False})[0], 403
         )
         folders = self.req("Ann", "GET", "/api/state")[1]["admin_video_folders"]
-        self.assertEqual(folders, [{"id": root["id"], "path": root["path"], "guests": True}])
+        self.assertEqual(
+            folders, [{"id": root["id"], "name": "Series", "path": root["path"], "guests": True}]
+        )
         status, res = self.req("Ann", "POST", "/api/admin/video-guests", {"id": root["id"], "guests": False})
         self.assertEqual((status, res), (200, {"id": root["id"], "guests": False}))
         log = self.acc.audit_log(10, 0, "video guests changed")["items"]
@@ -140,9 +143,38 @@ class VideoTabTests(HttpBase):
         self.req("Ann", "POST", "/api/video/remove-root", {"id": root["id"]})
         self.assertEqual(self.acc.video_guest_hidden(), frozenset())
 
-    def test_reader_tokens_and_the_extension_get_no_video(self):
+    def test_video_guests_without_watching_or_managing(self):
+        """roles.manage alone may not open a folder to guests (they could then watch it signed out),
+        and sees no server paths without video.manage."""
+        root = self.add_folder()
+        body = {"name": "Keeper", "perms": ["roles.manage"]}
+        status, role = self.req("Ann", "POST", "/api/admin/role-add", body)
+        self.assertEqual(status, 200, role)
+        self.acc.add("Kim", PW, role="Keeper")
+        self.assertNotIn("admin_video_folders", self.req("Kim", "GET", "/api/state")[1])
+        hide = {"id": root["id"], "guests": False}
+        self.assertEqual(self.req("Kim", "POST", "/api/admin/video-guests", hide)[0], 403)
+        self.assertEqual(self.acc.video_guest_hidden(), frozenset())
+        self.req(
+            "Ann",
+            "POST",
+            "/api/admin/role-update",
+            {"id": role["id"], "perms": ["roles.manage", "video.watch"]},
+        )
+        self.sid.pop("Kim", None)
+        folders = self.req("Kim", "GET", "/api/state")[1]["admin_video_folders"]
+        self.assertEqual(folders, [{"id": root["id"], "name": "Series", "guests": True}])  # no path
+        self.assertEqual(self.req("Kim", "POST", "/api/admin/video-guests", hide)[0], 200)
+
+    def test_reader_tokens_get_no_video(self):
         self.add_folder()
-        self.assertEqual(self.guest("GET", "/api/video/series", headers={"X-Harbor-Token": "nope"})[0], 401)
+        _, token = self.acc.create_token(self.acc.get("Rea")["id"], "reader", scope="reader")
+        conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
+        auth = base64.b64encode(f"Rea:{token}".encode()).decode()
+        conn.request("GET", "/api/video/series", headers={"Authorization": f"Basic {auth}"})
+        status = conn.getresponse().status
+        conn.close()
+        self.assertEqual(status, 403)  # signed in, but a reader token is for GET /api/library/* only
 
 
 class GuestRuleTests(unittest.TestCase):

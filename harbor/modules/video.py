@@ -191,7 +191,10 @@ def _stop(core, library) -> None:
 
 
 class VideoGuestsAdmin:
-    """Which video folders signed-out visitors may see (``roles.manage``), audited."""
+    """Which video folders signed-out visitors may see (``roles.manage``), audited. Only for someone
+    who may watch themselves (no-escalation: otherwise they could open a folder to guests and watch
+    it signed out), and server paths only for ``video.manage``, as video-shelf shows them. The state
+    is polled, so it reads the folders without counts."""
 
     actions: ClassVar[dict[str, str]] = {"video-guests": "roles.manage"}
 
@@ -199,12 +202,15 @@ class VideoGuestsAdmin:
         self.accounts, self.library = accounts, library
 
     def state(self, me: dict, perms: set) -> dict:
-        if "roles.manage" not in perms:
+        if "roles.manage" not in perms or "video.watch" not in perms:
             return {}
-        hidden = self.accounts.video_guest_hidden()
-        folders = [
-            {"id": r["id"], "path": r["path"], "guests": r["id"] not in hidden} for r in self.library.roots()
-        ]
+        hidden, paths = self.accounts.video_guest_hidden(), "video.manage" in perms
+        folders = []
+        for r in self.library.roots(counts=False):
+            f = {"id": r["id"], "name": Path(r["path"]).name or r["path"], "guests": r["id"] not in hidden}
+            if paths:
+                f["path"] = r["path"]
+            folders.append(f)
         return {"admin_video_folders": folders}
 
     def post(self, action: str, body: dict, me: dict, within) -> tuple[int, dict]:
@@ -213,7 +219,9 @@ class VideoGuestsAdmin:
             raise ValueError("id must be a video folder id")
         if not isinstance(guests, bool):
             raise ValueError("guests must be true or false")
-        roots = {r["id"]: r["path"] for r in self.library.roots()}
+        if not within(["video.watch"]):
+            raise PermissionError("you need Watch videos yourself to change who may watch")
+        roots = {r["id"]: r["path"] for r in self.library.roots(counts=False)}
         if rid not in roots:
             raise KeyError(f"no video folder {rid}")
         self.accounts.set_video_guests(rid, guests)

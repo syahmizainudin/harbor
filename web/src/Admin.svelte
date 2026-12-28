@@ -340,8 +340,8 @@
     <thead><tr><th>Video folder</th><th><span class="rname">Guests</span><span class="note">signed out</span></th></tr></thead>
     <tbody>
       {#each videoFolders ?? [] as f (f.id)}
-        <tr><td class="mono">{f.path}</td>
-          <td><input type="checkbox" aria-label="{f.path}: guests" checked={f.guests} onchange={e => videoGuests(f, e.target)}></td></tr>
+        <tr><td class="mono" title={f.path ?? ""}>{f.path ?? f.name}</td>
+          <td><input type="checkbox" aria-label="{f.name}: guests" checked={f.guests} onchange={e => videoGuests(f, e.target)}></td></tr>
       {:else}
         <tr><td class="empty">No video folders.</td></tr>
       {/each}

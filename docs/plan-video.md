@@ -288,7 +288,7 @@ Off by default. When it is on, the **server** asks an outside service about a se
   - Migration 13 (`video_hidden`), the guest rules in `perms.py`, the tab (`harbor/ui/video.html`), the Admin page's Video guests section, and `doctor`'s ffprobe/ffmpeg check.
   - Docs: README, `.env.example`, `AGENTS.md` ("The Video tab"), `docs/design.md`, `docs/modules.md`, CHANGELOG.
 - **Checks:**
-  - 250 Python tests, including `test_video_tab.py` and `GuestSetTests`.
+  - 251 Python tests, including `test_video_tab.py` and `GuestSetTests`.
   - A throwaway harbor in Chrome, with accounts and Video on, over the generated clips:
     - The admin adds a folder, the tab shows, and an episode plays, seeks and goes fullscreen through the frame; progress lands in Continue watching.
     - A guest watches with no favourite or watched buttons and is told their place isn't kept.
@@ -298,6 +298,7 @@ Off by default. When it is on, the **server** asks an outside service about a se
   - **Guests may `POST progress`**: video-shelf answers it, unsaved. The tool tells the page with `video_can.guest`, and the page hides favourites and watched marks.
   - **Settings now:** only `HARBOR_VIDEO`, `_DB`, `_SCAN`, `_FFMPEG`, plus a new `_FFPROBE`. `_STREAMS`, `_GUEST_STREAMS`, `_CACHE`, `_LOOKUP` and `_TMDB_KEY` come with the phases that use them.
   - **No folder list in the polled state.** video-shelf's `state()` runs no queries; managers get folders from `GET roots`. `Library.root_ids()` gives harbor's guest rule the folder ids without counts.
+  - **Video guests needs `video.watch` as well as `roles.manage`** (no-escalation), and shows server paths only with `video.manage`.
   - **`file.kept` indexing runs in its own thread**, so ffprobe or a running scan never holds up a download worker.
   - **video-shelf changes made for this phase:** sign-in on a 401 inside the frame; `close()` stops a running scan; a single-file scan doesn't reset the scan progress.
 - **Still open:**
