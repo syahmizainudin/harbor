@@ -239,6 +239,8 @@ class VideoTabTests(HttpBase):
         self.assertEqual((d["title"], d["original"], d["plot"]), ("Show", "Die Show", "P"))
         self.assertNotIn("lookup", d)
         self.assertEqual(self.req("Ann", "POST", "/api/video/lookup-clear", {"id": sid})[0], 200)
+        self.video.lookup.services._key = "tok-secret"
+        self.assertNotIn("tok-secret", json.dumps(self.req("Ann", "GET", "/api/state")[1]))
         [log] = self.acc.audit_log(10, 0, "video match set")["items"]
         self.assertEqual((log["target"], log["detail"]), ("Show", "tmdb 7: Show"))
         self.assertEqual(len(self.acc.audit_log(10, 0, "video match cleared")["items"]), 1)
