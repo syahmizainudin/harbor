@@ -8,7 +8,7 @@
   import { refresh } from "./poll.js";
 
   const SECTIONS = [
-    ["users", "Users"], ["roles", "Roles and permissions"], ["libs", "Library access"], ["audit", "Audit log"],
+    ["users", "Users"], ["roles", "Roles and permissions"], ["libs", "Library access"], ["video", "Video guests"], ["audit", "Audit log"],
     ["series", "Series"], ["lanes", "Download lanes"], ["settings", "Settings"],
   ];
   const msg = {}; // each section's message line, written with say()
@@ -19,8 +19,9 @@
   const roles = $derived(st?.admin_roles ?? []);
   const permList = $derived(st?.permissions ?? []);
   const libs = $derived(st?.admin_libraries ?? null);
+  const videoFolders = $derived(st?.admin_video_folders ?? null); // with Video on and roles.manage
   const others = $derived(roles.filter(r => !r.locked));
-  const offered = $derived(SECTIONS.filter(([k]) => (k === "libs" ? !!libs : adm.allowed[k])));
+  const offered = $derived(SECTIONS.filter(([k]) => (k === "libs" ? !!libs : k === "video" ? !!videoFolders : adm.allowed[k])));
   const tab = $derived(offered.some(([k]) => k === adm.tab) ? adm.tab : offered[0]?.[0] ?? "");
   const editable = $derived(can("roles.manage"));
   const me = u => st?.account && u.name === st.account.name;
@@ -114,6 +115,13 @@
     else { const s = new Set(rs || []); if (box.checked) s.add(what); else s.delete(what); rs = [...s]; }
     say(msg.libs, "");
     try { await act("library-access", { id: lib.id, roles: rs, guests }, "libs"); } catch { box.checked = !box.checked; }
+    box.blur();
+  }
+
+  /* video folders guests may see */
+  async function videoGuests(f, box) {
+    say(msg.video, "");
+    try { await act("video-guests", { id: f.id, guests: box.checked }, "video"); } catch { box.checked = !box.checked; }
     box.blur();
   }
 
@@ -324,6 +332,22 @@
     </tbody>
   </table></div>
   <div class="msg" bind:this={msg.libs}></div>
+</section>
+
+<section class="panel" hidden={tab !== "video"}>
+  <div class="bar-head"><strong>Video guests</strong><span class="note">Which video folders signed-out visitors can watch. Everyone signed in with Watch videos sees all of them. Folders are added in the Video tab, under Folders.</span></div>
+  <div style="overflow-x:auto"><table class="matrix">
+    <thead><tr><th>Video folder</th><th><span class="rname">Guests</span><span class="note">signed out</span></th></tr></thead>
+    <tbody>
+      {#each videoFolders ?? [] as f (f.id)}
+        <tr><td class="mono">{f.path}</td>
+          <td><input type="checkbox" aria-label="{f.path}: guests" checked={f.guests} onchange={e => videoGuests(f, e.target)}></td></tr>
+      {:else}
+        <tr><td class="empty">No video folders.</td></tr>
+      {/each}
+    </tbody>
+  </table></div>
+  <div class="msg" bind:this={msg.video}></div>
 </section>
 
 <section class="panel" hidden={tab !== "audit"}>

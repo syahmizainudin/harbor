@@ -30,7 +30,7 @@ UI = Path(__file__).parent / "ui"
 APP = "app.js"  # written by ``npm run build`` in web/
 
 # Sidebar order. Every part is always in the page; ``applyPerms`` hides the tabs a user can't use.
-PARTS = ("convert", "download", "library", "games", "admin")
+PARTS = ("convert", "download", "library", "games", "video", "admin")
 
 SECTIONS = ("style", "tab", "pane", "dialog")
 REQUIRED = ("tab", "pane")

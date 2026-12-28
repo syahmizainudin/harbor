@@ -27,6 +27,9 @@
   nav.side { display: flex; flex-direction: column; gap: 4px; width: 200px; padding: 14px 10px; background: var(--panel);
              border-right: 1px solid var(--line); overflow: auto; }
   main { min-width: 0; overflow: auto; }
+  /* The dialogs' mount point is not a grid row: without this it wraps under the sidebar and main
+     and takes part of the window's height. Closed dialogs show nothing; open ones are in the top layer. */
+  #dialogsApp { display: contents; }
   .pane-inner { max-width: 1100px; margin: 0 auto; padding: 24px 16px 48px; }
   h1 { font-size: 18px; margin: 0; }
   .brand { display: flex; align-items: center; gap: 10px; padding: 2px 6px 14px; }

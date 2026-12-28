@@ -1,4 +1,4 @@
-"""Harbor's modules: Convert, Download, Library and Games (``docs/plan-modules.md``).
+"""Harbor's modules: Convert, Download, Library, Games and Video (``docs/plan-modules.md``).
 
 Each file holds one module's glue around its tool. Modules connect only through ``harbor.events``;
 the handlers here are what ``app.build`` and the modules' declarations subscribe.
@@ -10,3 +10,4 @@ AFTER_GAMES, AFTER_CONVERT = 10, 20  # download.check_after: Games' answer wins 
 KEPT_LIBRARY = 10  # file.kept
 CONVERTED_LIBRARY = 10  # convert.changed
 ADDED_LIBRARY = 10  # download.added
+KEPT_VIDEO = 20  # file.kept: after Library; both only index, neither claims

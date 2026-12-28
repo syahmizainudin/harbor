@@ -10,7 +10,7 @@ The two tools' APIs know nothing about users. harbor wraps them (``GuardedQueueA
     the queue-wide actions (pause, cancel all, clear finished).
 
 Without accounts there is no current user, and everything passes straight through. With accounts,
-no current user means a signed-out visitor (a guest): they may read the library and nothing else
+no current user means a signed-out visitor (a guest): they may read the library, watch videos and nothing else
 (``guest_may``, ``guest_can``), and see no jobs.
 """
 
@@ -28,12 +28,17 @@ DENIED = {"error": "you don't have permission for this"}
 SIGN_IN = {"error": "sign in first"}
 
 # What a guest (signed out, with accounts on) may do: open the page, read its state (with no jobs
-# and no settings) and read the library. Their reading progress and reader settings are accepted
-# but not saved (``GuestSafeLibraryAPI``), so turning a page never sends them to sign in.
-# Favourites, editing and everything else need an account.
-GUEST_PERMS = frozenset({"library.read"})
-GUEST_PAGES = frozenset({"/", "/library", "/api/state"})
+# and no settings), read the library and watch videos (with Video on). Their reading progress,
+# reader settings and video progress are accepted but not saved (``GuestSafeLibraryAPI``,
+# video-shelf's own guest answer), so turning a page or pausing never sends them to sign in.
+# Favourites, watched marks, editing and everything else need an account.
+GUEST_PERMS = frozenset({"library.read", "video.watch"})
+GUEST_PAGES = frozenset({"/", "/library", "/video", "/api/state"})
 LIBRARY_PREFIX = "/api/library/"
+VIDEO_PREFIX = "/api/video/"
+# By name: anything video-shelf adds later stays signed-in only until it is listed here.
+GUEST_VIDEO_GETS = frozenset({"series", "show", "episode", "stream", "thumb", "poster", "subs"})
+GUEST_VIDEO_POSTS = frozenset({"progress"})  # answered 200 with saved: false
 # A signed-out reader app gets a Basic challenge for these instead of the guest view, so it asks
 # for its account name and reader token.
 READER_APP_ACTIONS = frozenset({"opds", "file"})
@@ -58,9 +63,10 @@ def guest_can(permission: str) -> bool:
 def guest_may(method: str, path: str) -> bool:
     """Whether a signed-out request may go through (see ``GUEST_PERMS``)."""
     action = path[len(LIBRARY_PREFIX) :] if path.startswith(LIBRARY_PREFIX) else None
+    video = path[len(VIDEO_PREFIX) :] if path.startswith(VIDEO_PREFIX) else None
     if method == "GET":
-        return path in GUEST_PAGES or (action is not None and "/" not in action)
-    return method == "POST" and action in GUEST_LIBRARY_POSTS
+        return path in GUEST_PAGES or (action is not None and "/" not in action) or video in GUEST_VIDEO_GETS
+    return method == "POST" and (action in GUEST_LIBRARY_POSTS or video in GUEST_VIDEO_POSTS)
 
 
 def hidden_libraries(rules: dict, user) -> set[int]:

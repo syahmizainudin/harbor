@@ -11,7 +11,7 @@ import { applyHarborDefaults, storedPresets } from "./prefs.js";
 import { can, shell } from "./shell.svelte.js";
 import { applyAccess, currentTab, renderExtraTabs } from "./tabs.js";
 
-const GUEST_PERMS = ["library.read"]; // signed out with accounts on: only the library can be read
+const GUEST_PERMS = ["library.read", "video.watch"]; // signed out with accounts on: read the library, watch videos
 let defaultsSet = false;
 let pollTimer = 0, polling = null, pollAgain = null;
 
@@ -23,8 +23,8 @@ function render(st) {
   shell.account = st.account ?? null;
   // Which modules are on, from their state keys (guests get these too). A module that is off has no
   // tab, and nothing offers what it does. Without accounts there is no account in the state and
-  // everything is allowed; signed out (account: null), only the library can be read.
-  const mods = { convert: "jobs" in st, download: "downloads" in st, library: "library_can" in st, games: "games_can" in st };
+  // everything is allowed; signed out (account: null), only the library and videos.
+  const mods = { convert: "jobs" in st, download: "downloads" in st, library: "library_can" in st, games: "games_can" in st, video: "video_can" in st };
   const perms = st.account ? st.account.perms : shell.accountsOn ? GUEST_PERMS : null;
   const accessChanged = JSON.stringify([mods, perms]) !== JSON.stringify([shell.on, shell.perms]);
   if (accessChanged) {

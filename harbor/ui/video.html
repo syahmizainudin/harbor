@@ -1,0 +1,13 @@
+<!-- The Video tab: video-shelf's page at /video, framed. Shown only with HARBOR_VIDEO. harbor/page.py joins this file into harbor/ui/shell.html; see the notes there. -->
+<!-- @style -->
+<style>
+  #pane-video { height: 100%; }
+  #videoFrame { display: block; width: 100%; height: 100%; border: none; background: var(--bg); }
+</style>
+<!-- @tab -->
+    <button class="tab" role="tab" id="tab-video" aria-controls="pane-video" data-tab="video" title="Video" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="M10 9.5v5l4.5-2.5z"/></svg><span class="txt">Video</span></button>
+<!-- @pane -->
+  <!-- ===================== Video (video-shelf, framed) ===================== -->
+  <div id="pane-video" role="tabpanel" aria-labelledby="tab-video" hidden>
+    <iframe id="videoFrame" title="Video" allow="fullscreen; autoplay"></iframe>
+  </div>

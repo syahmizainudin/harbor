@@ -187,6 +187,32 @@ class ProviderTests(unittest.TestCase):
         self.assertEqual(len(seen), 1)
 
 
+class GuestSetTests(unittest.TestCase):
+    """What a signed-out visitor may reach (perms.guest_may). Widening it needs a case here."""
+
+    def test_the_whole_guest_set(self):
+        from harbor.perms import GUEST_PERMS, guest_may
+
+        self.assertEqual(GUEST_PERMS, frozenset({"library.read", "video.watch"}))
+        for path in ("/", "/library", "/video", "/api/state", "/api/library/books"):
+            self.assertTrue(guest_may("GET", path), path)
+        for action in ("series", "show", "episode", "stream", "thumb", "poster", "subs"):
+            self.assertTrue(guest_may("GET", f"/api/video/{action}"), action)
+        self.assertTrue(guest_may("POST", "/api/video/progress"))  # answered, not saved
+        for method, path in (
+            ("GET", "/api/video/roots"),
+            ("GET", "/api/video/new-action"),
+            ("POST", "/api/video/favourite"),
+            ("POST", "/api/video/watched"),
+            ("POST", "/api/video/add-root"),
+            ("GET", "/api/games/state"),
+            ("GET", "/games"),
+            ("GET", "/api/history/list"),
+            ("GET", "/api/admin/state"),
+        ):
+            self.assertFalse(guest_may(method, path), (method, path))
+
+
 class MigrationTests(unittest.TestCase):
     def test_older_database_is_upgraded_and_keeps_its_accounts(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -264,9 +264,9 @@ def check_served(m: Module, apis: dict, pages: dict) -> None:
 
 def builtin() -> tuple[Module, ...]:
     """harbor's own modules, in the order they open."""
-    from .modules import convert, download, games, library
+    from .modules import convert, download, games, library, video
 
-    return (library.MODULE, convert.MODULE, download.MODULE, games.MODULE)
+    return (library.MODULE, convert.MODULE, download.MODULE, games.MODULE, video.MODULE)
 
 
 def loaded(settings: Settings, modules: tuple[Module, ...] | None = None) -> tuple[Module, ...]:

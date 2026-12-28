@@ -17,6 +17,7 @@ export function showTab(name) {
   // The library loads the first time its tab opens, not with every harbor page view.
   if (name === "library" && !$("libFrame").src) $("libFrame").src = "/library";
   if (name === "games" && !$("gamesFrame").src) $("gamesFrame").src = "/games";
+  if (name === "video" && !$("videoFrame").src) $("videoFrame").src = "/video";
   const frame = $("pane-" + name)?.querySelector("iframe[data-src]"); // a third-party module's tab
   if (frame && !frame.src) frame.src = frame.dataset.src;
   if (name === "admin") adm.wake(); // the audit log and series load again
@@ -30,6 +31,7 @@ const TAB_NEEDS = {
   download: () => on().download && can("download"),
   library: () => on().library && can("library.read"),
   games: () => on().games && (can("games.play") || can("games.manage")),
+  video: () => on().video && (can("video.watch") || can("video.manage")),
   admin: () => shell.perms !== null && (can("users.manage") || can("roles.manage") || (on().library && can("library.edit"))
     || (on().download && can("download.lanes")) || can("settings.manage")),
 };
@@ -105,7 +107,7 @@ function setNarrow(narrow) {
 // Once, at load: the tab buttons, the remembered tab and sidebar width, and the library reader's messages.
 export function startTabs(onTabClick) {
   for (const t of document.querySelectorAll(".tab")) t.onclick = () => { showTab(t.dataset.tab); onTabClick(t.dataset.tab); };
-  showTab(["download", "library", "games", "admin"].includes(startTab) ? startTab : "convert");
+  showTab(["download", "library", "games", "video", "admin"].includes(startTab) ? startTab : "convert");
   if (startTab === "admin") $("tab-admin").hidden = false;
   $("collapse").onclick = () => setNarrow(!document.body.classList.contains("narrow"));
   setNarrow(store.get("narrow") === "1");

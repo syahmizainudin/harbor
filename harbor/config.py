@@ -120,6 +120,13 @@ class Settings:
     # Saves in each game's own save/ folder (the engine's files, shared with desktop play and by
     # every user) instead of per user in games.db. rpgm-shelf then writes into game folders.
     games_local_saves: bool = False
+    # The Video tab (video-shelf): your own series, played in the browser. Off by default, so nobody
+    # needs ffmpeg until they turn it on; with it on, harbor won't start without ffprobe.
+    video: bool = False
+    video_db: str = ""  # default ~/.local/share/harbor/video.db
+    video_scan: bool = True  # rescan the video folders at start-up
+    video_ffmpeg: str = "ffmpeg"  # thumbnails and subtitles
+    video_ffprobe: str = "ffprobe"  # reads each file's codecs: required
     # Modules from other packages, comma-separated "package.module" or "package.module:ATTR". They
     # run inside harbor with full access: this list is the only thing that lets one in.
     modules_extra: str = ""
@@ -298,6 +305,11 @@ VARS = {
     "games_db": ("HARBOR_GAMES_DB", _text),
     "games_scan": ("HARBOR_GAMES_SCAN", _bool),
     "games_local_saves": ("HARBOR_GAMES_LOCAL_SAVES", _bool),
+    "video": ("HARBOR_VIDEO", _bool),
+    "video_db": ("HARBOR_VIDEO_DB", _text),
+    "video_scan": ("HARBOR_VIDEO_SCAN", _bool),
+    "video_ffmpeg": ("HARBOR_VIDEO_FFMPEG", _text),
+    "video_ffprobe": ("HARBOR_VIDEO_FFPROBE", _text),
 }
 
 

@@ -1,6 +1,6 @@
 # Plan: a video series library and player
 
-Status: planned 2026-12-24, from the planned-features Inbox. **Phase 0 done 2026-12-24** (findings below, the user's Windows Chrome included). **Phase 1 built 2026-12-24** in `video-shelf` (public on GitHub, not tagged or released). **Decided 2026-12-24**: the user answered Q1–Q8 (see "Decisions" at the end). Q1–Q4 went with the recommendation. Q5 (metadata) and Q6 (guests) went with the alternative, and the sections below are written for those answers. Nothing is built yet.
+Status: planned 2026-12-24, from the planned-features Inbox. **Phase 0 done 2026-12-24** (findings below, the user's Windows Chrome included). **Phase 1 built 2026-12-24** in `video-shelf` (public on GitHub, not tagged or released). **Phase 2 built 2026-12-28** in harbor (not committed to `main` or released; it pins video-shelf v0.1.0, which isn't tagged yet). **Decided 2026-12-24**: the user answered Q1–Q8 (see "Decisions" at the end). Q1–Q4 went with the recommendation. Q5 (metadata) and Q6 (guests) went with the alternative, and the sections below are written for those answers.
 
 ## What was asked
 
@@ -131,10 +131,10 @@ Off by default. When it is on, the **server** asks an outside service about a se
 - **Permissions and grants:**
   - `video.watch`: browse, play, own progress.
   - `video.manage`: folders, scans, matches, metadata refresh.
-  - A migration gives `video.watch` to roles that have `library.read` (Member and Reader).
+  - `video.watch` goes to the roles named Member and Reader the first time Video loads (`Module.grants`; built this way instead of a migration).
 - **Guests** (Q6):
   - `perms.GUEST_PERMS` gains `video.watch`.
-  - `guest_may` lets through `GET /video` and the read and stream actions of `/api/video/`, listed by name. Writes and manage actions answer 401.
+  - `guest_may` lets through `GET /video` and the read and stream actions of `/api/video/`, listed by name, and `POST progress` (answered 200 with `saved: false`, so pausing never sends a guest to sign in). Favourites, watched marks and manage actions answer 401.
   - **Per video folder**, a "Guests can see this" switch, as `library_access` has for libraries. A new folder is open to guests, as libraries are. `AdminAPI` keeps it under `roles.manage`, and it is audited.
   - Guests share `HARBOR_VIDEO_STREAMS` with everyone. A second setting, `HARBOR_VIDEO_GUEST_STREAMS` (default 1, 0 for direct play only), caps the ffmpeg jobs guests may start, so a signed-out visitor can't take the CPU.
   - A guest's `/api/state` gets `video_can` with only `video.watch`.
@@ -280,6 +280,29 @@ Off by default. When it is on, the **server** asks an outside service about a se
   - Permission cases in `test_permissions.py`, guest cases in `test_accounts.py`.
   - The event priority pinned in `test_modules.py`.
 - README, `.env.example`, `AGENTS.md` and `docs/design.md` (its "five pages" become six).
+
+**Built 2026-12-28** on harbor's `claude/harbor-planned-features-c0f7cd` branch, with two more local commits in video-shelf (not pushed).
+
+- **What it contains:**
+  - `harbor/modules/video.py`: the module, `AuditedVideoAPI`, `VideoGuestsAdmin` and the `file.kept` handler.
+  - Migration 13 (`video_hidden`), the guest rules in `perms.py`, the tab (`harbor/ui/video.html`), the Admin page's Video guests section, and `doctor`'s ffprobe/ffmpeg check.
+  - Docs: README, `.env.example`, `AGENTS.md` ("The Video tab"), `docs/design.md`, `docs/modules.md`, CHANGELOG.
+- **Checks:**
+  - 250 Python tests, including `test_video_tab.py` and `GuestSetTests`.
+  - A throwaway harbor in Chrome, with accounts and Video on, over the generated clips:
+    - The admin adds a folder, the tab shows, and an episode plays, seeks and goes fullscreen through the frame; progress lands in Continue watching.
+    - A guest watches with no favourite or watched buttons and is told their place isn't kept.
+    - Unticking the folder in Admin → Video guests hides it from the guest only.
+- **Where the build differs from the outline above:**
+  - **Grants by role name** (`Module.grants`, Member and Reader), not a migration over roles with `library.read`.
+  - **Guests may `POST progress`**: video-shelf answers it, unsaved. The tool tells the page with `video_can.guest`, and the page hides favourites and watched marks.
+  - **Settings now:** only `HARBOR_VIDEO`, `_DB`, `_SCAN`, `_FFMPEG`, plus a new `_FFPROBE`. `_STREAMS`, `_GUEST_STREAMS`, `_CACHE`, `_LOOKUP` and `_TMDB_KEY` come with the phases that use them.
+  - **No folder list in the polled state.** video-shelf's `state()` runs no queries; managers get folders from `GET roots`. `Library.root_ids()` gives harbor's guest rule the folder ids without counts.
+  - **`file.kept` indexing runs in its own thread**, so ffprobe or a running scan never holds up a download worker.
+  - **video-shelf changes made for this phase:** sign-in on a 401 inside the frame; `close()` stops a running scan; a single-file scan doesn't reset the scan progress.
+- **Still open:**
+  - Push video-shelf and tag v0.1.0 at its current commit (these changes are folded into 0.1.0, which was never tagged), so harbor's pin resolves. Harbor's CI fails until then.
+  - Release harbor 0.4.0, when the user asks.
 
 ### Phase 3: remux and audio transcode (`video-shelf` 0.2.0)
 

@@ -23,7 +23,13 @@ from pathlib import Path
 from .config import Settings, xdg_path
 
 BACKUP_NAME = re.compile(r"^\d{8}-\d{6}$")
-PINNED = {"cbz-webp": "cbzwebp", "dl-queue": "dlqueue", "cbz-shelf": "cbzshelf", "rpgm-shelf": "rpgmshelf"}
+PINNED = {
+    "cbz-webp": "cbzwebp",
+    "dl-queue": "dlqueue",
+    "cbz-shelf": "cbzshelf",
+    "rpgm-shelf": "rpgmshelf",
+    "video-shelf": "videoshelf",
+}
 
 
 def data_files(settings: Settings, extras=()) -> dict[str, Path]:
@@ -159,6 +165,35 @@ def _db_version(path: Path) -> int:
     return v
 
 
+def _video_programs(settings: Settings) -> list[tuple[str, str]]:
+    """With Video on: ffprobe is required (Video won't start without it), ffmpeg makes thumbnails
+    and subtitles. Each is run once with -version."""
+    import subprocess
+
+    out = []
+    for name, program, level in (
+        ("ffprobe", settings.video_ffprobe, FAIL),
+        ("ffmpeg", settings.video_ffmpeg, WARN),
+    ):
+        try:
+            done = subprocess.run(
+                [program, "-version"], capture_output=True, text=True, timeout=10, check=True
+            )
+        except (OSError, subprocess.SubprocessError):
+            why = "Video won't start" if level == FAIL else "no thumbnails or subtitles"
+            var = f"HARBOR_VIDEO_{name.upper()}"
+            out.append(
+                (
+                    level,
+                    f"{name} doesn't run ({program}): {why}; install ffmpeg or set {var}",
+                )
+            )
+            continue
+        first = (done.stdout.splitlines() or [""])[0]
+        out.append((OK, first.split(" Copyright")[0] or f"{name} runs"))
+    return out
+
+
 def doctor(settings: Settings) -> list[tuple[str, str]]:
     """(level, message) for each check."""
     import importlib
@@ -212,6 +247,8 @@ def doctor(settings: Settings) -> list[tuple[str, str]]:
             add((OK, f"{name} {have}"))
     for m in missing_dependencies():
         add((FAIL, f"the installed dependencies lack {m}"))
+    if settings.video:
+        out.extend(_video_programs(settings))
 
     files = data_files(settings, extras)
     expected = {"accounts": len(A.MIGRATIONS)}

@@ -21,12 +21,45 @@ from harbor.state import QueueStore
 PW = "correct horse"
 
 
+def fake_probe(path):
+    """What video-shelf stores from ffprobe, for an H.264/AAC Matroska file (no ffmpeg needed)."""
+    return {
+        "container": "matroska",
+        "duration": 1440.0,
+        "video": {
+            "codec": "h264",
+            "profile": "High",
+            "width": 1280,
+            "height": 720,
+            "bits": 8,
+            "mime": "avc1.640028",
+        },
+        "audio": [
+            {"codec": "aac", "channels": 2, "lang": "", "title": "", "default": True, "mime": "mp4a.40.2"}
+        ],
+        "subs": [],
+    }
+
+
 class HttpBase(unittest.TestCase):
     """A harbor with three accounts (Ann admin, Mo member, Rea reader) and a one-book library."""
 
     EXPLICIT: ClassVar[dict] = {}  # settings "given in .env", locked on the Settings tab
     SITE_KEYS = False  # saved site keys on (secret.key in the temp folder)
     GAMES = False  # the Games tab on (rpgm-shelf, a games server on a free port)
+    VIDEO = False  # the Video tab on (video-shelf, with a fake ffprobe)
+
+    def _video(self):
+        self.video = None
+        if not self.VIDEO:
+            return None
+        from videoshelf.library import Library as VideoLibrary
+
+        from harbor.modules import video as video_mod
+
+        self.video = VideoLibrary(self.dir / "video.db", data_dir=self.dir / "video-data", probe=fake_probe)
+        self.acc.grant_new_modules((video_mod.MODULE,))  # as cmd_ui does: Member and Reader may watch
+        return self.video
 
     def _games(self):
         self.games = None
@@ -81,6 +114,7 @@ class HttpBase(unittest.TestCase):
             owners=self.owners,
             site_keys=self.site_keys,
             games=games,
+            video=self._video(),
         )
         self.port = self.server.server_address[1]
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
@@ -92,6 +126,8 @@ class HttpBase(unittest.TestCase):
         if self.games:
             self.games[1].stop()
             self.games[0].close()
+        if self.video:
+            self.video.close()
         self.dq.shutdown()
         self.cq.shutdown()
         self.lib.close()
@@ -253,7 +289,7 @@ class PermissionHttpTests(HttpBase):
         self.assertEqual({x["name"] for x in st["admin_roles"]}, {"Admin", "Member", "Reader"})
         # Games is off here (no games library): its permissions aren't offered (docs/plan-modules.md)
         shown = [x["key"] for x in st["permissions"]]
-        self.assertEqual(shown, [p for p, _ in A.PERMISSIONS if not p.startswith("games.")])
+        self.assertEqual(shown, [p for p, _ in A.PERMISSIONS if not p.startswith(("games.", "video."))])
         self.assertTrue(all("pass_hash" not in x for x in st["admin_users"]))
 
     def test_role_edit_keeps_the_permissions_of_a_module_that_is_off(self):

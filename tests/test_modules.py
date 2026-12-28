@@ -121,6 +121,7 @@ STOPS = [
     (50, "convert"),  # the convert queue
     (70, "core"),  # history
     (80, "library"),
+    (85, "video"),  # after both queues: a finished download may still be indexed
     (90, "games"),
 ]
 
@@ -128,7 +129,7 @@ STOPS = [
 class ModuleTests(unittest.TestCase):
     def test_builtin(self):
         mods = module.builtin()
-        self.assertEqual([m.name for m in mods], ["library", "convert", "download", "games"])
+        self.assertEqual([m.name for m in mods], ["library", "convert", "download", "games", "video"])
         fields = set(Settings.__dataclass_fields__)
         for m in mods:
             with self.subTest(m.name):
@@ -156,7 +157,7 @@ class ModuleTests(unittest.TestCase):
         files = maint.data_files(Settings(games=False, library_db="/x/lib.db", games_db="/x/games.db"))
         self.assertEqual(files["library"], Path("/x/lib.db"))
         self.assertEqual(files["games"], Path("/x/games.db"))  # off, but still backed up
-        self.assertEqual(set(files), {"accounts", "history", "library", "games", "saved jobs"})
+        self.assertEqual(set(files), {"accounts", "history", "library", "games", "video", "saved jobs"})
 
     def test_stop_order(self):
         ran = []
@@ -210,6 +211,7 @@ class ModuleTests(unittest.TestCase):
                 "audit_days",
                 "library_scan",
                 "games_local_saves",
+                "video_scan",
             ],
         )
         self.assertEqual(list(livesettings.READ_ONLY), ["watch_delete_original"])
@@ -257,6 +259,12 @@ class FirstLoadTests(unittest.TestCase):
         self.tmp.cleanup()
 
     def test_builtin_modules_are_already_seen(self):
+        # The four from before modules were granted by migrations; Video (new in 0.4.0) grants on its
+        # first load, to the default roles that read the library.
+        self.assertEqual(
+            self.acc.grant_new_modules(module.builtin()),
+            [("Video", "Member", ["video.watch"]), ("Video", "Reader", ["video.watch"])],
+        )
         self.assertEqual(self.acc.grant_new_modules(module.builtin()), [])
 
     def test_a_new_module_grants_once(self):

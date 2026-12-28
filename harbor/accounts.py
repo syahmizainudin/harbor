@@ -120,6 +120,9 @@ MIGRATIONS: list[str] = [
     """CREATE TABLE module_seen (name TEXT PRIMARY KEY, at REAL NOT NULL);
        INSERT INTO module_seen(name, at) VALUES
            ('library', 0), ('convert', 0), ('download', 0), ('games', 0)""",
+    # 13: video folders hidden from signed-out visitors (``Accounts.video_guest_hidden``). A folder
+    # with no row is open to guests, as a library is.
+    """CREATE TABLE video_hidden (root_id INTEGER PRIMARY KEY)""",
 ]
 LANES_MAX = 20
 TOKEN_SCOPES = {"extension": "Chrome extension", "reader": "Reader app"}
@@ -156,6 +159,8 @@ PERMISSION_ORDER = (
     "settings.manage",
     "games.play",
     "games.manage",
+    "video.watch",
+    "video.manage",
     "users.manage",
     "roles.manage",
 )
@@ -338,6 +343,7 @@ class Accounts:
             pass
         self._failures: dict[str, list[float]] = {}
         self._rules: dict[int, dict] | None = None  # library_access, read once, dropped on change
+        self._video_hidden: frozenset[int] | None = None  # video_hidden, read once, dropped on change
         self.audit_days = audit_days
         self._audit_pruned = 0.0
 
@@ -696,6 +702,34 @@ class Accounts:
                 )
             self._rules = None
         return {"id": int(library_id), "roles": roles, "guests": guests}
+
+    def video_guest_hidden(self) -> frozenset[int]:
+        """The video folder ids guests may not see. Kept in memory: read on every guest request."""
+        with self._lock:
+            if self._video_hidden is None:
+                rows = self._db.execute("SELECT root_id FROM video_hidden").fetchall()
+                self._video_hidden = frozenset(r["root_id"] for r in rows)
+            return self._video_hidden
+
+    def set_video_guests(self, root_id: int, guests: bool) -> None:
+        """Whether signed-out visitors may see a video folder."""
+        if not isinstance(guests, bool):
+            raise ValueError("guests must be true or false")
+        with self._lock:
+            if guests:
+                self._db.execute("DELETE FROM video_hidden WHERE root_id = ?", (int(root_id),))
+            else:
+                self._db.execute("INSERT OR IGNORE INTO video_hidden(root_id) VALUES (?)", (int(root_id),))
+            self._video_hidden = None
+
+    def forget_video_roots(self, keep: set[int]) -> None:
+        """Drop the guest rules of video folders that no longer exist."""
+        with self._lock:
+            gone = self.video_guest_hidden() - keep
+            for rid in gone:
+                self._db.execute("DELETE FROM video_hidden WHERE root_id = ?", (rid,))
+            if gone:
+                self._video_hidden = None
 
     def forget_libraries(self, keep: set[int]) -> None:
         """Drop the rules of libraries that no longer exist."""

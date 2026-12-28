@@ -63,10 +63,12 @@ harbor user add YOUR-NAME --admin     # asks for a password (8 or more character
   | `settings.manage` | The Admin tab's Settings section: change server settings not locked in `.env` |
   | `games.play` | The Games tab: see the games, play, keep your own saves (Member has it) |
   | `games.manage` | The Games tab's Folders: add, remove and rescan game folders, unpack game zips, and Download → Add to Games |
+  | `video.watch` | The Video tab: see the series, watch, keep your own progress, watched marks and favourites (Member and Reader get it the first time Video is turned on) |
+  | `video.manage` | The Video tab's Folders: add, remove and rescan video folders |
 
   The folder browser needs `convert`, `download` or `library.manage`. Someone who manages users or roles but isn't an admin can only hand out permissions they have themselves, so they can't make anyone (or themselves) an admin.
 - **Your defaults:** the Convert and Download fields (quality, effort, deleting originals, download folder, how the API key is sent, converting downloads) are saved with your account as you change them, so they follow you to any browser and the Chrome extension uses them. **Account → Go back to harbor's defaults** returns to the `.env` values. The text reader's size, width and colours are saved with your account too. The API key itself is never saved per user.
-- **Admin tab:** one sub-tab per section: Users (add, change role, reset password, disable, remove), Roles and permissions (the roles × permissions matrix), Library access, Audit log, and Series (rename and edit the shared details of any series). You see only the sections you may use, and the page remembers the one you had open.
+- **Admin tab:** one sub-tab per section: Users (add, change role, reset password, disable, remove), Roles and permissions (the roles × permissions matrix), Library access, Video guests (with Video on), Audit log, and Series (rename and edit the shared details of any series). You see only the sections you may use, and the page remembers the one you had open.
 - **Libraries and who sees them:** in the Library tab, **Folders → Libraries…** splits the library into named libraries (Manga, Novels…), each with one or more folders. They show as tabs above the filters, next to **All**. By default everyone who can read the library sees every library, signed-out visitors included. In **Admin → Library access**, untick **Every role** to pick the roles that see a library, and untick **Guests** to hide it from signed-out visitors. Admin always sees everything. Hidden books don't appear anywhere: not in lists, search, counts or Continue reading, and opening one by its address answers "not found". Someone who manages roles but isn't an admin can only change libraries they can see, and only for roles within their own permissions.
 - **What's stored:** passwords as salted scrypt hashes, and only hashes of session ids and tokens, in `HARBOR_ACCOUNTS_DB` (`~/.local/share/harbor/harbor.db`, readable only by you).
 - **What it protects:** harbor still listens only on `127.0.0.1`. Accounts keep people who share this computer's browser apart. They don't protect against someone who can read your files in WSL.
@@ -166,6 +168,17 @@ The **Games** tab is [rpgm-shelf](https://github.com/syahmizainudin/rpgm-shelf):
 - **Local saves** (`HARBOR_GAMES_LOCAL_SAVES=true`, or Admin → Settings → Games, applied at the next restart; off by default): saves go to each game's own `save/` folder, as the files the engine writes when you play it on the desktop, so browser and desktop play share them. Every account then shares one set of saves per game, and rpgm-shelf writes into game folders (only `save/`). Saves already kept per account stay in `games.db`, hidden while it's on. `harbor backup` copies `games.db` only, so saves in game folders aren't in its backups.
 - Turn it off with `HARBOR_GAMES=false`. Settings: `HARBOR_GAMES_PORT`, `HARBOR_GAMES_DB` (default `~/.local/share/harbor/games.db`), `HARBOR_GAMES_SCAN` (rescan at start-up), `HARBOR_GAMES_LOCAL_SAVES`.
 
+## Video
+
+The **Video** tab is [video-shelf](https://github.com/syahmizainudin/video-shelf): your own series (TV, anime) played in the browser, with where you stopped, what you've watched and your favourites kept per account. It's off by default; turn it on with `HARBOR_VIDEO=true`.
+
+- **It needs ffmpeg** (`sudo apt install ffmpeg`). ffprobe reads each file once to learn its codecs, and harbor won't start with Video on and no ffprobe: without it a file that can't play would show a black picture or play silently. ffmpeg makes thumbnails and subtitles; without it you get a note at start-up and no pictures. `harbor doctor` checks both.
+- Someone with `video.manage` adds folders under **Folders**, one folder per series inside (`Season 1` folders and `Specials` are fine). Files are only read. A download that lands inside a video folder is added at once.
+- **Files play as they are**, with seeking. Before playing, the page asks this browser what it can decode: a file it can't play says why (HEVC on a computer without HEVC decoding, for example), and a file whose sound it can't play (AC3, E-AC3, DTS) offers **Play without sound**. Converting is planned (`docs/plan-video.md`).
+- **Subtitles** next to a file (`.srt`, `.vtt`, `.ass`) and inside it are shown as WebVTT.
+- **Signed-out visitors** can watch, but their place isn't kept and they get no favourites or watched marks. In **Admin → Video guests**, untick a folder to hide it from them. Everyone signed in with `video.watch` sees every folder.
+- Settings: `HARBOR_VIDEO_DB` (default `~/.local/share/harbor/video.db`), `HARBOR_VIDEO_SCAN` (rescan at start-up), `HARBOR_VIDEO_FFMPEG` and `HARBOR_VIDEO_FFPROBE` (the programs to run). Thumbnails and subtitles are kept in `~/.cache/harbor/video/`, and made again if lost.
+
 ## Saved site keys
 
 With accounts, each person can save API keys and tokens for the sites they download from: **Your account → Sites**. A key has a name, a site (`api.example.com`, or `*.example.com` for its subdomains), an optional path (`/files/`), and how it's sent (Bearer, a custom header, or a query parameter).
@@ -199,6 +212,7 @@ By default harbor is reachable only from this computer. To read on a phone or ta
 **Before you open it up:**
 
 - Signed-out visitors can read every library unless you untick **Guests** for it in **Admin → Library access**. Anyone on your network can then see those books.
+- With Video on, signed-out visitors can also watch every video folder unless you untick it in **Admin → Video guests**.
 - Accounts work from other devices exactly as they do here. Someone with `convert`, `download` or `library.manage` can browse the names of every folder on this computer in the folder picker. With `convert` or `download`, they can also queue conversions of any folder and downloads into any folder, and with `delete_original` the originals get deleted. Give those permissions only to people you would let use this computer.
 - A series page shows its folder on this computer to everyone who can read it, and `library.manage` sees every library folder. A coming release hides these paths. Until then, open harbor only to people you'd show your folder names to.
 
@@ -270,7 +284,7 @@ With accounts, each user's own defaults win over these values. Without accounts,
 
 ### Turning parts of harbor off
 
-Each part of harbor is a module you can turn off in `.env`: `HARBOR_CONVERT`, `HARBOR_DOWNLOAD`, `HARBOR_LIBRARY` and `HARBOR_GAMES` (all `true` by default). With `HARBOR_CONVERT=false HARBOR_DOWNLOAD=false HARBOR_GAMES=false`, for example, harbor is only a library reader.
+Each part of harbor is a module you can turn off in `.env`: `HARBOR_CONVERT`, `HARBOR_DOWNLOAD`, `HARBOR_LIBRARY` and `HARBOR_GAMES` (all `true` by default), and `HARBOR_VIDEO` (`false` by default). With `HARBOR_CONVERT=false HARBOR_DOWNLOAD=false HARBOR_GAMES=false`, for example, harbor is only a library reader.
 
 - A part that is off has no tab, and nothing offers it: with Convert off, the Download tab's **Then** choice is only *Keep the file*, and the Chrome extension hides its convert box.
 - Nothing is deleted. Its unfinished jobs wait in the saved-jobs file (harbor says how many at start-up), its database stays, and roles keep its permissions, though the Admin page doesn't show them while it's off. Turned back on, it carries on where it was.

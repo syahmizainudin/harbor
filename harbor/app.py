@@ -521,6 +521,7 @@ def serve_harbor(
     history=None,
     site_keys=None,
     games=None,
+    video=None,
 ) -> ThreadingHTTPServer:
     """The page: convert at /api/, downloads at /api/download/, page defaults at /api/harbor/, and
     with a library, cbz-shelf's API at /api/library/ and its page at /library (the Library tab).
@@ -555,6 +556,10 @@ def serve_harbor(
         opened.append((library_mod.MODULE, library))
     if games is not None:  # (rpgm-shelf Library, GameServer): the Games tab
         opened.append((games_mod.MODULE, games_mod.State(*games)))
+    if video is not None:  # video-shelf's Library: the Video tab
+        from .modules import video as video_mod
+
+        opened.append((video_mod.MODULE, video))
     for m, state in opened:
         core.states[m.name] = state
     core.modules = tuple(m for m, _ in opened)

@@ -3,7 +3,7 @@ class Shell {
   accountsOn = $state(false); // the state has an "account" key
   account = $state.raw(null); // the signed-in user; null signed out or without accounts
   perms = $state.raw(null); // null: accounts off, everything allowed
-  on = $state({ convert: true, download: true, library: true, games: false }); // the modules that are on
+  on = $state({ convert: true, download: true, library: true, games: false, video: false }); // the modules that are on
 }
 
 export const shell = new Shell();

@@ -28,6 +28,7 @@ class Base(unittest.TestCase):
             library_db=str(self.dir / "library.db"),
             history_db=str(self.dir / "history.db"),
             games_db=str(self.dir / "games.db"),  # never the real ~/.local/share/harbor/games.db
+            video_db=str(self.dir / "video.db"),  # never the real ~/.local/share/harbor/video.db
             state_file=str(self.dir / "queue.json"),
             port=1,  # nothing listens there
         )
@@ -147,9 +148,19 @@ class DoctorTests(Base):
         text = "\n".join(m for _, m in maint.doctor(self.settings))
         self.assertIn("accounts are off", text)
 
+    def test_video_programs(self):
+        self.settings.video = False
+        text = "\n".join(m for _, m in maint.doctor(self.settings))
+        self.assertNotIn("ffprobe", text)
+        self.settings.video = True
+        self.settings.video_ffprobe = str(Path(self.tmp.name) / "no-ffprobe")
+        self.settings.video_ffmpeg = str(Path(self.tmp.name) / "no-ffmpeg")
+        found = {m.split(" ")[0]: level for level, m in maint.doctor(self.settings) if m.startswith("ff")}
+        self.assertEqual(found, {"ffprobe": maint.FAIL, "ffmpeg": maint.WARN})
+
     def test_pins_come_from_the_checkout(self):
         pins = maint._pins()
-        self.assertEqual(set(pins), {"cbz-webp", "dl-queue", "cbz-shelf", "rpgm-shelf"})
+        self.assertEqual(set(pins), {"cbz-webp", "dl-queue", "cbz-shelf", "rpgm-shelf", "video-shelf"})
 
     def test_pins_from_installed_metadata(self):
         reqs = [
