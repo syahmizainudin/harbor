@@ -143,6 +143,7 @@ class ReachRuleTests(unittest.TestCase):
             "HARBOR_HOST=0.0.0.0\nHARBOR_PORT=1\n"
             f"HARBOR_LIBRARY_DB={self.dir / 'lib.db'}\nHARBOR_ACCOUNTS_DB={self.dir / 'h.db'}\n"
             f"HARBOR_HISTORY_DB={self.dir / 'hi.db'}\nHARBOR_STATE_FILE={self.dir / 'q.json'}\n"
+            f"HARBOR_GAMES_DB={self.dir / 'g.db'}\nHARBOR_VIDEO_DB={self.dir / 'v.db'}\n"
         )
         env.chmod(0o600)
         err = io.StringIO()

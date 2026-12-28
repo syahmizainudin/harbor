@@ -1,6 +1,6 @@
 # Plan: a video series library and player
 
-Status: planned 2026-12-24, from the planned-features Inbox. **Phase 0 done 2026-12-24** (findings below, the user's Windows Chrome included). **Phase 1 built 2026-12-24** in `video-shelf`, **released 2026-12-28 as video-shelf 0.1.0** (public on GitHub). **Phase 2 built 2026-12-28** in harbor (merged, not released). **Phase 3 built 2026-12-28** in both repos (video-shelf 0.2.0 released the same day; harbor's part on a branch): converted copies are MP4 files, not HLS. **Decided 2026-12-24**: the user answered Q1–Q8 (see "Decisions" at the end). Q1–Q4 went with the recommendation. Q5 (metadata) and Q6 (guests) went with the alternative, and the sections below are written for those answers.
+Status: planned 2026-12-24, from the planned-features Inbox. **Phase 0 done 2026-12-24** (findings below, the user's Windows Chrome included). **Phase 1 built 2026-12-24** in `video-shelf`, **released 2026-12-28 as video-shelf 0.1.0** (public on GitHub). **Phase 2 built 2026-12-28** in harbor, **released the same day in harbor 0.4.0**. **Phase 3 built 2026-12-28** in both repos (released the same day in video-shelf 0.2.0 and harbor 0.4.0): converted copies are MP4 files, not HLS. **Decided 2026-12-24**: the user answered Q1–Q8 (see "Decisions" at the end). Q1–Q4 went with the recommendation. Q5 (metadata) and Q6 (guests) went with the alternative, and the sections below are written for those answers.
 
 ## What was asked
 
@@ -225,7 +225,7 @@ Off by default. When it is on, the **server** asks an outside service about a se
 - **Phase 3's audio conversion is now the most useful step after phase 1**, because AC3 tracks are silent even on the user's own computer.
 - **The playability check from point 2 is what makes this work across devices.** The same HEVC file plays directly on the user's Windows Chrome and is "can't play yet" on Linux Chrome. That decision comes from each browser's `isTypeSupported`, never from a fixed list.
 
-### Phase 1: the tool, direct play (`video-shelf` 0.1.0; built 2026-12-24, not released)
+### Phase 1: the tool, direct play (`video-shelf` 0.1.0; built 2026-12-24, released 2026-12-28)
 
 - `Library`:
   - Roots, series, seasons and episodes.
@@ -272,7 +272,7 @@ Off by default. When it is on, the **server** asks an outside service about a se
   - Try it on a few real files: their names, how long pulling the subtitles out of a 1 GB+ MKV takes, and an HEVC episode on the user's own computer (the page's verdicts have only run in Linux Chrome).
   - Then tag 0.1.0, when the user asks. The user has no video files on this computer yet, so the real-file trial waits.
 
-### Phase 2: harbor's Video tab (harbor 0.4.0)
+### Phase 2: harbor's Video tab (harbor 0.4.0; built and released 2026-12-28)
 
 - The module, settings, permissions and migration, audit, `file.kept` indexing, backup, doctor and state keys.
 - Tests:
@@ -301,12 +301,10 @@ Off by default. When it is on, the **server** asks an outside service about a se
   - **Video guests needs `video.watch` as well as `roles.manage`** (no-escalation), and shows server paths only with `video.manage`.
   - **`file.kept` indexing runs in its own thread**, so ffprobe or a running scan never holds up a download worker.
   - **video-shelf changes made for this phase:** sign-in on a 401 inside the frame; `close()` stops a running scan; a single-file scan doesn't reset the scan progress.
-- **Still open:**
-  - Release harbor 0.4.0, when the user asks.
 
 ### Phase 3: remux and audio transcode (`video-shelf` 0.2.0; built and released 2026-12-28)
 
-**Built** in video-shelf 0.2.0, and in harbor on `claude/planned-list-1669a7`.
+**Built** in video-shelf 0.2.0, and in harbor 0.4.0.
 
 - **One finished MP4 instead of HLS** (the user chose this on 2026-12-28). The outline below already let the job finish before playing, and then HLS adds only hls.js (610 KB), playlists and segments. An MP4 plays with Range like any other file.
 - **Measured here** on a generated 24-minute 1080p episode (H.264/AC3 5.1, 1.1 GB): 1 min 45 s to convert the sound (14×), 22 s to repackage. Real files aren't measured yet.
@@ -318,7 +316,6 @@ Off by default. When it is on, the **server** asks an outside service about a se
 - **Still open:**
   - HEVC with AC3 on the user's Windows Chrome. The copy is tagged `hvc1`, but this machine can't play HEVC.
   - Choosing another sound track: only the first one plays or is converted.
-  - Release harbor 0.4.0, which pins video-shelf 0.2.0.
 
 **The outline it was built from:**
 

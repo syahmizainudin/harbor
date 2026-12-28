@@ -196,6 +196,7 @@ class CliTests(Base):
                     ("HARBOR_LIBRARY_DB", self.settings.library_db),
                     ("HARBOR_HISTORY_DB", self.settings.history_db),
                     ("HARBOR_GAMES_DB", self.settings.games_db),
+                    ("HARBOR_VIDEO_DB", self.settings.video_db),
                     ("HARBOR_STATE_FILE", self.settings.state_file),
                     ("HARBOR_PORT", "1"),
                 )
