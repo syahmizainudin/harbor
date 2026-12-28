@@ -1,6 +1,6 @@
 # Plan: a video series library and player
 
-Status: planned 2026-12-24, from the planned-features Inbox. **Phase 0 done 2026-12-24** (findings below, the user's Windows Chrome included). **Phase 1 built 2026-12-24** in `video-shelf`, **released 2026-12-28 as video-shelf 0.1.0** (public on GitHub). **Phase 2 built 2026-12-28** in harbor (merged, not released). **Phase 3 built 2026-12-28** on branches in both repos (video-shelf 0.2.0, not tagged): converted copies are MP4 files, not HLS. **Decided 2026-12-24**: the user answered Q1–Q8 (see "Decisions" at the end). Q1–Q4 went with the recommendation. Q5 (metadata) and Q6 (guests) went with the alternative, and the sections below are written for those answers.
+Status: planned 2026-12-24, from the planned-features Inbox. **Phase 0 done 2026-12-24** (findings below, the user's Windows Chrome included). **Phase 1 built 2026-12-24** in `video-shelf`, **released 2026-12-28 as video-shelf 0.1.0** (public on GitHub). **Phase 2 built 2026-12-28** in harbor (merged, not released). **Phase 3 built 2026-12-28** in both repos (video-shelf 0.2.0 released the same day; harbor's part on a branch): converted copies are MP4 files, not HLS. **Decided 2026-12-24**: the user answered Q1–Q8 (see "Decisions" at the end). Q1–Q4 went with the recommendation. Q5 (metadata) and Q6 (guests) went with the alternative, and the sections below are written for those answers.
 
 ## What was asked
 
@@ -304,9 +304,9 @@ Off by default. When it is on, the **server** asks an outside service about a se
 - **Still open:**
   - Release harbor 0.4.0, when the user asks.
 
-### Phase 3: remux and audio transcode (`video-shelf` 0.2.0; built 2026-12-28, not released)
+### Phase 3: remux and audio transcode (`video-shelf` 0.2.0; built and released 2026-12-28)
 
-**Built** on `video-phase3-convert` in video-shelf and `claude/planned-list-1669a7` in harbor.
+**Built** in video-shelf 0.2.0, and in harbor on `claude/planned-list-1669a7`.
 
 - **One finished MP4 instead of HLS** (the user chose this on 2026-12-28). The outline below already let the job finish before playing, and then HLS adds only hls.js (610 KB), playlists and segments. An MP4 plays with Range like any other file.
 - **Measured here** on a generated 24-minute 1080p episode (H.264/AC3 5.1, 1.1 GB): 1 min 45 s to convert the sound (14×), 22 s to repackage. Real files aren't measured yet.
@@ -318,7 +318,7 @@ Off by default. When it is on, the **server** asks an outside service about a se
 - **Still open:**
   - HEVC with AC3 on the user's Windows Chrome. The copy is tagged `hvc1`, but this machine can't play HEVC.
   - Choosing another sound track: only the first one plays or is converted.
-  - Release video-shelf 0.2.0, then harbor 0.4.0, which pins it (harbor's CI can't pass before that tag exists).
+  - Release harbor 0.4.0, which pins video-shelf 0.2.0.
 
 **The outline it was built from:**
 
