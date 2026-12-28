@@ -364,10 +364,8 @@ def cmd_ui(args) -> int:
         )
     print(f"harbor console: {url}  (Ctrl+C to stop; running jobs are cancelled, originals kept)", flush=True)
     if settings.source:
-        print(
-            f"settings from {settings.source}{' (includes an API key)' if settings.api_key else ''}",
-            flush=True,
-        )
+        secret = settings.api_key or settings.video_tmdb_key
+        print(f"settings from {settings.source}{' (includes an API key)' if secret else ''}", flush=True)
 
     def stop(*_):
         raise KeyboardInterrupt

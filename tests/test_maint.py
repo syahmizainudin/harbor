@@ -158,6 +158,16 @@ class DoctorTests(Base):
         found = {m.split(" ")[0]: level for level, m in maint.doctor(self.settings) if m.startswith("ff")}
         self.assertEqual(found, {"ffprobe": maint.FAIL, "ffmpeg": maint.WARN})
 
+    def test_video_lookup(self):
+        self.settings.video = True
+        self.settings.video_lookup = "both"
+        found = {m: level for level, m in maint.doctor(self.settings) if "TMDB" in m}
+        self.assertEqual(list(found.values()), [maint.WARN])
+        self.settings.video_tmdb_key = "tok-secret"
+        text = "\n".join(m for _, m in maint.doctor(self.settings))
+        self.assertIn("HARBOR_VIDEO_TMDB_KEY is set", text)
+        self.assertNotIn("tok-secret", text)
+
     def test_pins_come_from_the_checkout(self):
         pins = maint._pins()
         self.assertEqual(set(pins), {"cbz-webp", "dl-queue", "cbz-shelf", "rpgm-shelf", "video-shelf"})

@@ -207,7 +207,7 @@ def doctor(settings: Settings) -> list[tuple[str, str]]:
     if settings.source:
         add((OK, f"settings from {settings.source}"))
         note = _mode_note(Path(settings.source))
-        if note and settings.api_key:
+        if note and (settings.api_key or settings.video_tmdb_key):
             add((WARN, f"{note}: it holds the API key"))
         elif note:
             add((WARN, note))
@@ -249,6 +249,13 @@ def doctor(settings: Settings) -> list[tuple[str, str]]:
         add((FAIL, f"the installed dependencies lack {m}"))
     if settings.video:
         out.extend(_video_programs(settings))
+        if settings.video_lookup != "off":
+            add((OK, f"Video looks series up online ({settings.video_lookup}): their titles are sent"))
+        if settings.video_lookup in ("tmdb", "both"):
+            if settings.video_tmdb_key:
+                add((OK, "HARBOR_VIDEO_TMDB_KEY is set"))
+            else:
+                add((WARN, "HARBOR_VIDEO_TMDB_KEY is not set: TMDB isn't asked"))
 
     files = data_files(settings, extras)
     expected = {"accounts": len(A.MIGRATIONS)}

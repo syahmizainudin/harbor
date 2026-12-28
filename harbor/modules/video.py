@@ -45,7 +45,8 @@ def default_video_db() -> Path:
 
 
 def default_video_data() -> Path:
-    """Thumbnails, subtitles and their fonts, and converted copies: made again when lost."""
+    """Thumbnails, subtitles and their fonts, converted copies, posters looked up: made or fetched
+    again when lost."""
     from ..app import xdg_path
 
     return xdg_path("XDG_CACHE_HOME", "harbor", "video")
@@ -91,6 +92,8 @@ def _open(core):
         # that can't decode them, so Video never guesses.
         raise StartError(f"harbor: Video needs ffprobe: {missing[0]}", "harbor: or set HARBOR_VIDEO=false")
     core.notes.extend(missing)
+    if s.video_lookup in ("tmdb", "both") and not s.video_tmdb_key:  # the Settings tab can turn it on
+        core.notes.append("Video: TMDB isn't asked without HARBOR_VIDEO_TMDB_KEY in .env")
     try:
         library = Library(
             _databases(s)["video"],
@@ -100,6 +103,8 @@ def _open(core):
             streams=s.video_streams,
             guest_streams=s.video_guest_streams,
             cache_bytes=s.video_cache * GB,
+            lookup=s.video_lookup,
+            tmdb_key=s.video_tmdb_key,
         )
     except (OSError, sqlite3.Error) as e:
         raise StartError(f"harbor: cannot open the video database: {e}") from e
@@ -130,7 +135,7 @@ def video_user():
 
 
 class AuditedVideoAPI:
-    """video-shelf's VideoAPI, recording folder changes in the audit log."""
+    """video-shelf's VideoAPI, recording folder changes and online matches in the audit log."""
 
     EVENTS: ClassVar[dict[str, str]] = {
         "add-root": "video folder added",
@@ -149,6 +154,18 @@ class AuditedVideoAPI:
     def post(self, action: str, body: dict):
         from cbzwebp.web import current_user
 
+        if action in ("lookup-set", "lookup-clear"):
+            status, result = self.inner.post(action, body)
+            if status == 200:
+                title = next(
+                    (s["title"] for s in self.library.series_list() if s["id"] == int(body["id"])), ""
+                )
+                if action == "lookup-set":
+                    detail = f"{body['provider']} {body['ref']}: {result['title']}"
+                    self.accounts.audit("video match set", title, detail, actor=current_user())
+                else:
+                    self.accounts.audit("video match cleared", title, "", actor=current_user())
+            return status, result
         event = self.EVENTS.get(action)
         if event is None:
             return self.inner.post(action, body)
@@ -189,6 +206,8 @@ def _pages() -> dict[str, bytes]:
 def _start(core, library) -> None:
     if core.settings.video_scan and library.root_ids():
         threading.Thread(target=library.scan, name="video-scan", daemon=True).start()
+    else:
+        library.lookup.kick()  # the online lookup; after a scan it starts by itself
 
 
 def _stop(core, library) -> None:
@@ -259,6 +278,11 @@ EDITABLE = {
     ),
     "video_guest_streams": ("Video", "Of those, the most for signed-out visitors (0: none)", "now"),
     "video_cache": ("Video", "Space for converted files, in GB", "now"),
+    "video_lookup": (
+        "Video",
+        "Look series up online: off, anilist, tmdb or both (sends their titles)",
+        "restart",
+    ),
 }
 
 
@@ -276,6 +300,8 @@ def _module():
             "video_streams",
             "video_guest_streams",
             "video_cache",
+            "video_lookup",
+            "video_tmdb_key",
             "video_ffmpeg",
             "video_ffprobe",
         ),
@@ -283,7 +309,7 @@ def _module():
         schema=_schema,
         permissions=(
             ("video.watch", "Watch videos (own progress)"),
-            ("video.manage", "Manage video folders and scans"),
+            ("video.manage", "Manage video folders, scans and online matches"),
         ),
         # By role name, the first time Video loads: the two default roles that read the library.
         grants={"Member": ("video.watch",), "Reader": ("video.watch",)},

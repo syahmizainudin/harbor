@@ -129,6 +129,9 @@ class Settings:
     video_streams: int = 1  # most files converted at once; 0 = never convert
     video_guest_streams: int = 1  # of those, the most for signed-out visitors alone; 0 = none
     video_cache: int = 20  # GB the converted copies may take
+    # Series details looked up online: "off", "anilist", "tmdb" or "both". Sends the series' titles.
+    video_lookup: str = "off"
+    video_tmdb_key: str = field(default="", repr=False)  # TMDB's API Read Access Token; .env only
     video_ffmpeg: str = "ffmpeg"  # thumbnails, subtitles and converted copies
     video_ffprobe: str = "ffprobe"  # reads each file's codecs: required
     # Modules from other packages, comma-separated "package.module" or "package.module:ATTR". They
@@ -246,6 +249,26 @@ def _text(v: str, name: str) -> str:
     return v
 
 
+LOOKUPS = ("off", "anilist", "tmdb", "both")
+
+
+def _lookup(v: str, name: str) -> str:
+    v = v.strip().lower()
+    if v not in LOOKUPS:
+        raise ConfigError(f"{name} must be one of {', '.join(LOOKUPS)}, got {v!r}")
+    return v
+
+
+def _tmdb_key(v: str, name: str) -> str:
+    """Never repeats the value: it is secret."""
+    v = v.strip()
+    if re.fullmatch(r"[0-9a-fA-F]{32}", v):
+        raise ConfigError(f"{name} holds TMDB's API key; it needs the longer API Read Access Token")
+    if v and not re.fullmatch(r"[\x21-\x7e]+", v):
+        raise ConfigError(f"{name} has a space or a character a token can't have")
+    return v
+
+
 _MODULE_ENTRY = re.compile(r"^[A-Za-z_][\w]*(\.[A-Za-z_][\w]*)*(:[A-Za-z_][\w]*)?$")
 
 
@@ -315,6 +338,8 @@ VARS = {
     "video_streams": ("HARBOR_VIDEO_STREAMS", _int(0, 16)),
     "video_guest_streams": ("HARBOR_VIDEO_GUEST_STREAMS", _int(0, 16)),
     "video_cache": ("HARBOR_VIDEO_CACHE", _int(1, 100000)),
+    "video_lookup": ("HARBOR_VIDEO_LOOKUP", _lookup),
+    "video_tmdb_key": ("HARBOR_VIDEO_TMDB_KEY", _tmdb_key),
     "video_ffmpeg": ("HARBOR_VIDEO_FFMPEG", _text),
     "video_ffprobe": ("HARBOR_VIDEO_FFPROBE", _text),
 }

@@ -213,6 +213,36 @@ class VideoTabTests(HttpBase):
         self.assertEqual(folders, [{"id": root["id"], "name": "Series", "guests": True}])  # no path
         self.assertEqual(self.req("Kim", "POST", "/api/admin/video-guests", hide)[0], 200)
 
+    def test_online_lookup_for_managers_only(self):
+        self.add_folder()
+        sid = self.video.series_list()[0]["id"]
+        found = {
+            "provider": "tmdb", "ref": "7", "names": ["Show"], "title": "Show", "original": "Die Show",
+            "year": 2015, "plot": "P", "genres": [], "picture": "", "format": "TV", "episodes": 2,
+            "url": "https://www.themoviedb.org/tv/7",
+        }  # fmt: skip
+        look = self.video.lookup  # never the real services
+        look.on = ("tmdb",)
+        look.services.search = lambda provider, title: [found]
+        look.services.details = lambda *a: (found, {})
+        pick = {"id": sid, "provider": "tmdb", "ref": "7"}
+        for action in ("lookup-search", "lookup-set", "lookup-clear", "lookup-refresh"):
+            self.assertEqual(self.req("Mo", "POST", f"/api/video/{action}", pick)[0], 403, action)
+            self.assertEqual(self.guest("POST", f"/api/video/{action}", pick)[0], 401, action)
+        for who in (lambda *a: self.req("Mo", *a), self.guest):
+            self.assertIsNone(who("GET", "/api/state")[1]["video_lookup"])
+        self.assertEqual(
+            self.req("Ann", "POST", "/api/video/lookup-search", pick)[1]["results"][0]["ref"], "7"
+        )
+        self.assertEqual(self.req("Ann", "POST", "/api/video/lookup-set", pick)[0], 200)
+        d = self.guest("GET", f"/api/video/show?id={sid}")[1]
+        self.assertEqual((d["title"], d["original"], d["plot"]), ("Show", "Die Show", "P"))
+        self.assertNotIn("lookup", d)
+        self.assertEqual(self.req("Ann", "POST", "/api/video/lookup-clear", {"id": sid})[0], 200)
+        [log] = self.acc.audit_log(10, 0, "video match set")["items"]
+        self.assertEqual((log["target"], log["detail"]), ("Show", "tmdb 7: Show"))
+        self.assertEqual(len(self.acc.audit_log(10, 0, "video match cleared")["items"]), 1)
+
     def test_reader_tokens_get_no_video(self):
         self.add_folder()
         _, token = self.acc.create_token(self.acc.get("Rea")["id"], "reader", scope="reader")
@@ -270,6 +300,25 @@ class ModuleTests(unittest.TestCase):
         self.addCleanup(lib.close)
         self.assertEqual(len(core.notes), 1)
         self.assertIn("ffmpeg not found", core.notes[0])
+
+    def test_lookup_settings(self):
+        fake = self.dir / "ffprobe"
+        fake.write_text("#!/bin/sh\n")
+        fake.chmod(0o755)
+        programs = {"video_ffprobe": str(fake), "video_ffmpeg": str(fake)}
+        for mode, key, on, notes in (
+            ("off", "tok-secret", (), 0),
+            ("both", "tok-secret", ("anilist", "tmdb"), 0),
+            ("both", "", ("anilist",), 1),
+            ("tmdb", "", (), 1),
+        ):
+            s = self.settings(video_lookup=mode, video_tmdb_key=key, **programs)
+            core = Core(s, Events(), None)
+            with mock.patch("harbor.modules.video.default_video_data", return_value=self.dir / "data"):
+                lib = V.MODULE.open(core)
+            self.assertEqual((lib.lookup.on, len(core.notes)), (on, notes), mode)
+            self.assertNotIn("tok-secret", repr(s) + repr(core.notes) + json.dumps(lib.lookup.state()))
+            lib.close()
 
     @unittest.skipUnless(shutil.which("ffprobe"), "needs ffprobe")
     def test_converting_limits_at_start_and_live(self):

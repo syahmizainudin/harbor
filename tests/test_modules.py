@@ -215,6 +215,7 @@ class ModuleTests(unittest.TestCase):
                 "video_streams",
                 "video_guest_streams",
                 "video_cache",
+                "video_lookup",
             ],
         )
         self.assertEqual(list(livesettings.READ_ONLY), ["watch_delete_original"])

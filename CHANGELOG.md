@@ -2,6 +2,13 @@
 
 Each release has a `## <version>` section. The release pipeline publishes that section as the GitHub release notes, and refuses to release a version without one.
 
+## Unreleased
+
+- **Video: series details looked up online**, off by default. `HARBOR_VIDEO_LOOKUP` (`anilist`, `tmdb` or `both`; also on the Settings tab, from the next start) fills in plots, genres, years, posters and, from TMDB, episode titles, below what your own files say. Harbor sends the series' titles to them and nothing else. TMDB needs your own API Read Access Token in `HARBOR_VIDEO_TMDB_KEY`, which stays in `.env`.
+- Someone with `video.manage` picks the match when it isn't clear, or turns the lookup off for a series. Both are in the audit log (`video match set`, `video match cleared`).
+- `harbor doctor` says whether the lookup is on and whether the token is set, never the token.
+- Needs the next video-shelf release; not pinned yet.
+
 ## 0.5.0
 
 Pins video-shelf 0.3.0. cbz-webp 0.5.1, dl-queue 0.6.2, cbz-shelf 0.6.0 and rpgm-shelf 0.5.0 are unchanged.

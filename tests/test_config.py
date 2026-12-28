@@ -163,6 +163,21 @@ class LoadSettingsTests(unittest.TestCase):
         with self.assertRaisesRegex(ConfigError, "HARBOR_METHOD"):
             load_settings(environ={})
 
+    def test_video_lookup(self):
+        self.assertEqual(load_settings(environ={}).video_lookup, "off")
+        self.write("HARBOR_VIDEO_LOOKUP=Both\nHARBOR_VIDEO_TMDB_KEY=tok-secret\n")
+        s = load_settings(environ={})
+        self.assertEqual((s.video_lookup, s.video_tmdb_key), ("both", "tok-secret"))
+        self.assertNotIn("tok-secret", repr(s) + str(s.page_defaults()) + str(s.explicit))
+        for bad in ("0123456789abcdef" * 2, "two words"):  # the short API key, a paste gone wrong
+            self.write(f"HARBOR_VIDEO_TMDB_KEY={bad}\n")
+            with self.assertRaisesRegex(ConfigError, "HARBOR_VIDEO_TMDB_KEY") as e:
+                load_settings(environ={})
+            self.assertNotIn(bad, str(e.exception))
+        self.write("HARBOR_VIDEO_LOOKUP=imdb\n")
+        with self.assertRaisesRegex(ConfigError, "off, anilist, tmdb, both"):
+            load_settings(environ={})
+
     def test_key_not_in_repr_or_page_defaults(self):
         self.write("HARBOR_API_KEY=super-secret\n")
         s = load_settings(environ={})
