@@ -344,6 +344,8 @@ Off by default. When it is on, the **server** asks an outside service about a se
 - **Fonts** are taken out of the MKV once, by number, checked and stored by content hash.
 - **Full screen** needs the player's own button while a styled track is on: the browser's shows the video element without the drawing.
 - **Checked in Linux Chrome 149** with generated clips, by looking for the subtitle's own pixels: attached font, missing font, an `.ass` file next to the video, seeking while paused, full screen, the plain-text fallback, and in harbor's tab for an admin and a signed-out visitor.
+- Also checked over a converted copy (AC3 sound) and over the file played without sound.
+- **When harbor pins the release:** run its tests on it, and add an HTTP test for guests: `asset` answers 200, `fonts` of a hidden folder 404.
 - **Still open:** real files (many fonts, heavy effects), Windows Chrome, Firefox and Safari.
 
 ### Later
