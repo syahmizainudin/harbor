@@ -339,7 +339,7 @@ Off by default. When it is on, the **server** asks an outside service about a se
 
 **Styled subtitles built 2026-12-28**, in video-shelf 0.3.0, and in harbor 0.5.0 (guest rule, pin and docs). 
 
-**The lookup built 2026-12-28**, on local `series-lookup` branches of video-shelf and harbor, not released. Checked only against a stand-in server written from the services' documentation (`tests/standin.py` there). **No request has been sent to AniList or TMDB.**
+**The lookup built 2026-12-28**, on local `series-lookup` branches of video-shelf and harbor, not released. Tests use a stand-in server written from the services' documentation (`tests/standin.py` there). AniList was then tried by hand with 17 requests for well-known titles; **TMDB has not been tried.**
 
 - **Where it differs from "Looking series up online" above:**
   - **A series is never renamed.** The online title shows only as the original title and to managers.
@@ -350,8 +350,9 @@ Off by default. When it is on, the **server** asks an outside service about a se
   - The token must be TMDB's API Read Access Token; the shorter API key is refused with a message.
 - **`both`:** files that look like anime (`[Group]` names, Japanese as the first sound track) are searched for on AniList first, the rest on TMDB first. If nothing there is close, the other one is asked too, so some titles go to both. A near miss stops and waits for a manager.
 - **Before a release:**
-  - The user decides whether AniList's rule against "competing, non-complementary" list or tracker services is a problem: video-shelf keeps watched marks, for your own files.
-  - A try with the real services, with the user's OK and their own TMDB token: the AniList picture host is an assumption (`*.anilist.co`), and so is how good the matching is on real names.
+  - A try with TMDB, by the user with their own token (TMDB's terms restrict use with AI).
+- **AniList stays** (the user, 2026-12-28), knowing its rule against "competing, non-complementary" list or tracker services: video-shelf plays your own files, and its watched marks are for those.
+- **What the try with AniList showed:** the answers, the picture host (`s4.anilist.co`) and the text clean-up were as built. Two matching mistakes, fixed: a remake's name has its year in it (`Fruits Basket (2019)`), which made the 2001 series look like the only match; and an alternative name can belong to another series (`Demon Slayer` on Onigiri), so it's now only a suggestion.
 
 
 - **Licences, not just MIT as planned:** JASSUB's WebAssembly includes FriBidi (LGPL-2.1-or-later) and others. The user chose on 2026-12-28 to ship it with the notices and source links (`videoshelf/ass/THIRD_PARTY.txt`). Its `rvfc-polyfill` dependency is GPL-3.0 and is left out, and so is its Google Fonts lookup.
