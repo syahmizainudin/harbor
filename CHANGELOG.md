@@ -2,6 +2,10 @@
 
 Each release has a `## <version>` section. The release pipeline publishes that section as the GitHub release notes, and refuses to release a version without one.
 
+## Unreleased
+
+- **Video: ASS subtitles keep their styles** (fonts attached to the video, colours, positions, effects), for signed-out visitors too. Needs the next video-shelf release; not pinned yet.
+
 ## 0.4.0
 
 Pins video-shelf 0.2.0 (new). cbz-webp 0.5.1, dl-queue 0.6.2, cbz-shelf 0.6.0 and rpgm-shelf 0.5.0 are unchanged.

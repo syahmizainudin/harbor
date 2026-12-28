@@ -220,7 +220,10 @@ class VideoTabTests(HttpBase):
 
 class GuestRuleTests(unittest.TestCase):
     def test_only_named_video_actions(self):
-        for action in ("series", "show", "episode", "stream", "converted", "thumb", "poster", "subs"):
+        for action in (
+            *("series", "show", "episode", "stream", "converted", "thumb", "poster", "subs"),
+            *("fonts", "font", "asset"),
+        ):
             self.assertTrue(guest_may("GET", f"/api/video/{action}"), action)
         for action in ("roots", "anything-new", "series/x"):
             self.assertFalse(guest_may("GET", f"/api/video/{action}"), action)

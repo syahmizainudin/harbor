@@ -59,7 +59,7 @@ So the ladder is **direct play, then remux, then audio transcode, then full tran
 **Subtitles:**
 
 - `.srt`/`.vtt` next to the file become WebVTT in Python, which is a few lines.
-- `.ass`/`.ssa` (common for anime) become WebVTT in phase 1, which loses their styling. The user's files use ASS (Q7), so styled ASS is its own phase (phase 5), with JASSUB (libass built for WebAssembly, MIT, bundled with its fonts, no CDN). Fonts attached to the MKV are pulled out with ffmpeg and served beside the subtitles.
+- `.ass`/`.ssa` (common for anime) become WebVTT in phase 1, which loses their styling. The user's files use ASS (Q7), so styled ASS is its own phase (phase 5), with JASSUB (libass built for WebAssembly, several licences including LGPL-2.1, see phase 5; bundled, no CDN). Fonts attached to the MKV are pulled out with ffmpeg and served beside the subtitles.
 - Subtitles embedded as text are pulled out with ffmpeg.
 - Image subtitles (PGS, VobSub), which the user's files have (Q7), can only be burned into the picture. That is a full transcode, so they come with phase 4. Until then, the player lists the track as "needs conversion".
 
@@ -336,6 +336,15 @@ Off by default. When it is on, the **server** asks an outside service about a se
 
 - The opt-in lookup (AniList, TMDB), matching, and the manager's match picker.
 - Styled ASS through JASSUB, with the MKV's attached fonts.
+
+**Styled subtitles built 2026-12-28**, in video-shelf (`styled-subtitles` branch, not released) and harbor (guest rule and docs). The lookup is not started.
+
+- **Licences, not just MIT as planned:** JASSUB's WebAssembly includes FriBidi (LGPL-2.1-or-later) and others. The user chose on 2026-12-28 to ship it with the notices and source links (`videoshelf/ass/THIRD_PARTY.txt`). Its `rvfc-polyfill` dependency is GPL-3.0 and is left out, and so is its Google Fonts lookup.
+- **Size:** about 2.3 MB in the package, loaded only when a styled track is chosen; `app.js` grew from 78 to 94 KB.
+- **Fonts** are taken out of the MKV once, by number, checked and stored by content hash.
+- **Full screen** needs the player's own button while a styled track is on: the browser's shows the video element without the drawing.
+- **Checked in Linux Chrome 149** with generated clips, by looking for the subtitle's own pixels: attached font, missing font, an `.ass` file next to the video, seeking while paused, full screen, the plain-text fallback, and in harbor's tab for an admin and a signed-out visitor.
+- **Still open:** real files (many fonts, heavy effects), Windows Chrome, Firefox and Safari.
 
 ### Later
 

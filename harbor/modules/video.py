@@ -45,7 +45,7 @@ def default_video_db() -> Path:
 
 
 def default_video_data() -> Path:
-    """Thumbnails, subtitles converted to WebVTT and converted copies: made again when lost."""
+    """Thumbnails, subtitles and their fonts, and converted copies: made again when lost."""
     from ..app import xdg_path
 
     return xdg_path("XDG_CACHE_HOME", "harbor", "video")

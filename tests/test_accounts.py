@@ -196,7 +196,10 @@ class GuestSetTests(unittest.TestCase):
         self.assertEqual(GUEST_PERMS, frozenset({"library.read", "video.watch"}))
         for path in ("/", "/library", "/video", "/api/state", "/api/library/books"):
             self.assertTrue(guest_may("GET", path), path)
-        for action in ("series", "show", "episode", "stream", "converted", "thumb", "poster", "subs"):
+        for action in (
+            *("series", "show", "episode", "stream", "converted", "thumb", "poster", "subs"),
+            *("fonts", "font", "asset"),
+        ):
             self.assertTrue(guest_may("GET", f"/api/video/{action}"), action)
         self.assertTrue(guest_may("POST", "/api/video/progress"))  # answered, not saved
         self.assertTrue(guest_may("POST", "/api/video/convert"))  # within HARBOR_VIDEO_GUEST_STREAMS
