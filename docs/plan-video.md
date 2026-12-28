@@ -1,6 +1,6 @@
 # Plan: a video series library and player
 
-Status: planned 2026-12-24, from the planned-features Inbox. **Phase 0 done 2026-12-24** (findings below, the user's Windows Chrome included). **Phase 1 built 2026-12-24** in `video-shelf`, **released 2026-12-28 as video-shelf 0.1.0** (public on GitHub). **Phase 2 built 2026-12-28** in harbor, **released the same day in harbor 0.4.0**. **Phase 3 built 2026-12-28** in both repos (released the same day in video-shelf 0.2.0 and harbor 0.4.0): converted copies are MP4 files, not HLS. **Decided 2026-12-24**: the user answered Q1–Q8 (see "Decisions" at the end). Q1–Q4 went with the recommendation. Q5 (metadata) and Q6 (guests) went with the alternative, and the sections below are written for those answers.
+Status: planned 2026-12-24, from the planned-features Inbox. **Phase 0 done 2026-12-24** (findings below, the user's Windows Chrome included). **Phase 1 built 2026-12-24** in `video-shelf`, **released 2026-12-28 as video-shelf 0.1.0** (public on GitHub). **Phase 2 built 2026-12-28** in harbor, **released the same day in harbor 0.4.0**. **Phase 3 built 2026-12-28** in both repos (released the same day in video-shelf 0.2.0 and harbor 0.4.0): converted copies are MP4 files, not HLS. **Phase 5's styled subtitles built 2026-12-28** in video-shelf 0.3.0; its lookup isn't started. **Decided 2026-12-24**: the user answered Q1–Q8 (see "Decisions" at the end). Q1–Q4 went with the recommendation. Q5 (metadata) and Q6 (guests) went with the alternative, and the sections below are written for those answers.
 
 ## What was asked
 
@@ -332,12 +332,12 @@ Off by default. When it is on, the **server** asks an outside service about a se
 - Not chosen: transcoding live while you watch on this CPU, which stutters and blocks other streams.
 - Revisit the Go sidecar here, if measurements call for it.
 
-### Phase 5: online lookup and styled subtitles (`video-shelf` 0.4.0)
+### Phase 5: online lookup and styled subtitles
 
 - The opt-in lookup (AniList, TMDB), matching, and the manager's match picker.
 - Styled ASS through JASSUB, with the MKV's attached fonts.
 
-**Styled subtitles built 2026-12-28**, in video-shelf (`styled-subtitles` branch, not released) and harbor (guest rule and docs). The lookup is not started.
+**Styled subtitles built 2026-12-28**, in video-shelf 0.3.0, and in harbor (guest rule, pin and docs; not in a harbor release yet). The lookup is not started.
 
 - **Licences, not just MIT as planned:** JASSUB's WebAssembly includes FriBidi (LGPL-2.1-or-later) and others. The user chose on 2026-12-28 to ship it with the notices and source links (`videoshelf/ass/THIRD_PARTY.txt`). Its `rvfc-polyfill` dependency is GPL-3.0 and is left out, and so is its Google Fonts lookup.
 - **Size:** about 2.3 MB in the package, loaded only when a styled track is chosen; `app.js` grew from 78 to 94 KB.
@@ -345,7 +345,6 @@ Off by default. When it is on, the **server** asks an outside service about a se
 - **Full screen** needs the player's own button while a styled track is on: the browser's shows the video element without the drawing.
 - **Checked in Linux Chrome 149** with generated clips, by looking for the subtitle's own pixels: attached font, missing font, an `.ass` file next to the video, seeking while paused, full screen, the plain-text fallback, and in harbor's tab for an admin and a signed-out visitor.
 - Also checked over a converted copy (AC3 sound) and over the file played without sound.
-- **When harbor pins the release:** run its tests on it, and add an HTTP test for guests: `asset` answers 200, `fonts` of a hidden folder 404.
 - **Still open:** real files (many fonts, heavy effects), Windows Chrome, Firefox and Safari.
 
 ### Later

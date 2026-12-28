@@ -112,6 +112,12 @@ class VideoTabTests(HttpBase):
             self.guest("POST", "/api/video/progress", {"id": eid, "position": 60})[1]["saved"], False
         )
         self.assertEqual(self.video._q("SELECT count(*) FROM progress")[0][0], 0)
+        # What styled subtitles are drawn with, and the video's own fonts (stood in for:
+        # these files aren't real videos).
+        self.video.fonts = lambda episode_id, visible=None: ["abc"]
+        for name in ("worker", "glue", "wasm", "font"):
+            self.assertEqual(self.guest("GET", f"/api/video/asset?name={name}")[0], 200, name)
+        self.assertEqual(self.guest("GET", f"/api/video/fonts?id={eid}")[:2], (200, {"fonts": ["abc"]}))
         # Favourites, watched marks, folders and the folder list need an account.
         sid = self.video.series_list()[0]["id"]
         self.assertEqual(self.guest("POST", "/api/video/favourite", {"id": sid})[0], 401)
@@ -174,7 +180,7 @@ class VideoTabTests(HttpBase):
         log = self.acc.audit_log(10, 0, "video guests changed")["items"]
         self.assertEqual((log[0]["target"], log[0]["detail"]), (root["path"], "guests no"))
         self.assertEqual(self.guest("GET", "/api/video/series")[1]["series"], [])
-        for action in ("episode", "stream", "thumb", "subs"):
+        for action in ("episode", "stream", "thumb", "subs", "fonts", "font"):
             self.assertEqual(self.guest("GET", f"/api/video/{action}?id={eid}&track=x0")[0], 404, action)
         self.assertEqual(len(self.req("Mo", "GET", "/api/video/series")[1]["series"]), 1)  # signed in: all
         self.assertEqual(
