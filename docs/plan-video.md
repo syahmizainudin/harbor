@@ -1,6 +1,6 @@
 # Plan: a video series library and player
 
-Status: planned 2026-12-24, from the planned-features Inbox. **Phase 0 done 2026-12-24** (findings below, the user's Windows Chrome included). **Phase 1 built 2026-12-24** in `video-shelf` (public on GitHub, not tagged or released). **Phase 2 built 2026-12-28** in harbor (not committed to `main` or released; it pins video-shelf v0.1.0, which isn't tagged yet). **Decided 2026-12-24**: the user answered Q1–Q8 (see "Decisions" at the end). Q1–Q4 went with the recommendation. Q5 (metadata) and Q6 (guests) went with the alternative, and the sections below are written for those answers.
+Status: planned 2026-12-24, from the planned-features Inbox. **Phase 0 done 2026-12-24** (findings below, the user's Windows Chrome included). **Phase 1 built 2026-12-24** in `video-shelf`, **released 2026-12-28 as video-shelf 0.1.0** (public on GitHub). **Phase 2 built 2026-12-28** in harbor (on a branch with a pull request, not merged or released; it pins video-shelf v0.1.0). **Decided 2026-12-24**: the user answered Q1–Q8 (see "Decisions" at the end). Q1–Q4 went with the recommendation. Q5 (metadata) and Q6 (guests) went with the alternative, and the sections below are written for those answers.
 
 ## What was asked
 
@@ -281,7 +281,7 @@ Off by default. When it is on, the **server** asks an outside service about a se
   - The event priority pinned in `test_modules.py`.
 - README, `.env.example`, `AGENTS.md` and `docs/design.md` (its "five pages" become six).
 
-**Built 2026-12-28** on harbor's `claude/harbor-planned-features-c0f7cd` branch, with two more local commits in video-shelf (not pushed).
+**Built 2026-12-28** on harbor's `claude/harbor-planned-features-c0f7cd` branch. The video-shelf changes it needed are part of video-shelf 0.1.0.
 
 - **What it contains:**
   - `harbor/modules/video.py`: the module, `AuditedVideoAPI`, `VideoGuestsAdmin` and the `file.kept` handler.
@@ -302,7 +302,6 @@ Off by default. When it is on, the **server** asks an outside service about a se
   - **`file.kept` indexing runs in its own thread**, so ffprobe or a running scan never holds up a download worker.
   - **video-shelf changes made for this phase:** sign-in on a 401 inside the frame; `close()` stops a running scan; a single-file scan doesn't reset the scan progress.
 - **Still open:**
-  - Push video-shelf and tag v0.1.0 at its current commit (these changes are folded into 0.1.0, which was never tagged), so harbor's pin resolves. Harbor's CI fails until then.
   - Release harbor 0.4.0, when the user asks.
 
 ### Phase 3: remux and audio transcode (`video-shelf` 0.2.0)
