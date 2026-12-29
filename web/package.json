@@ -4,7 +4,8 @@
   "description": "Builds harbor/ui/app.js, the Svelte part of harbor's page. Build-only: harbor never runs Node. See docs/plan-frontend.md.",
   "type": "module",
   "scripts": {
-    "build": "vite build"
+    "build": "vite build",
+    "test": "node --test"
   },
   "devDependencies": {
     "@sveltejs/vite-plugin-svelte": "7.3.3",

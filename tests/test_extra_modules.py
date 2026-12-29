@@ -105,6 +105,7 @@ class LoadTests(ExtraBase):
             "interface": ("MODULE = Module('a', 'A', interface=99)", "module interface 99"),
             "taken": ("MODULE = Module('library', 'L')", "taken"),
             "core path": ("MODULE = Module('admin', 'A')", "taken"),
+            "the page's own tab": ("MODULE = Module('home', 'H')", "taken"),
             "name": ("MODULE = Module('Bad-Name', 'B')", "lowercase"),
             "perms": ("MODULE = Module('a', 'A', permissions=(('convert', 'x'),))", "must start with 'a.'"),
             "grants": ("MODULE = Module('a', 'A', grants={'Member': ('users.manage',)})", "own permissions"),

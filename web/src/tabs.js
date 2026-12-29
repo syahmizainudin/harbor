@@ -2,11 +2,15 @@
 // here), what each user may see, and collapsing. The panes are static too; this shows one at a time.
 import { admin as adm } from "./admin.svelte.js";
 import { convert as cv } from "./convert.svelte.js";
-import { $, store } from "./core.js";
+import { $, store, visit } from "./core.js";
 import { download as dl } from "./download.svelte.js";
+import { home } from "./home.svelte.js";
 import { can, shell } from "./shell.svelte.js";
 
-const startTab = store.get("tab"); // a third-party module's tab is only known after the first state
+// Reloading keeps the open tab; a new visit starts on Home.
+const startTab = visit.get("tab"); // a third-party module's tab is only known after the first state
+
+const FRAMES = { library: "libFrame", games: "gamesFrame", video: "videoFrame" }; // each frames the page at /<tab>
 
 export function showTab(name) {
   for (const t of document.querySelectorAll(".tab")) {
@@ -15,18 +19,29 @@ export function showTab(name) {
     $("pane-" + t.dataset.tab).hidden = !on;
   }
   // The library loads the first time its tab opens, not with every harbor page view.
-  if (name === "library" && !$("libFrame").src) $("libFrame").src = "/library";
-  if (name === "games" && !$("gamesFrame").src) $("gamesFrame").src = "/games";
-  if (name === "video" && !$("videoFrame").src) $("videoFrame").src = "/video";
+  if (FRAMES[name] && !$(FRAMES[name]).src) $(FRAMES[name]).src = "/" + name;
   const frame = $("pane-" + name)?.querySelector("iframe[data-src]"); // a third-party module's tab
   if (frame && !frame.src) frame.src = frame.dataset.src;
   if (name === "admin") adm.wake(); // the audit log and series load again
-  store.set("tab", name);
+  home.active = name === "home";
+  visit.set("tab", name);
+}
+
+// Opens a framed tab at an address of its page ("#series/3"), or as it was left without one.
+export function openAt(name, hash) {
+  if (hash) {
+    const frame = $(FRAMES[name]);
+    // Until the page is there (never opened, still loading, or signed out), it is loaded at the address.
+    if (frame.contentWindow?.location.pathname === "/" + name) frame.contentWindow.location.hash = hash;
+    else frame.src = "/" + name + hash;
+  }
+  showTab(name);
 }
 export const currentTab = () => document.querySelector('.tab[aria-selected="true"]')?.dataset.tab;
 
 const on = () => shell.on;
 const TAB_NEEDS = {
+  home: () => true,
   convert: () => on().convert && can("convert"),
   download: () => on().download && can("download"),
   library: () => on().library && can("library.read"),
@@ -35,6 +50,8 @@ const TAB_NEEDS = {
   admin: () => shell.perms !== null && (can("users.manage") || can("roles.manage") || (on().library && can("library.edit"))
     || (on().download && can("download.lanes")) || can("settings.manage")),
 };
+
+export const mayOpen = tab => TAB_NEEDS[tab]();
 
 // What the user may use, from their permissions and the modules that are on: the tabs, the queue-wide
 // buttons, the "Then" choice and the Admin sections.
@@ -107,7 +124,7 @@ function setNarrow(narrow) {
 // Once, at load: the tab buttons, the remembered tab and sidebar width, and the library reader's messages.
 export function startTabs(onTabClick) {
   for (const t of document.querySelectorAll(".tab")) t.onclick = () => { showTab(t.dataset.tab); onTabClick(t.dataset.tab); };
-  showTab(["download", "library", "games", "video", "admin"].includes(startTab) ? startTab : "convert");
+  showTab(["convert", "download", "library", "games", "video", "admin"].includes(startTab) ? startTab : "home");
   if (startTab === "admin") $("tab-admin").hidden = false;
   $("collapse").onclick = () => setNarrow(!document.body.classList.contains("narrow"));
   setNarrow(store.get("narrow") === "1");

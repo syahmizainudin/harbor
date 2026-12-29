@@ -147,6 +147,7 @@ def load_extra(settings: Settings) -> tuple[Module, ...]:
     taken = {m.name for m in builtin()} | {
         "api",
         "login",
+        "home",
         "admin",
         "account",
         "harbor",

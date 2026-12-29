@@ -44,6 +44,8 @@ jobs:
         working-directory: web
       - run: npm run build
         working-directory: web
+      - run: npm test
+        working-directory: web
       - name: The committed app.js matches the source
         run: |
           git status --porcelain

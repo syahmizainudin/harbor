@@ -52,7 +52,7 @@ class BuiltPageTests(unittest.TestCase):
         static = self.page[: self.page.index("<script>")]
         handler = re.search(r"<[^>]*\son[a-z]+=", static)
         self.assertIsNone(handler, "handlers belong in web/, not in the static page")
-        for mount in ("sideAcctApp", "convertApp", "downloadApp", "adminApp", "dialogsApp"):
+        for mount in ("sideAcctApp", "homeApp", "convertApp", "downloadApp", "adminApp", "dialogsApp"):
             self.assertEqual(self.page.count(f'id="{mount}"'), 1, mount)
         self.assertTrue(self.page.startswith("<!doctype html>"))
         self.assertTrue(self.page.rstrip().endswith("</html>"))

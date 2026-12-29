@@ -8,6 +8,7 @@ import Convert from "./Convert.svelte";
 import { $, store } from "./core.js";
 import { signIn } from "./dialogs.js";
 import Download from "./Download.svelte";
+import Home from "./Home.svelte";
 import Picker from "./Picker.svelte";
 import { refresh, startPolling } from "./poll.js";
 import { loadStored } from "./prefs.js";
@@ -16,6 +17,7 @@ import SignIn from "./SignIn.svelte";
 import { startTabs } from "./tabs.js";
 
 mount(SideAccount, { target: $("sideAcctApp") });
+mount(Home, { target: $("homeApp") });
 mount(Convert, { target: $("convertApp") });
 mount(Download, { target: $("downloadApp") });
 mount(Admin, { target: $("adminApp") });
@@ -24,6 +26,6 @@ flushSync(); // bind:this and the dialogs' open() are set before anything below 
 
 loadStored();
 admin.tab = store.get("adminTab", "");
-startTabs(tab => { if (tab === "convert" || tab === "download") refresh(); });
+startTabs(tab => { if (tab === "home" || tab === "convert" || tab === "download") refresh(); });
 if (new URLSearchParams(location.search).has("signin")) signIn.open();
 startPolling();

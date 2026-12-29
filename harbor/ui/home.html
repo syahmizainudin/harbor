@@ -1,0 +1,38 @@
+<!-- The Home tab: what to continue, what's new, running and finished jobs (docs/plan-home.md). All of it is
+     web/src/Home.svelte, built into ui/app.js and mounted at #homeApp. harbor/page.py joins this file into
+     harbor/ui/shell.html; see the notes there. -->
+<!-- @style -->
+<style>
+  .h-row { display: flex; gap: 14px; overflow-x: auto; padding-bottom: 6px; }
+  /* Short rows share a line; a long one takes its own and scrolls. */
+  .h-groups { display: flex; flex-wrap: wrap; gap: 16px 32px; }
+  .h-groups > div { min-width: 0; max-width: 100%; }
+  .h-sub { font-weight: 600; font-size: 12px; color: var(--muted); margin: 0 0 6px; }
+  .h-card { flex: 0 0 104px; min-width: 0; border: none; background: none; padding: 0; text-align: left; border-radius: 10px; }
+  .h-card.wide { flex-basis: 277px; }
+  .h-card.game { flex-basis: 208px; }
+  .h-card:hover { filter: none; }
+  .h-card:hover .h-t { color: var(--accent); }
+  .h-pic { position: relative; display: grid; place-items: center; aspect-ratio: 2 / 3; border-radius: 10px; overflow: hidden;
+           background: var(--chip); color: var(--muted); font-size: 28px; font-weight: 700; }
+  .wide .h-pic { aspect-ratio: 16 / 9; }
+  .game .h-pic { aspect-ratio: 4 / 3; }
+  .h-pic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .h-pic .prog { position: absolute; left: 0; right: 0; bottom: 0; width: auto; height: 4px; margin: 0; border-radius: 0; }
+  .h-t, .h-s { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .h-t { font-weight: 600; margin-top: 6px; }
+  .h-jobs { list-style: none; margin: 0; padding: 0; }
+  .h-jobs li { display: flex; flex-wrap: wrap; gap: 2px 12px; align-items: baseline; padding: 7px 0; border-top: 1px solid var(--line); }
+  .h-jobs li:first-child { border-top: none; }
+  .h-jobs .state { flex: 0 0 76px; }
+  .h-jobs .h-name { flex: 1 1 240px; min-width: 0; overflow-wrap: anywhere; }
+  .h-jobs .note { overflow-wrap: anywhere; }
+  .h-jobs .h-name .note { display: block; }
+</style>
+<!-- @tab -->
+    <button class="tab" role="tab" id="tab-home" aria-controls="pane-home" data-tab="home" title="Home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5M5.5 9.5V20h13V9.5M10 20v-6h4v6"/></svg><span class="txt">Home</span></button>
+<!-- @pane -->
+  <!-- ===================== Home ===================== -->
+  <div id="pane-home" role="tabpanel" aria-labelledby="tab-home" hidden><div class="pane-inner">
+    <div id="homeApp"></div>
+  </div></div>

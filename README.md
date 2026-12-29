@@ -8,6 +8,7 @@ Harbor puts three tools on one local web page:
 
 - **Convert** ([cbz-webp](https://github.com/syahmizainudin/cbz-webp)) recompresses the images inside `.zip` and `.cbz` archives to WebP and saves them as `.cbz`.
 - **Download** ([dl-queue](https://github.com/syahmizainudin/dl-queue)) downloads files from direct URLs, optionally with an API key.
+- **Home** shows what you were reading, watching and playing, what is running, what was added lately and what finished.
 - **Library** ([cbz-shelf](https://github.com/syahmizainudin/cbz-shelf)) scans your folders of comics and EPUB books into a searchable library with editable metadata, and has a comic reader and a text reader.
 
 Downloaded archives can go straight into the Convert queue. A converted file that lands in a library folder joins the library right away. So a list of URLs becomes compressed `.cbz` books, ready to read.
@@ -43,7 +44,7 @@ harbor user add YOUR-NAME --admin     # asks for a password (8 or more character
 
 `harbor user add` takes `--role NAME` (default Member). The last admin who can sign in can't be disabled, removed or given another role. Each user has their own reading progress, Continue reading, favourites and reader settings in the Library tab. Book and series details are shared. Reading progress from before accounts existed goes to the first admin when harbor starts.
 
-- **Signing in:** a signed-out visit shows the Library tab and a **Sign in** button. A session lasts `HARBOR_SESSION_DAYS` (30) days after it was last used. After 5 wrong passwords for a name, that name is locked for 15 minutes.
+- **Signing in:** a signed-out visit shows Home (what was added lately), the Library tab, the Video tab when it is on, and a **Sign in** button. A session lasts `HARBOR_SESSION_DAYS` (30) days after it was last used. After 5 wrong passwords for a name, that name is locked for 15 minutes.
 - **Signing in** happens in a dialog over the page (**Sign in**, bottom of the sidebar). Signing out takes you back to the home page as a guest.
 - **Your account** (bottom of the sidebar), in sub-tabs: **Password** (changing it signs out your other browsers), **Defaults**, **Sessions** (every browser signed in to your account; sign any of them out) and **Tokens** (for the Chrome extension and reader apps). Sign out is at the bottom.
 - **Roles:** every account has one. Admin has every permission and can't be changed. Member (convert, download, delete originals, read the library) and Reader (read the library) come built in, and admins can add more. Tabs and buttons you can't use are hidden, and harbor refuses them anyway.

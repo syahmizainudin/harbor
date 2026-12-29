@@ -10,6 +10,12 @@ export const store = {
   set(k, v) { try { v === null ? localStorage.removeItem("cbzwebp." + k) : localStorage.setItem("cbzwebp." + k, v); } catch {} },
 };
 
+// This visit only: kept when the page reloads, gone with the browser tab.
+export const visit = {
+  get(k) { try { return sessionStorage.getItem("cbzwebp." + k); } catch { return null; } },
+  set(k, v) { try { sessionStorage.setItem("cbzwebp." + k, v); } catch {} },
+};
+
 export function fmt(n) {
   if (!n) return "–";
   const u = ["B", "KB", "MB", "GB"];

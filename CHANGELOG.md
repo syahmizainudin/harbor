@@ -2,6 +2,12 @@
 
 Each release has a `## <version>` section. The release pipeline publishes that section as the GitHub release notes, and refuses to release a version without one.
 
+## Unreleased
+
+- **A Home tab**, first in the sidebar: what you were reading, watching and playing, what's running now, what was added lately, and your recently finished jobs with failures first. A part with nothing to show isn't there. Signed-out visitors see only what was added, from what they may already open.
+- **A new visit opens on Home.** Reloading keeps the tab you're on. Before, harbor reopened the last tab used.
+- A third-party module can't be named `home`.
+
 ## 0.7.0
 
 Pins video-shelf 0.5.0. cbz-webp 0.5.1, dl-queue 0.6.2, cbz-shelf 0.6.0 and rpgm-shelf 0.5.0 are unchanged.

@@ -1,6 +1,6 @@
 # Plan: a home page with a dashboard
 
-Status: draft, 2026-12-29, from the planned-features Inbox. Nothing built. The questions at the end are open; the sections above them are written for the recommended answers.
+Status: decided 2026-12-29 (see "Decisions" at the end), from the planned-features Inbox. **Phase 1 built 2026-12-29** on the `home-tab` branch, not released.
 
 ## What was asked
 
@@ -18,11 +18,11 @@ Home
 │ Reading   [cover] [cover] [cover]                     │
 │ Watching  [thumb] [thumb]                             │
 │ Playing   [cover]                                     │
-├ New ─────────────────────────────────────────────────┤
-│ [cover] [cover] [thumb] [thumb] …                     │
-├ Now ─────────────────────────────────────────────────┤
+├ Running now ─────────────────────────────────────────┤
 │ 2 downloading · 1 waiting · 1 converting              │
 │ ▓▓▓▓▓░░░ file.zip   62 %                              │
+├ Newly added ─────────────────────────────────────────┤
+│ [cover] [cover] [thumb] [thumb] …                     │
 ├ Recently finished ───────────────────────────────────┤
 │ ✓ file-a.cbz   ✗ file-b.zip: HTTP 404   All history   │
 └──────────────────────────────────────────────────────┘
@@ -30,8 +30,8 @@ Home
 
 - **A part with nothing to show isn't there.** On a new harbor, one line says what will appear and which tab to start in.
 - **A module that is off has no row**, and neither does one you may not use.
-- Continue has a row per module instead of one mixed row: books, episodes and games have different shapes, and the library's answer has no time to sort by.
-- Finished jobs that failed come first, because those need you.
+- Continue has a group per module (side by side while they fit) instead of one mixed row: books, episodes and games have different shapes, and the library's answer has no time to sort by.
+- Finished jobs that failed in the last three days come first, because those need you. A failure whose file worked later is left out, and so are cancelled jobs.
 
 ## Almost everything exists already
 
@@ -40,10 +40,10 @@ Home
 | Reading | `GET /api/library/continue` |
 | Watching | `GET /api/video/series`, its `continue` list |
 | Playing | `/api/state` `games`, by `last_played_at` |
-| New books | `GET /api/library/series` with `sort=added` |
-| New videos | `GET /api/video/series`, by `last_added` |
-| New games | Nothing: games have no "added" time in the answer. Left out at first |
-| Now | `/api/state` `jobs` and `downloads` |
+| Newly added books | `GET /api/library/series` with `sort=added` |
+| Newly added videos | `GET /api/video/series`, by `last_added` |
+| Newly added games | Nothing: games have no "added" time in the answer. Left out at first |
+| Running now | `/api/state` `jobs` and `downloads` |
 | Recently finished | `GET /api/history/list` |
 
 So phase 1 needs **no new API, no database and no new permission**. Each request already answers only what that user may see: hidden libraries, video folders hidden from guests, own jobs only without `jobs.see_all`. Home asks the same questions the tabs ask and adds no way round those rules. A single `/api/home` was considered and left out: it would repeat every one of those checks in a second place.
@@ -61,9 +61,9 @@ Games must still start from the games page. It opens them on their own port with
 
 ## How it behaves
 
-- **Loads when opened, not every second.** Continue, New and Recently finished are asked for when Home opens and when you come back to it. Only "Now" follows the normal poll.
+- **Loads when opened, not every second.** Continue, Newly added and Recently finished are asked for when Home opens, when you come back to the browser tab, and two seconds after a job finishes. Only "Running now" follows the normal poll.
 - **The poll:** every 5 seconds, as on the other tabs, and every second only while a job is running.
-- One part failing shows a line in that part. The rest of the page still loads.
+- One part failing shows a line at the top. The rest of the page still loads.
 - Pictures come from the thumbnails the tools already make. No outside requests.
 
 ## Where the code goes
@@ -80,9 +80,17 @@ Games must still start from the games page. It opens them on their own port with
 
 Checked before release: both themes, phone width, signed out, a Reader account, accounts off, each module off, and an empty harbor.
 
-## Questions
+## Decisions (2026-12-29)
 
-1. **One page or two?** Recommended: one Home tab with both halves. Other: a personal Home and a separate Dashboard for jobs and system health.
-2. **When does harbor open on Home?** Recommended: on every new visit, while reloading keeps the tab you're on. Other: keep opening the last tab used, with Home a click away.
-3. **What do signed-out visitors see?** Recommended: Home with New only, from what guests may already see. They have no Continue and no jobs. Other: no Home, and they land on the Library as today.
-4. **Whose jobs?** Recommended: the same as the tabs. "Now" shows what Convert and Download show you (everyone's jobs with `jobs.see_all`, otherwise your own), and Recently finished shows your own, with a link to the rest. Other: only your own in both. That needs a small server change, because `/api/state` doesn't say which jobs are yours.
+The user took the recommendation on all four.
+
+1. **One Home tab** with both halves. Not chosen: a separate Dashboard.
+2. **Harbor opens on Home on every new visit**, and reloading keeps the tab. Not chosen: reopening the last tab used.
+3. **Signed-out visitors see Home with Newly added only**, from what guests may already see.
+4. **Whose jobs:** Running now shows what Convert and Download show you (everyone's jobs with `jobs.see_all`, otherwise your own). Recently finished shows your own.
+
+## What was checked (phase 1)
+
+- In Linux Chrome, on a throwaway harbor with made-up books, videos and a game: signed out, an admin, a Reader, accounts off, modules off, an empty harbor, both themes, phone width, a failing part, long rows.
+- The rows are worked out in `web/src/homerows.js`, tested by `web/test/homerows.test.js` (`npm test`, also in CI).
+- **Not checked:** other browsers, and a harbor with thousands of series (Home asks for the whole video list, as the Video tab does).

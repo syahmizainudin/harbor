@@ -58,9 +58,10 @@ The six pages (harbor's, built from `harbor/ui/`, and the pages of cbz-webp, dl-
 
 - **Destructive or wide actions ask first** with `confirm()`, naming the thing and the result: "Remove the lane “night”? Its queued downloads run with the Download settings instead."
 - **Messages say what happened**, in a sentence: "Saved the lane “manga”. It applies now." Errors show the server's own message.
-- **Remembered in the browser** (`store`, `localStorage`, prefix `cbzwebp.`): the open tab and sub-tabs, a collapsed sidebar, form values that aren't account defaults. Never a secret unless the user ticks a box that says so (the API key).
+- **Remembered in the browser** (`store`, `localStorage`, prefix `cbzwebp.`): the open sub-tabs, a collapsed sidebar, form values that aren't account defaults. Never a secret unless the user ticks a box that says so (the API key).
+- **The open tab** is kept for the visit only (`visit`, `sessionStorage`): reloading keeps it, and a new visit starts on Home.
 - **Saved with the account:** defaults and presets, through `POST /api/account/prefs`; see `AGENTS.md`, "Per-user defaults".
-- **Polling:** one `refresh()` at a time, every second on Convert and Download, every 5 seconds elsewhere or in a hidden tab, and at once after an action.
+- **Polling:** one `refresh()` at a time, every second on Convert and Download, and on Home while a job runs, every 5 seconds elsewhere or in a hidden tab, and at once after an action.
 - **Signed out:** on harbor's page a 401 opens the sign-in dialog without leaving the page. The Library frame (cbz-shelf) sends the window to `/login`, which comes back to the dialog.
 - **Phone width:** panels and forms wrap. A wide table goes in a wrapper with `overflow-x: auto` (as the roles matrix does), so it scrolls inside its panel, never the page.
 

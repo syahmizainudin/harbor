@@ -48,7 +48,7 @@ MODULE = Module(
 
 ### Rules harbor checks at start-up
 
-- Its name is new: not a built-in module's (`convert`, `download`, `library`, `games`, `video`), not one of harbor's paths (`api`, `admin`, `account`, `login`, `harbor`, `history`, `state`, `dirs`), and not another listed module's.
+- Its name is new: not a built-in module's (`convert`, `download`, `library`, `games`, `video`), not one of harbor's paths (`api`, `admin`, `account`, `login`, `home`, `harbor`, `history`, `state`, `dirs`), and not another listed module's.
 - Its database labels are its name or start with `<name>.`, so it can't stand in for one of harbor's files in a backup.
 - If its `open` raises (a bug, or an event priority that's taken), harbor stops starting cleanly and names the module. If a `stop` raises, harbor says so and goes on shutting down.
 - Its permissions start with `<name>.`. `grants`, `dir_perms` and `tab_perm` name only its own permissions.
