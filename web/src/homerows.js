@@ -11,7 +11,7 @@ export function readingCards(books) {
     const p = b.progress, text = b.kind === "epub-text";
     const done = p.page + (text ? p.pos || 0 : 1);
     return {
-      key: "b" + b.id, tab: "library", hash: "#series/" + b.series_id, title: b.title,
+      key: "b" + b.id, tab: "library", hash: "#book/" + b.id, title: b.title,
       sub: `${text ? "chapter" : "page"} ${p.page + 1} of ${b.pages}`,
       pic: `/api/library/thumb?book=${b.id}&v=${b.v}`, pct: b.pages ? Math.min(100, Math.round((100 * done) / b.pages)) : 0,
     };
@@ -34,7 +34,7 @@ export function watchingCards(list) {
 
 export function playingCards(games, now) {
   return games.filter(g => g.last_played_at).sort((a, b) => b.last_played_at - a.last_played_at).slice(0, CONTINUE).map(g => ({
-    key: "g" + g.id, tab: "games", hash: "", title: g.title, sub: "played " + ago(g.last_played_at, now),
+    key: "g" + g.id, tab: "games", hash: "#game/" + g.id, title: g.title, sub: "played " + ago(g.last_played_at, now),
     pic: g.has_cover ? `/api/games/cover?id=${g.id}&v=${g.updated_at}` : "", pct: 0, shape: "game",
   }));
 }

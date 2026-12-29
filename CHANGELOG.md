@@ -2,6 +2,10 @@
 
 Each release has a `## <version>` section. The release pipeline publishes that section as the GitHub release notes, and refuses to release a version without one.
 
+## Unreleased
+
+- **Home opens the book or the game itself:** a book under Continue opens in the reader on the page you left, and a game opens its details with Play. Closing the book shows its series. Needs the cbz-shelf and rpgm-shelf releases with `#book/<id>` and `#game/<id>`.
+
 ## 0.8.0
 
 Pins cbz-webp 0.5.1, dl-queue 0.6.2, cbz-shelf 0.6.0, rpgm-shelf 0.5.0 and video-shelf 0.5.0 (all unchanged).

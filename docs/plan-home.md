@@ -1,6 +1,6 @@
 # Plan: a home page with a dashboard
 
-Status: decided 2026-12-29 (see "Decisions" at the end), from the planned-features Inbox. **Phase 1 built and released 2026-12-29** in harbor 0.8.0.
+Status: decided 2026-12-29 (see "Decisions" at the end), from the planned-features Inbox. **Phase 1 built and released 2026-12-29** in harbor 0.8.0. **Phase 2 built 2026-12-29** on local branches (cbz-shelf `book-address`, rpgm-shelf `game-address`, harbor `open-from-home`), not released.
 
 ## What was asked
 
@@ -54,8 +54,8 @@ So phase 1 needs **no new API, no database and no new permission**. Each request
 |---|---|---|
 | An episode | The Video tab opens on it (`#/play/<id>`) | Nothing, the address works today |
 | A series | The Library or Video tab opens on it | Nothing |
-| A book | The Library tab opens **its series**, one click from the page you were on | cbz-shelf: a `#book/<id>` address, to open the reader directly |
-| A game | The Games tab opens, on the list | rpgm-shelf: a `#game/<id>` address |
+| A book | The Library tab opened its series, one click from the page you were on | cbz-shelf's `#book/<id>` opens the reader where you left off; closing it shows the series |
+| A game | The Games tab opened, on the list | rpgm-shelf's `#game/<id>` opens the game's details; Play is still a click |
 
 Games must still start from the games page. It opens them on their own port with a token, and Home must not copy that.
 
@@ -75,7 +75,7 @@ Games must still start from the games page. It opens them on their own port with
 ## Phases
 
 - **Phase 1: Home, in harbor only.** Everything above, with books opening their series and games opening the list.
-- **Phase 2: straight to the book and the game.** The two addresses in cbz-shelf and rpgm-shelf, released and pinned.
+- **Phase 2: straight to the book and the game.** The two addresses in cbz-shelf and rpgm-shelf, released and pinned before the harbor change lands: the older pages don't know them and would show their lists. Both addresses are used once and then replaced, so the same card works again and closing the reader doesn't reopen it.
 - **Later, if wanted:** disk space left, converted-space saved, rows from third-party modules, choosing or ordering the parts.
 
 Checked before release: both themes, phone width, signed out, a Reader account, accounts off, each module off, and an empty harbor.

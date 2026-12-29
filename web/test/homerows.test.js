@@ -37,7 +37,7 @@ test("new: both shelves by time, without a series whose books are all gone", () 
 test("reading: pages for comics, chapters for text", () => {
   const b = { id: 1, series_id: 4, title: "T", pages: 10, v: 1, kind: "zip", progress: { page: 4, pos: 0 } };
   const [comic, text] = readingCards([b, { ...b, id: 2, kind: "epub-text", progress: { page: 1, pos: 0.5 } }]);
-  assert.deepEqual([comic.sub, comic.pct, comic.hash], ["page 5 of 10", 50, "#series/4"]);
+  assert.deepEqual([comic.sub, comic.pct, comic.hash], ["page 5 of 10", 50, "#book/1"]);
   assert.deepEqual([text.sub, text.pct], ["chapter 2 of 10", 15]);
 });
 
@@ -53,7 +53,7 @@ test("watching: the next episode, and how far in", () => {
 test("playing: only games that were played, the last one first", () => {
   const g = (id, t) => ({ id, title: "G" + id, last_played_at: t, has_cover: id === 1, updated_at: 5 });
   const got = playingCards([g(1, NOW - DAY), g(2, null), g(3, NOW - 2 * HOUR)], NOW);
-  assert.deepEqual(got.map(c => [c.title, c.sub, c.pic]), [["G3", "played 2 hours ago", ""], ["G1", "played 1 day ago", "/api/games/cover?id=1&v=5"]]);
+  assert.deepEqual(got.map(c => [c.title, c.sub, c.pic, c.hash]), [["G3", "played 2 hours ago", "", "#game/3"], ["G1", "played 1 day ago", "/api/games/cover?id=1&v=5", "#game/1"]]);
 });
 
 test("now: counts, names and progress from both queues", () => {
