@@ -14,7 +14,7 @@ dependencies = [
   "dl-queue @ git+https://github.com/syahmizainudin/dl-queue@v0.6.2",
   "cbz-shelf @ git+https://github.com/syahmizainudin/cbz-shelf@v0.6.0",
   "rpgm-shelf @ git+https://github.com/syahmizainudin/rpgm-shelf@v0.5.0",
-  "video-shelf @ git+https://github.com/syahmizainudin/video-shelf@v0.3.0",
+  "video-shelf @ git+https://github.com/syahmizainudin/video-shelf@v0.4.0",
   # Encrypts saved site keys at rest (sitekeys.py). The only dependency besides the tools.
   "cryptography>=44,<52",
 ]

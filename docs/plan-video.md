@@ -1,6 +1,6 @@
 # Plan: a video series library and player
 
-Status: planned 2026-12-24, from the planned-features Inbox. **Phase 0 done 2026-12-24** (findings below, the user's Windows Chrome included). **Phase 1 built 2026-12-24** in `video-shelf`, **released 2026-12-28 as video-shelf 0.1.0** (public on GitHub). **Phase 2 built 2026-12-28** in harbor, **released the same day in harbor 0.4.0**. **Phase 3 built 2026-12-28** in both repos (released the same day in video-shelf 0.2.0 and harbor 0.4.0): converted copies are MP4 files, not HLS. **Phase 5's styled subtitles built and released 2026-12-28** in video-shelf 0.3.0 and harbor 0.5.0; its lookup is built, not released. **Decided 2026-12-24**: the user answered Q1–Q8 (see "Decisions" at the end). Q1–Q4 went with the recommendation. Q5 (metadata) and Q6 (guests) went with the alternative, and the sections below are written for those answers.
+Status: planned 2026-12-24, from the planned-features Inbox. **Phase 0 done 2026-12-24** (findings below, the user's Windows Chrome included). **Phase 1 built 2026-12-24** in `video-shelf`, **released 2026-12-28 as video-shelf 0.1.0** (public on GitHub). **Phase 2 built 2026-12-28** in harbor, **released the same day in harbor 0.4.0**. **Phase 3 built 2026-12-28** in both repos (released the same day in video-shelf 0.2.0 and harbor 0.4.0): converted copies are MP4 files, not HLS. **Phase 5's styled subtitles built and released 2026-12-28** in video-shelf 0.3.0 and harbor 0.5.0; its lookup is in video-shelf 0.4.0. **Decided 2026-12-24**: the user answered Q1–Q8 (see "Decisions" at the end). Q1–Q4 went with the recommendation. Q5 (metadata) and Q6 (guests) went with the alternative, and the sections below are written for those answers.
 
 ## What was asked
 
@@ -337,23 +337,7 @@ Off by default. When it is on, the **server** asks an outside service about a se
 - The opt-in lookup (AniList, TMDB), matching, and the manager's match picker.
 - Styled ASS through JASSUB, with the MKV's attached fonts.
 
-**Styled subtitles built 2026-12-28**, in video-shelf 0.3.0, and in harbor 0.5.0 (guest rule, pin and docs). 
-
-**The lookup built 2026-12-28**, on local `series-lookup` branches of video-shelf and harbor, not released. Tests use a stand-in server written from the services' documentation (`tests/standin.py` there). AniList was then tried by hand with 17 requests for well-known titles; **TMDB has not been tried.**
-
-- **Where it differs from "Looking series up online" above:**
-  - **A series is never renamed.** The online title shows only as the original title and to managers.
-  - **No backdrop:** the page has no place for one.
-  - **AniList gives no episode titles or plots:** it has none with numbers, and one entry per season.
-  - **Nothing is kept longer than 180 days** without a refresh: TMDB's terms allow six months. A manager's pick is remembered.
-  - **TMDB's logo and notice** are on the page wherever its details show; the plan's one line wasn't enough for its terms.
-  - The token must be TMDB's API Read Access Token; the shorter API key is refused with a message.
-- **`both`:** files that look like anime (`[Group]` names, Japanese as the first sound track) are searched for on AniList first, the rest on TMDB first. If nothing there is close, the other one is asked too, so some titles go to both. A near miss stops and waits for a manager.
-- **Before a release:**
-  - A try with TMDB, by the user with their own token (TMDB's terms restrict use with AI).
-- **AniList stays** (the user, 2026-12-28), knowing its rule against "competing, non-complementary" list or tracker services: video-shelf plays your own files, and its watched marks are for those.
-- **What the try with AniList showed:** the answers, the picture host (`s4.anilist.co`) and the text clean-up were as built. Two matching mistakes, fixed: a remake's name has its year in it (`Fruits Basket (2019)`), which made the 2001 series look like the only match; and an alternative name can belong to another series (`Demon Slayer` on Onigiri), so it's now only a suggestion.
-
+**Styled subtitles built 2026-12-28**, in video-shelf 0.3.0, and in harbor 0.5.0 (guest rule, pin and docs).
 
 - **Licences, not just MIT as planned:** JASSUB's WebAssembly includes FriBidi (LGPL-2.1-or-later) and others. The user chose on 2026-12-28 to ship it with the notices and source links (`videoshelf/ass/THIRD_PARTY.txt`). Its `rvfc-polyfill` dependency is GPL-3.0 and is left out, and so is its Google Fonts lookup.
 - **Size:** about 2.3 MB in the package, loaded only when a styled track is chosen; `app.js` grew from 78 to 94 KB.
@@ -363,6 +347,20 @@ Off by default. When it is on, the **server** asks an outside service about a se
 - Also checked over a converted copy (AC3 sound) and over the file played without sound.
 - **On a real episode** they look right to the user (2026-12-28; browser not noted).
 - **Still open:** Firefox and Safari, and Windows Chrome if that wasn't the browser used.
+
+**The lookup built 2026-12-28**, released 2026-12-28 as video-shelf 0.4.0; harbor's part is on its `series-lookup` branch. Tests use a stand-in server written from the services' documentation (`tests/standin.py` there). AniList was then tried by hand with 17 requests for well-known titles; TMDB was tried by the user.
+
+- **Where it differs from "Looking series up online" above:**
+  - **A series is never renamed.** The online title shows only as the original title and to managers.
+  - **No backdrop:** the page has no place for one.
+  - **AniList gives no episode titles or plots:** it has none with numbers, and one entry per season.
+  - **Nothing is kept longer than 180 days** without a refresh: TMDB's terms allow six months. A manager's pick is remembered.
+  - **TMDB's logo and notice** are on the page wherever its details show; the plan's one line wasn't enough for its terms.
+  - The token must be TMDB's API Read Access Token; the shorter API key is refused with a message.
+- **`both`:** files that look like anime (`[Group]` names, Japanese as the first sound track) are searched for on AniList first, the rest on TMDB first. If nothing there is close, the other one is asked too, so some titles go to both. A near miss stops and waits for a manager.
+- **TMDB** was tried by the user with their own token (its terms restrict use with AI), 2026-12-28: it works.
+- **AniList stays** (the user, 2026-12-28), knowing its rule against "competing, non-complementary" list or tracker services: video-shelf plays your own files, and its watched marks are for those.
+- **What the try with AniList showed:** the answers, the picture host (`s4.anilist.co`) and the text clean-up were as built. Two matching mistakes, fixed: a remake's name has its year in it (`Fruits Basket (2019)`), which made the 2001 series look like the only match; and an alternative name can belong to another series (`Demon Slayer` on Onigiri), so it's now only a suggestion.
 
 ### Later
 
