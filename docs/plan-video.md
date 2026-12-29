@@ -332,12 +332,13 @@ Off by default. When it is on, the **server** asks an outside service about a se
 - Not chosen: transcoding live while you watch on this CPU, which stutters and blocks other streams.
 - Revisit the Go sidecar here, if measurements call for it.
 
-**PGS no longer needs this phase** (built 2026-12-29 on local `picture-subs` branches of video-shelf and harbor, not released). The page draws the pictures over the video, as it does styled subtitles, so nothing is burned in and tracks can be switched while watching. What's left of phase 4 is HEVC on devices that can't decode it.
+**PGS no longer needs this phase** (released 2026-12-29 in video-shelf 0.5.0). The page draws the pictures over the video, as it does styled subtitles, so nothing is burned in and tracks can be switched while watching. What's left of phase 4 is HEVC on devices that can't decode it.
 
 - ffmpeg copies the track out once (`subs?picture=1`); at most 1 GB of them is kept.
 - video-shelf has its own small reader. The `libpgs` package was tried first and left out: subtitles that fade in never showed, and neither did the first one when playback started inside it.
 - Checked in Linux Chrome with generated clips: place, size, times, seeking while paused, fades, cropping, full screen, a converted copy, and a video cut wider than its subtitles.
-- **Still open:** real files (all test pictures are plain boxes), how long a big file takes the first time, other browsers. VobSub (DVD) still can't be shown.
+- Also compared with ffmpeg's own drawing on one subtitle file made by other software: the same to within 2 of 255 per colour.
+- **Still open:** a real Blu-ray file, how long a big file takes the first time, other browsers. VobSub (DVD) still can't be shown.
 
 ### Phase 5: online lookup and styled subtitles
 

@@ -4,8 +4,9 @@ Each release has a `## <version>` section. The release pipeline publishes that s
 
 ## Unreleased
 
+Pins video-shelf 0.5.0.
+
 - **Video: picture subtitles (PGS, from Blu-rays) can be shown**, for signed-out visitors too. The browser draws them over the video, so nothing is converted. The first time a track is chosen, ffmpeg reads the whole file to copy it out, which takes a while for a big file.
-- Needs the next video-shelf release; not pinned yet.
 
 ## 0.6.0
 
