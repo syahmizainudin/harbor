@@ -1,6 +1,6 @@
 # Plan: a home page with a dashboard
 
-Status: decided 2026-12-29 (see "Decisions" at the end), from the planned-features Inbox. **Phase 1 built 2026-12-29** on the `home-tab` branch, not released.
+Status: decided 2026-12-29 (see "Decisions" at the end), from the planned-features Inbox. **Phase 1 built and released 2026-12-29** in harbor 0.8.0.
 
 ## What was asked
 
