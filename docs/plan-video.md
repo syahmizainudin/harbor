@@ -1,6 +1,6 @@
 # Plan: a video series library and player
 
-Status: planned 2026-12-24, from the planned-features Inbox. **Phase 0 done 2026-12-24** (findings below, the user's Windows Chrome included). **Phase 1 built 2026-12-24** in `video-shelf`, **released 2026-12-28 as video-shelf 0.1.0** (public on GitHub). **Phase 2 built 2026-12-28** in harbor, **released the same day in harbor 0.4.0**. **Phase 3 built 2026-12-28** in both repos (released the same day in video-shelf 0.2.0 and harbor 0.4.0): converted copies are MP4 files, not HLS. **Phase 5's styled subtitles built and released 2026-12-28** in video-shelf 0.3.0 and harbor 0.5.0; its lookup is in video-shelf 0.4.0. **Decided 2026-12-24**: the user answered Q1–Q8 (see "Decisions" at the end). Q1–Q4 went with the recommendation. Q5 (metadata) and Q6 (guests) went with the alternative, and the sections below are written for those answers.
+Status: planned 2026-12-24, from the planned-features Inbox. **Phase 0 done 2026-12-24** (findings below, the user's Windows Chrome included). **Phase 1 built 2026-12-24** in `video-shelf`, **released 2026-12-28 as video-shelf 0.1.0** (public on GitHub). **Phase 2 built 2026-12-28** in harbor, **released the same day in harbor 0.4.0**. **Phase 3 built 2026-12-28** in both repos (released the same day in video-shelf 0.2.0 and harbor 0.4.0): converted copies are MP4 files, not HLS. **Phase 5's styled subtitles built and released 2026-12-28** in video-shelf 0.3.0 and harbor 0.5.0; its lookup is in video-shelf 0.4.0 and harbor 0.6.0. **Decided 2026-12-24**: the user answered Q1–Q8 (see "Decisions" at the end). Q1–Q4 went with the recommendation. Q5 (metadata) and Q6 (guests) went with the alternative, and the sections below are written for those answers.
 
 ## What was asked
 
@@ -348,7 +348,7 @@ Off by default. When it is on, the **server** asks an outside service about a se
 - **On a real episode** they look right to the user (2026-12-28; browser not noted).
 - **Still open:** Firefox and Safari, and Windows Chrome if that wasn't the browser used.
 
-**The lookup built 2026-12-28**, released 2026-12-28 as video-shelf 0.4.0; harbor's part is on its `series-lookup` branch. Tests use a stand-in server written from the services' documentation (`tests/standin.py` there). AniList was then tried by hand with 17 requests for well-known titles; TMDB was tried by the user.
+**The lookup built 2026-12-28**, released in video-shelf 0.4.0 (2026-12-28) and harbor 0.6.0 (2026-12-29). Tests use a stand-in server written from the services' documentation (`tests/standin.py` there). AniList was then tried by hand with 17 requests for well-known titles; TMDB was tried by the user.
 
 - **Where it differs from "Looking series up online" above:**
   - **A series is never renamed.** The online title shows only as the original title and to managers.
