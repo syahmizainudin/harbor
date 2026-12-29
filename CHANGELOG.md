@@ -4,7 +4,7 @@ Each release has a `## <version>` section. The release pipeline publishes that s
 
 ## Unreleased
 
-- **Home opens the book or the game itself:** a book under Continue opens in the reader on the page you left, and a game opens its details with Play. Closing the book shows its series. Needs the cbz-shelf and rpgm-shelf releases with `#book/<id>` and `#game/<id>`.
+- **Home opens the book or the game itself:** a book under Continue opens in the reader on the page you left, and a game opens its details with Play. Closing the book shows its series. Uses cbz-shelf 0.7.0 and rpgm-shelf 0.6.0.
 
 ## 0.8.0
 
