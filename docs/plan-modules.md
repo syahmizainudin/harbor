@@ -118,6 +118,9 @@ Today's links as events:
 | `convert.changed(job)` | notify | Convert | Library (10: index a finished conversion) |
 | `download.check_after(after)` | collect | Download, on add and on restore | Games (10: `games`), Convert (20: `convert`, `quality`, `delete_original`, `method`). Keys no module answers are dropped, as today (phase 2 refuses an `after` that names a module that is off) |
 | `download.added(urls, user)` | collect | Download, after an add | Library (`in_library`) |
+| `download.url(job)` | collect | Download, at each attempt of a download added with a module's reference (`auth_ref`) | Debrid (10: `url`, the real address). A secret: never stored or logged. No answer fails the download |
+| `download.check(body)` | collect | Debrid, on add | Download (10: checks folder, lane, `after` and permissions for the request's user; `PermissionError` is a 403) |
+| `download.queue(request)` | collect | Debrid, when files are ready | Download (10: adds them for `owner`; what was allowed when asked for stays allowed) |
 | `games.unpacked(job, zip, game)` | notify | Games | the core's audit (`games unpacked`) |
 
 `download.check_after` keeps today's two cross-module rules:

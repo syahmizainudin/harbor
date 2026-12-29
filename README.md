@@ -64,6 +64,7 @@ harbor user add YOUR-NAME --admin     # asks for a password (8 or more character
   | `settings.manage` | The Admin tab's Settings section: change server settings not locked in `.env` |
   | `games.play` | The Games tab: see the games, play, keep your own saves (Member has it) |
   | `games.manage` | The Games tab's Folders: add, remove and rescan game folders, unpack game zips, and Download → Add to Games |
+  | `debrid.use` | Fetch links through your own Real-Debrid account on the Download tab (needs `download` too; only Admin has it at first) |
   | `video.watch` | The Video tab: see the series, watch, keep your own progress, watched marks and favourites (Member and Reader get it the first time Video is turned on) |
   | `video.manage` | The Video tab's Folders: add, remove and rescan video folders; pick online matches |
 
@@ -182,6 +183,19 @@ The **Video** tab is [video-shelf](https://github.com/syahmizainudin/video-shelf
 - **Series details from the internet, if you want them** (off by default). `HARBOR_VIDEO_LOOKUP=anilist` (anime), `tmdb` or `both` fills in plots, genres, posters and, from TMDB, episode titles. What your own files say wins, and series are never renamed. Harbor sends each series' title (or the id in its `tvshow.nfo`) and nothing else; browsers never contact those sites. TMDB needs your own **API Read Access Token** in `HARBOR_VIDEO_TMDB_KEY` (`.env` only; not the shorter API key). A series without a clear match says **Needs a match**, and someone with `video.manage` picks one on its page. Details are refreshed every 30 days.
 - Settings: `HARBOR_VIDEO_DB` (default `~/.local/share/harbor/video.db`), `HARBOR_VIDEO_SCAN` (rescan at start-up), `HARBOR_VIDEO_STREAMS` (conversions at once, 1; 0 never converts), `HARBOR_VIDEO_GUEST_STREAMS` and `HARBOR_VIDEO_CACHE` (these three also on the Settings tab, applied at once), `HARBOR_VIDEO_FFMPEG` and `HARBOR_VIDEO_FFPROBE` (the programs to run). Thumbnails and subtitles are kept in `~/.cache/harbor/video/`, and made again if lost.
 
+## Real-Debrid
+
+With `HARBOR_DEBRID=true`, the Download tab gets a second box for **magnet and file-host links**, fetched by your own [Real-Debrid](https://real-debrid.com/) account. This computer never joins a torrent: Real-Debrid fetches it, and harbor downloads the files from there over HTTPS.
+
+1. Paste your private API token from your Real-Debrid account page once. It's kept encrypted with your other site keys (**Your account → Sites**).
+2. Paste links, one per line, and press **Fetch**. The folder, lane and **Then** of the form above apply.
+3. A magnet with several files waits for you to choose which ones you want. Real-Debrid then fetches them, which can take seconds or hours, and they join the download queue when they're ready. The list survives a restart.
+
+- It needs accounts and Download on, and the `debrid.use` permission. Each account uses its own key and sees only its own list. Signed-out visitors and the Chrome extension can't use it.
+- Neither your key nor the real address of a file is shown, logged or saved. Harbor asks for a new address at every attempt, because they expire.
+- **Remove** takes a link off harbor's list only. Harbor never deletes anything from your Real-Debrid account.
+- Harbor has no search and no list of torrents. Use it for things you have the right to download.
+
 ## Saved site keys
 
 With accounts, each person can save API keys and tokens for the sites they download from: **Your account → Sites**. A key has a name, a site (`api.example.com`, or `*.example.com` for its subdomains), an optional path (`/files/`), and how it's sent (Bearer, a custom header, or a query parameter).
@@ -287,7 +301,7 @@ With accounts, each user's own defaults win over these values. Without accounts,
 
 ### Turning parts of harbor off
 
-Each part of harbor is a module you can turn off in `.env`: `HARBOR_CONVERT`, `HARBOR_DOWNLOAD`, `HARBOR_LIBRARY` and `HARBOR_GAMES` (all `true` by default), and `HARBOR_VIDEO` (`false` by default). With `HARBOR_CONVERT=false HARBOR_DOWNLOAD=false HARBOR_GAMES=false`, for example, harbor is only a library reader.
+Each part of harbor is a module you can turn off in `.env`: `HARBOR_CONVERT`, `HARBOR_DOWNLOAD`, `HARBOR_LIBRARY` and `HARBOR_GAMES` (all `true` by default), and `HARBOR_VIDEO` and `HARBOR_DEBRID` (`false` by default). With `HARBOR_CONVERT=false HARBOR_DOWNLOAD=false HARBOR_GAMES=false`, for example, harbor is only a library reader.
 
 - A part that is off has no tab, and nothing offers it: with Convert off, the Download tab's **Then** choice is only *Keep the file*, and the Chrome extension hides its convert box.
 - Nothing is deleted. Its unfinished jobs wait in the saved-jobs file (harbor says how many at start-up), its database stays, and roles keep its permissions, though the Admin page doesn't show them while it's off. Turned back on, it carries on where it was.

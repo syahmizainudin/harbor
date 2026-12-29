@@ -247,6 +247,11 @@ def doctor(settings: Settings) -> list[tuple[str, str]]:
             add((OK, f"{name} {have}"))
     for m in missing_dependencies():
         add((FAIL, f"the installed dependencies lack {m}"))
+    if settings.debrid:
+        if settings.accounts and settings.download:
+            add((OK, "Debrid is on: the links people add there are sent to Real-Debrid"))
+        else:
+            add((FAIL, "HARBOR_DEBRID needs HARBOR_ACCOUNTS and HARBOR_DOWNLOAD"))
     if settings.video:
         out.extend(_video_programs(settings))
         if settings.video_lookup != "off":

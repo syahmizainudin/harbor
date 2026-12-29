@@ -58,6 +58,61 @@ class AddAnswerAPI:
         return (status, result, *extra)
 
 
+def url_from(events):
+    """dl-queue's ``url_for``: the module that answers ``download.url(job)`` gives the real address of
+    a download added with its reference. None for an ordinary one (no reference, or a saved site
+    key's "auto"). Without an answer it fails: its own URL is only a page there, not the file."""
+
+    def url_for(job):
+        if job.auth_ref in ("", "auto"):
+            return None
+        url = events.collect("download.url", job).get("url")
+        if not url:
+            raise ValueError(f"needs the {job.auth_ref} module, which is off: turn it on, then retry")
+        return url
+
+    return url_for
+
+
+def requests_from(events, api, queue, owners) -> None:
+    """Let another module put downloads in the queue: ``download.check(body)`` checks what the
+    request's user asked for (``dest``, ``lane``, ``after``) as an add does, and
+    ``download.queue(request)`` adds it for ``owner``, now or much later. What was allowed when it
+    was asked for stays allowed, as with restored jobs."""
+    from dlqueue.paths import normalize_path
+
+    from ..perms import current_user
+    from . import CHECK_DOWNLOAD, QUEUE_DOWNLOAD
+
+    def check(body: dict) -> dict:
+        me = current_user()
+        refusal = api._add_refusal(body, set(me.get("perms", ()))) if me else "sign in first"
+        if refusal:
+            raise PermissionError(refusal)
+        after, lane = body.get("after") or {}, str(body.get("lane") or "").strip()
+        if not isinstance(after, dict):
+            raise ValueError("after must be an object")
+        if not str(body.get("dest") or "").strip():
+            raise ValueError("choose a folder to save to")
+        dest = normalize_path(str(body["dest"]))
+        if not dest.is_dir():
+            raise ValueError(f"save-to folder does not exist: {dest}")
+        if lane and lane not in {x.name for x in queue.lanes()}:
+            raise ValueError(f"there is no download lane {lane!r}")
+        return {"dest": str(dest), "lane": lane, "after": queue.check_after(after)}
+
+    def add(req: dict) -> dict:
+        lane = req["lane"] if req["lane"] in {x.name for x in queue.lanes()} else ""  # removed since
+        with owners.adding(NAME, queue, req["owner"]):
+            added, dupes = queue.add(
+                req["urls"], req["dest"], after=req["after"], lane=lane, auth_ref=req["auth_ref"]
+            )
+        return {"added": len(added), "duplicates": dupes}
+
+    events.on("download.check", CHECK_DOWNLOAD, check, NAME)
+    events.on("download.queue", QUEUE_DOWNLOAD, add, NAME)
+
+
 class State:
     def __init__(self, queue):
         self.queue = queue
@@ -79,6 +134,7 @@ def _open(core) -> State:
         off=off_after_keys(s),
     )
     queue.auth_for = make_auth_for(s, core.owners, core.site_keys)  # key mode "auto", before restoring jobs
+    queue.url_for = url_from(core.events)
     if core.accounts is not None:
         queue.set_lanes(queue_lanes(core.accounts))  # before restoring saved jobs, which may name a lane
     return State(queue)
@@ -98,6 +154,7 @@ def _apis(core, st: State) -> dict:
         core.accounts,
         after_refusals(core.modules),  # an off module's check runs only when the after names it
     )
+    requests_from(core.events, api, st.queue, core.owners)
     return {"/api/download/": AddAnswerAPI(api, core.events)}
 
 

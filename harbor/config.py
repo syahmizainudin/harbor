@@ -120,6 +120,8 @@ class Settings:
     # Saves in each game's own save/ folder (the engine's files, shared with desktop play and by
     # every user) instead of per user in games.db. rpgm-shelf then writes into game folders.
     games_local_saves: bool = False
+    # Magnet and file-host links through each account's own Real-Debrid key. Off by default.
+    debrid: bool = False
     # The Video tab (video-shelf): your own series, played in the browser. Off by default, so nobody
     # needs ffmpeg until they turn it on; with it on, harbor won't start without ffprobe.
     video: bool = False
@@ -332,6 +334,7 @@ VARS = {
     "games_db": ("HARBOR_GAMES_DB", _text),
     "games_scan": ("HARBOR_GAMES_SCAN", _bool),
     "games_local_saves": ("HARBOR_GAMES_LOCAL_SAVES", _bool),
+    "debrid": ("HARBOR_DEBRID", _bool),
     "video": ("HARBOR_VIDEO", _bool),
     "video_db": ("HARBOR_VIDEO_DB", _text),
     "video_scan": ("HARBOR_VIDEO_SCAN", _bool),

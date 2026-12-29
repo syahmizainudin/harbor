@@ -114,6 +114,7 @@ class QueueEventsTests(unittest.TestCase):
 # conversions, the library and Games close last.
 STOPS = [
     (10, "convert"),  # watch folders
+    (15, "debrid"),  # hands nothing more to the download queue
     (20, "core"),  # save unfinished jobs
     (25, "core"),  # no saves or history from here on
     (25, "core"),
@@ -129,7 +130,9 @@ STOPS = [
 class ModuleTests(unittest.TestCase):
     def test_builtin(self):
         mods = module.builtin()
-        self.assertEqual([m.name for m in mods], ["library", "convert", "download", "games", "video"])
+        self.assertEqual(
+            [m.name for m in mods], ["library", "convert", "download", "debrid", "games", "video"]
+        )
         fields = set(Settings.__dataclass_fields__)
         for m in mods:
             with self.subTest(m.name):
@@ -137,7 +140,8 @@ class ModuleTests(unittest.TestCase):
                 self.assertLessEqual(set(m.settings), fields & set(config.VARS))
                 if m.setting:
                     self.assertIn(m.setting, m.settings)
-                self.assertIn(m.part, page.PARTS)
+                if m.name != "debrid":  # a section of the Download tab
+                    self.assertIn(m.part, page.PARTS)
         self.assertEqual(perms.DIR_PERMS, {p for m in mods for p in m.dir_perms})
 
     def test_off(self):

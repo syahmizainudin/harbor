@@ -43,7 +43,7 @@ def missing_dependencies() -> list[str]:
     for param in ("can", "visible"):
         if param not in inspect.signature(LibraryAPI).parameters:
             missing.append(f"cbz-shelf LibraryAPI({param}=...)")
-    for param in ("rate", "auth_for"):
+    for param in ("rate", "auth_for", "url_for"):
         if param not in inspect.signature(DownloadQueue).parameters:
             missing.append(f"dl-queue DownloadQueue({param}=...)")
     try:

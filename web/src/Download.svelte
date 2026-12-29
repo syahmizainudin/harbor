@@ -2,6 +2,7 @@
      #downloadApp in harbor/ui/download.html. Write a leading space as {" "}: Svelte drops it otherwise. -->
 <script>
   import { api, fmt, say, store } from "./core.js";
+  import Debrid from "./Debrid.svelte";
   import { picker } from "./dialogs.js";
   import History from "./History.svelte";
   import { refresh } from "./poll.js";
@@ -236,6 +237,8 @@
   </div>
   <div class="msg" id="dlMsg" bind:this={msg}></div>
 </section>
+
+{#if st?.debrid}<Debrid debrid={st.debrid} />{/if}
 
 <section class="panel">
   <div class="bar-head">

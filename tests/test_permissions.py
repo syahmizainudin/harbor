@@ -289,7 +289,9 @@ class PermissionHttpTests(HttpBase):
         self.assertEqual({x["name"] for x in st["admin_roles"]}, {"Admin", "Member", "Reader"})
         # Games is off here (no games library): its permissions aren't offered (docs/plan-modules.md)
         shown = [x["key"] for x in st["permissions"]]
-        self.assertEqual(shown, [p for p, _ in A.PERMISSIONS if not p.startswith(("games.", "video."))])
+        self.assertEqual(
+            shown, [p for p, _ in A.PERMISSIONS if not p.startswith(("games.", "video.", "debrid."))]
+        )
         self.assertTrue(all("pass_hash" not in x for x in st["admin_users"]))
 
     def test_role_edit_keeps_the_permissions_of_a_module_that_is_off(self):

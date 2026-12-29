@@ -123,6 +123,16 @@ MIGRATIONS: list[str] = [
     # 13: video folders hidden from signed-out visitors (``Accounts.video_guest_hidden``). A folder
     # with no row is open to guests, as a library is.
     """CREATE TABLE video_hidden (root_id INTEGER PRIMARY KEY)""",
+    # 14: magnets waiting at Real-Debrid (``modules/debrid``). ``link`` is what the user pasted;
+    # neither a key nor a file's real address is ever stored.
+    """CREATE TABLE debrid_items (
+           id INTEGER PRIMARY KEY AUTOINCREMENT,
+           user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+           link TEXT NOT NULL, dest TEXT NOT NULL, lane TEXT NOT NULL DEFAULT '',
+           after_json TEXT NOT NULL DEFAULT '{}', name TEXT NOT NULL DEFAULT '', state TEXT NOT NULL,
+           remote_id TEXT NOT NULL DEFAULT '', files_json TEXT NOT NULL DEFAULT '[]',
+           picked_json TEXT NOT NULL DEFAULT '[]', message TEXT NOT NULL DEFAULT '',
+           created_at REAL NOT NULL)""",
 ]
 LANES_MAX = 20
 TOKEN_SCOPES = {"extension": "Chrome extension", "reader": "Reader app"}
@@ -161,6 +171,7 @@ PERMISSION_ORDER = (
     "games.manage",
     "video.watch",
     "video.manage",
+    "debrid.use",
     "users.manage",
     "roles.manage",
 )

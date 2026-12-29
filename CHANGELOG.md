@@ -2,6 +2,10 @@
 
 Each release has a `## <version>` section. The release pipeline publishes that section as the GitHub release notes, and refuses to release a version without one.
 
+## Unreleased
+
+- **Fetch through Real-Debrid** (off by default, `HARBOR_DEBRID=true`): on the Download tab, paste magnet or file-host links. Your own Real-Debrid account fetches them, you choose which files of a magnet you want, and they download like anything else: folder, lane, speed limit, "Then", history. Needs accounts and the new permission `debrid.use`, which only Admin has at first. Your key is kept encrypted with your other site keys; harbor never shows it or the real file addresses. Nothing is removed from your Real-Debrid account. Needs dl-queue's `url_for`.
+
 ## 0.8.1
 
 Pins cbz-shelf 0.7.0 and rpgm-shelf 0.6.0 (new), and cbz-webp 0.5.1, dl-queue 0.6.2 and video-shelf 0.5.0 (unchanged).
