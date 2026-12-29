@@ -1,6 +1,6 @@
 # Plan: a home page with a dashboard
 
-Status: decided 2026-12-29 (see "Decisions" at the end), from the planned-features Inbox. **Phase 1 built and released 2026-12-29** in harbor 0.8.0. **Phase 2 built 2026-12-29** on local branches (cbz-shelf `book-address`, rpgm-shelf `game-address`, harbor `open-from-home`), not released.
+Status: decided 2026-12-29 (see "Decisions" at the end), from the planned-features Inbox. **Phase 1 built and released 2026-12-29** in harbor 0.8.0. **Phase 2 released 2026-12-29** in harbor 0.8.1, with cbz-shelf 0.7.0 and rpgm-shelf 0.6.0.
 
 ## What was asked
 
