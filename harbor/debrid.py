@@ -71,11 +71,12 @@ class DebridError(ValueError):
 
 
 class DebridBusy(Exception):
-    """Asking again later may work."""
+    """Asking again later may work. ``slow_down``: the account has asked too much, so nothing else
+    should be asked for it either until then (refused requests count too)."""
 
-    def __init__(self, reason: str, retry_after: float | None = None):
+    def __init__(self, reason: str, retry_after: float | None = None, slow_down: bool = False):
         super().__init__(reason)
-        self.reason, self.retry_after = reason, retry_after
+        self.reason, self.retry_after, self.slow_down = reason, retry_after, slow_down
 
 
 class _NoRedirect(HTTPRedirectHandler):
@@ -124,7 +125,8 @@ class RealDebrid:
         if code in REFUSED:  # first: "unsupported site" comes as a 503
             return DebridError(REFUSED[code])
         if code in BUSY or e.code == 429 or e.code >= 500:
-            return DebridBusy(BUSY.get(code) or f"{NAME} is busy", after)
+            slow = code in (5, 34) or e.code == 429
+            return DebridBusy(BUSY.get(code) or f"{NAME} is busy", after, slow)
         if e.code == 401:
             return DebridError(BAD_KEY)
         if e.code == 403:

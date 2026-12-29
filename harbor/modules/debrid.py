@@ -108,6 +108,7 @@ class Waiting:
         self._stopping = threading.Event()
         self._thread: threading.Thread | None = None
         self.gap = GAP
+        self._quiet: dict[int, float] = {}  # account -> when it may ask again, after "slow down"
         self._items: dict[int, Item] = {}
         for r in accounts._q("SELECT * FROM debrid_items ORDER BY id"):
             self._items[r["id"]] = Item(
@@ -228,12 +229,27 @@ class Waiting:
             with self._lock:
                 waiting = [x for x in self._items.values() if x.state in WORKING]
             for item in sorted((x for x in waiting if x.next_at <= now), key=lambda x: x.next_at):
+                if self._quiet_for(item.user_id):
+                    continue
                 self.step(item)
                 if self._stopping.wait(self.gap):
                     return
             with self._lock:
-                later = [x.next_at for x in self._items.values() if x.state in WORKING]
+                later = [
+                    max(x.next_at, self._quiet.get(x.user_id, 0))
+                    for x in self._items.values()
+                    if x.state in WORKING
+                ]
             self._wake.wait(max(0.05, min(later) - time.monotonic()) if later else None)
+
+    def _quiet_for(self, user_id: int | None) -> float:
+        """Seconds until this account may ask again; 0 when it may now."""
+        return max(0.0, self._quiet.get(user_id, 0) - time.monotonic())
+
+    def _slow_down(self, user_id: int, e: DebridBusy) -> None:
+        if e.slow_down:
+            wait = 60 if e.retry_after is None else e.retry_after
+            self._quiet[user_id] = time.monotonic() + min(max(wait, 5), 300)
 
     def step(self, item: Item) -> None:
         """One request about one item, and what follows from its answer."""
@@ -261,6 +277,7 @@ class Waiting:
             else:
                 self._heard(item, state, self.client.info(auth, item.remote_id))
         except DebridBusy as e:
+            self._slow_down(item.user_id, e)
             self._later(item, f"{e.reason}; trying again", e.retry_after)
         except DebridError as e:
             self._fail(item, str(e))
@@ -324,10 +341,11 @@ class Waiting:
                 {"urls": info["links"], "dest": item.dest, "lane": item.lane, "after": item.after,
                  "auth_ref": REF, "owner": item.user_id},
             )  # fmt: skip
-        except (ValueError, OSError) as e:  # harbor's own words: the folder is gone, say
+        except Exception as e:  # noqa: BLE001 - whatever it was, the item goes back on the list
+            known = isinstance(e, (ValueError, OSError))  # harbor's own words: the folder is gone, say
             with self._lock:
                 self._items[item.id] = item
-                self._to(item, FAIL, str(e))
+                self._to(item, FAIL, str(e) if known else f"not added to the queue ({type(e).__name__})")
             return
         with self._lock:
             self._drop(item)
@@ -340,12 +358,16 @@ class Waiting:
         def url(job) -> dict:
             if job.auth_ref != REF:
                 return {}
-            auth = self.key(owners.get_settled("download", job.id))
+            owner = owners.get_settled("download", job.id)
+            auth = self.key(owner)
             if auth is None:
                 raise ValueError(NO_KEY)
+            if quiet := self._quiet_for(owner):
+                raise TryLater(f"{SERVICE} asks us to slow down", quiet)
             try:
                 return {"url": self.client.link(auth, job.url)}
             except DebridBusy as e:
+                self._slow_down(owner, e)
                 raise TryLater(e.reason, e.retry_after) from None
 
         return url

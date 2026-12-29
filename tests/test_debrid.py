@@ -112,6 +112,7 @@ class DebridBase(HttpBase):
                 return got
             for item in list(self.waiting._items.values()):
                 item.next_at = 0
+            self.waiting._quiet.clear()
             self.waiting._wake.set()
             time.sleep(0.02)
         self.fail(f"never: {what}; items {self.items()}, jobs {self.dq.snapshot()}")
@@ -232,6 +233,24 @@ class TroubleTests(DebridBase):
             time.sleep(0.02)
         self.assertIn("slow down; trying again", self.items()[0]["message"])
         self.assertGreater(self.waiting._items[self.items()[0]["id"]].next_at - time.monotonic(), 150)
+
+    def test_slow_down_holds_the_whole_account(self):
+        self.save_key()
+        self.rd.fail["torrents/addMagnet"] = [(429, 34, {})]
+        self.add(*[self.rd.put(magnet(n), "F", ("f", b"f")) for n in range(1, 6)])
+        time.sleep(0.5)
+        self.assertEqual([p for _, p in self.rd.calls], ["torrents/addMagnet"])  # not once per link
+        self.add("https://host.example/x")  # a download's address waits too
+        time.sleep(0.3)
+        self.assertEqual(len(self.rd.calls), 1)
+        self.assertGreater(self.waiting._quiet_for(self.acc.get("Ann")["id"]), 50)
+
+    def test_an_unexpected_hand_off_error_keeps_the_item(self):
+        self.save_key()
+        with mock.patch.object(self.dq, "add", side_effect=RuntimeError("https://" + SECRET)):
+            self.add(self.rd.put(magnet(1), "F", ("f", b"f")))
+            message = self.state("failed")["message"]
+        self.assertEqual(message, "not added to the queue (RuntimeError)")
 
     def test_statuses_that_end_it(self):
         self.save_key()
@@ -375,6 +394,14 @@ class RestartTests(DebridBase):
             time.sleep(0.02)
         self.assertIn("debrid module, which is off", self.dq.jobs()[0].message)
         self.assertEqual(list(self.dl.iterdir()), [])
+
+
+class WiringTests(DebridBase):
+    def test_event_priorities(self):
+        have = self.core.events.priorities()
+        self.assertEqual(have["download.url"], [(10, "debrid")])
+        self.assertEqual(have["download.check"], [(10, "download")])
+        self.assertEqual(have["download.queue"], [(10, "download")])
 
 
 class StartTests(unittest.TestCase):
