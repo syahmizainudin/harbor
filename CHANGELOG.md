@@ -2,9 +2,9 @@
 
 Each release has a `## <version>` section. The release pipeline publishes that section as the GitHub release notes, and refuses to release a version without one.
 
-## Unreleased
+## 0.7.0
 
-Pins video-shelf 0.5.0.
+Pins video-shelf 0.5.0. cbz-webp 0.5.1, dl-queue 0.6.2, cbz-shelf 0.6.0 and rpgm-shelf 0.5.0 are unchanged.
 
 - **Video: picture subtitles (PGS, from Blu-rays) can be shown**, for signed-out visitors too. The browser draws them over the video, so nothing is converted. The first time a track is chosen, ffmpeg reads the whole file to copy it out, which takes a while for a big file.
 

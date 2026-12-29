@@ -1,6 +1,6 @@
 # Plan: a video series library and player
 
-Status: planned 2026-12-24, from the planned-features Inbox. **Phase 0 done 2026-12-24** (findings below, the user's Windows Chrome included). **Phase 1 built 2026-12-24** in `video-shelf`, **released 2026-12-28 as video-shelf 0.1.0** (public on GitHub). **Phase 2 built 2026-12-28** in harbor, **released the same day in harbor 0.4.0**. **Phase 3 built 2026-12-28** in both repos (released the same day in video-shelf 0.2.0 and harbor 0.4.0): converted copies are MP4 files, not HLS. **Phase 5's styled subtitles built and released 2026-12-28** in video-shelf 0.3.0 and harbor 0.5.0; its lookup is in video-shelf 0.4.0 and harbor 0.6.0. **Decided 2026-12-24**: the user answered Q1–Q8 (see "Decisions" at the end). Q1–Q4 went with the recommendation. Q5 (metadata) and Q6 (guests) went with the alternative, and the sections below are written for those answers.
+Status: planned 2026-12-24, from the planned-features Inbox. **Phase 0 done 2026-12-24** (findings below, the user's Windows Chrome included). **Phase 1 built 2026-12-24** in `video-shelf`, **released 2026-12-28 as video-shelf 0.1.0** (public on GitHub). **Phase 2 built 2026-12-28** in harbor, **released the same day in harbor 0.4.0**. **Phase 3 built 2026-12-28** in both repos (released the same day in video-shelf 0.2.0 and harbor 0.4.0): converted copies are MP4 files, not HLS. **Phase 5's styled subtitles built and released 2026-12-28** in video-shelf 0.3.0 and harbor 0.5.0; its lookup is in video-shelf 0.4.0 and harbor 0.6.0. **Picture (PGS) subtitles** are in video-shelf 0.5.0 and harbor 0.7.0. **Decided 2026-12-24**: the user answered Q1–Q8 (see "Decisions" at the end). Q1–Q4 went with the recommendation. Q5 (metadata) and Q6 (guests) went with the alternative, and the sections below are written for those answers.
 
 ## What was asked
 
@@ -332,7 +332,7 @@ Off by default. When it is on, the **server** asks an outside service about a se
 - Not chosen: transcoding live while you watch on this CPU, which stutters and blocks other streams.
 - Revisit the Go sidecar here, if measurements call for it.
 
-**PGS no longer needs this phase** (released 2026-12-29 in video-shelf 0.5.0). The page draws the pictures over the video, as it does styled subtitles, so nothing is burned in and tracks can be switched while watching. What's left of phase 4 is HEVC on devices that can't decode it.
+**PGS no longer needs this phase** (released 2026-12-29 in video-shelf 0.5.0 and harbor 0.7.0). The page draws the pictures over the video, as it does styled subtitles, so nothing is burned in and tracks can be switched while watching. What's left of phase 4 is HEVC on devices that can't decode it.
 
 - ffmpeg copies the track out once (`subs?picture=1`); at most 1 GB of them is kept.
 - video-shelf has its own small reader. The `libpgs` package was tried first and left out: subtitles that fade in never showed, and neither did the first one when playback started inside it.
