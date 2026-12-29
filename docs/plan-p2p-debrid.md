@@ -1,6 +1,6 @@
 # Plan: p2p and debrid
 
-Status: draft, 2026-12-29, from the planned-features Inbox. Nothing built. The questions at the end are open; the sections above them are written for the recommended answers.
+Status: decided 2026-12-29 (see "Decisions" at the end), from the planned-features Inbox. Next is phase 0, the prototype. Nothing is built in harbor.
 
 ## What was asked
 
@@ -48,13 +48,22 @@ The likely shape is a cache file filled by Range requests, starting wherever the
 | Key | `Authorization: Bearer` | `Bearer`, but `requestdl` takes it **in the URL** | `Bearer` | `Bearer` |
 
 - **AllDebrid refuses servers and some VPNs** (`NO_SERVER`). At home that's fine. It matters if harbor moves to a rented machine.
-- They differ enough that each needs its own client. Build one, for the service you have (Q3), behind a small interface: `add(link)`, `status(id)`, `files(id)`, `link(file)`, `remove(id)`.
+- They differ enough that each needs its own client. Build one, for Real-Debrid (Q3), behind a small interface: `add(link)`, `status(id)`, `files(id)`, `link(file)`, `remove(id)`.
 
 Sources: [Real-Debrid](https://api.real-debrid.com/), [TorBox](https://api.torbox.app/openapi.json), [AllDebrid](https://docs.alldebrid.com/), [Premiumize](https://www.premiumize.me/api).
 
+### Real-Debrid in detail
+
+- **Statuses** of a torrent: `magnet_conversion`, `waiting_files_selection`, `queued`, `downloading`, `compressing`, `uploading`, `downloaded`; and the failures `magnet_error`, `error`, `virus`, `dead`.
+- `torrents/info/{id}` gives the files (`id`, `path`, `bytes`) and, once downloaded, `links`. Each link goes through `unrestrict/link`, whose `download` is the real address.
+- `unrestrict/link` also says how many connections a file may use (`chunks`). dl-queue uses one.
+- **A link may not be one file.** Results have a `split` size, and the service can pack several files into one. The prototype checks what a normal pick gives.
+- Refused requests count toward the 250 a minute, and hammering it gets you blocked for a while. So: one poller, slow, and it backs off on a 429.
+- Its docs warn against using the private token in public apps and offer a device sign-in (OAuth2) that never shows the token. Phase 1 starts with the token, kept like any site key; the device sign-in is a possible later step.
+
 ### How a fetch goes
 
-1. On the Download tab you paste a magnet or a file-host link and choose the service.
+1. On the Download tab you paste a magnet or a file-host link.
 2. Harbor adds it there and shows the files. You pick which ones.
 3. **The service fetches it.** This can take seconds or hours, so it mustn't hold a download worker. One thread asks about all waiting items, well inside the limits.
 4. When it's ready, each picked file becomes an ordinary dl-queue download: lanes, speed limit, quiet hours, retries and history all apply.
@@ -115,13 +124,15 @@ If it's built: rqbit as an optional program harbor starts and stops, checked by 
 
 Tests use a stand-in server written from the docs, as the online lookup does, and never a real service, key or torrent.
 
-## Questions
+## Decisions (2026-12-29)
 
-1. **Fetch or stream?** Recommended: fetch first, and decide on streaming after the prototype. Other: go straight for streaming.
-2. **Does Video stay "your own files"?** Recommended: yes. What arrives becomes a file of yours, and there is no catalog or search. Other: titles that aren't on disk also show in Video.
-3. **Which service do you have?** Real-Debrid, TorBox, AllDebrid, Premiumize or none yet. This decides which client is built.
-4. **Whose key?** Recommended: each account's own, as with saved site keys. Other: one key in `.env` for everyone with the permission. Check the service's terms first, since sharing an account may break them.
-5. **P2P at all?** Recommended: leave it until debrid works, then decide. If yes: is there a VPN on this computer, and may harbor upload?
+The user has Real-Debrid, and took the recommendation on the rest.
+
+1. **Fetch first.** Streaming is decided after the prototype's numbers. Not chosen: straight to streaming.
+2. **Video stays your own files.** What arrives becomes a file of yours. No catalog, no search.
+3. **The service is Real-Debrid.** Only its client is built. The small interface stays, so another could be added.
+4. **Each account's own key**, encrypted like the saved site keys. Not chosen: one key in `.env`.
+5. **P2P is decided after debrid works.** Still to ask then: a VPN on this computer, and whether harbor may upload.
 
 ## Not checked
 
