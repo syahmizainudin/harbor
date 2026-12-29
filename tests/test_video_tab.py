@@ -118,6 +118,11 @@ class VideoTabTests(HttpBase):
         for name in ("worker", "glue", "wasm", "font"):
             self.assertEqual(self.guest("GET", f"/api/video/asset?name={name}")[0], 200, name)
         self.assertEqual(self.guest("GET", f"/api/video/fonts?id={eid}")[:2], (200, {"fonts": ["abc"]}))
+        # And a picture (PGS) track, which is part of `subs`.
+        track = Path(self.tmp.name) / "track.sup"
+        track.write_bytes(b"PG")
+        self.video.pictures = lambda episode_id, track_, visible=None: track
+        self.assertEqual(self.guest("GET", f"/api/video/subs?id={eid}&track=s0&picture=1")[:2], (200, b"PG"))
         # Favourites, watched marks, folders and the folder list need an account.
         sid = self.video.series_list()[0]["id"]
         self.assertEqual(self.guest("POST", "/api/video/favourite", {"id": sid})[0], 401)
