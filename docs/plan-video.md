@@ -338,7 +338,8 @@ Off by default. When it is on, the **server** asks an outside service about a se
 - video-shelf has its own small reader. The `libpgs` package was tried first and left out: subtitles that fade in never showed, and neither did the first one when playback started inside it.
 - Checked in Linux Chrome with generated clips: place, size, times, seeking while paused, fades, cropping, full screen, a converted copy, and a video cut wider than its subtitles.
 - Also compared with ffmpeg's own drawing on one subtitle file made by other software: the same to within 2 of 255 per colour.
-- **Still open:** a real Blu-ray file, how long a big file takes the first time, other browsers. VobSub (DVD) still can't be shown.
+- **On a real Blu-ray file** they look right to the user (2026-12-29; browser and first-time wait not noted).
+- **Still open:** how long a big file takes the first time, other browsers. VobSub (DVD) still can't be shown.
 
 ### Phase 5: online lookup and styled subtitles
 
