@@ -4,7 +4,7 @@ Each release has a `## <version>` section. The release pipeline publishes that s
 
 ## Unreleased
 
-- **Fetch through Real-Debrid** (off by default, `HARBOR_DEBRID=true`): on the Download tab, paste magnet or file-host links. Your own Real-Debrid account fetches them, you choose which files of a magnet you want, and they download like anything else: folder, lane, speed limit, "Then", history. Needs accounts and the new permission `debrid.use`, which only Admin has at first. Your key is kept encrypted with your other site keys; harbor never shows it or the real file addresses. Nothing is removed from your Real-Debrid account. Needs dl-queue's `url_for`.
+- **Fetch through Real-Debrid** (off by default, `HARBOR_DEBRID=true`): on the Download tab, paste magnet or file-host links. Your own Real-Debrid account fetches them, you choose which files of a magnet you want, and they download like anything else: folder, lane, speed limit, "Then", history. Needs accounts and the new permission `debrid.use`, which only Admin has at first. Your key is kept encrypted with your other site keys; harbor never shows it or the real file addresses. Nothing is removed from your Real-Debrid account. Uses dl-queue 0.7.0.
 
 ## 0.8.1
 
