@@ -1,6 +1,6 @@
 # Plan: a new design for harbor's page
 
-Status: direction chosen 2026-12-30 ("A: Sidebar", from a clickable mock-up of two directions). Nothing is built yet.
+Status: direction chosen 2026-12-30 ("A: Sidebar", from a clickable mock-up of two directions). Step 1 is built; steps 2 to 7 are not.
 
 ## What was asked
 
@@ -63,9 +63,11 @@ Measured on harbor 0.13.0 with sample data, in a 1280 × 800 window and on a 390
 
 Each step is a release of its own. Steps 1 to 5 touch only this repo and keep today's colours, so the framed pages don't clash with the shell in the meantime.
 
-1. **The shell and the phone bar.** The grouped sidebar, the page headers, the bottom bar with More, and Add links.
+1. **The shell and the phone bar** (built). The grouped sidebar, the page headers, the bottom bar with More, and Add links.
    - Files: `harbor/ui/shell.html` and the tab files, `tabs.js`, `SideAccount.svelte`, and a new component for the bottom bar.
    - Keep the `tab-<name>`, `pane-<name>` and `badge-<name>` ids: `tabs.js`, the queues and `tests/test_page.py` use them.
+   - The tab is still called Download, as in the README and the Chrome extension. It becomes Downloads with step 2.
+   - Add links is in Home's header on a phone, where there is no sidebar.
    - The open reader still takes the whole window (`body.reading`), on a phone too.
    - Tests: which four tabs a phone shows for an admin, a Reader and a guest, and with modules off, in `web/test/`.
 2. **One add box on Downloads.** `Download.svelte` and `Debrid.svelte` share one box.
@@ -82,6 +84,7 @@ Each step is a release of its own. Steps 1 to 5 touch only this repo and keep to
    - Whose jobs: the ones Downloads and Convert show you.
 5. **Admin.** The section list, tick boxes, and one Save changes.
    - Settings are saved one by one through today's action, so each is checked and audited as now. If one is refused, the others stay saved, and that field keeps its text and shows the server's message.
+   - On a phone, the tick boxes in Roles, Library access and Video guests lose their role names today, because table headings are hidden there. Each box gets its role's name beside it.
    - Locked settings and "restart harbor to use it" stay as they are.
 6. **The new colours, in every page at once.** Harbor (`shell.html`, `login.html`, `extension/popup.html`) and the pages of cbz-webp, dl-queue, cbz-shelf, rpgm-shelf and video-shelf.
    - The five tools are released first and pinned here in one harbor release.

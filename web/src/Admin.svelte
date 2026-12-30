@@ -5,6 +5,7 @@
   import { untrack } from "svelte";
   import { admin as adm } from "./admin.svelte.js";
   import { api, fmt, say, store } from "./core.js";
+  import PageHead from "./PageHead.svelte";
   import { refresh } from "./poll.js";
 
   const SECTIONS = [
@@ -246,6 +247,8 @@
     } catch (e) { say(seMsg, e.message, true); }
   }
 </script>
+
+<PageHead title="Admin" note="Who can use what, and how harbor runs." />
 
 <div class="subtabs" role="tablist" aria-label="Admin sections" hidden={offered.length < 2}>
   {#each offered as [key, label] (key)}

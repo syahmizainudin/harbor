@@ -2,6 +2,12 @@
 
 Each release has a `## <version>` section. The release pipeline publishes that section as the GitHub release notes, and refuses to release a version without one.
 
+## Unreleased
+
+- **The page has a new layout** (`docs/plan-redesign.md`, step 1 of 7; the colours stay for now). The sidebar's tabs are in groups: Home, Library, Video and Games first, then Download and Convert, then Admin. **Add links** above them opens the Download tab ready to paste, and each of harbor's own tabs starts with its name and what it does.
+- **On a phone**, a bar at the bottom replaces the one along the top, which hid most tabs off-screen. It has the first four tabs you can use, and **More** holds the rest and your account. Signed out, **Sign in** is in the bar. Tried in Chrome on Linux at phone sizes, not on a phone.
+- Fixed: the Convert form and the queues were wider than a very narrow phone's screen.
+
 ## 0.13.0
 
 Pins cbz-webp 0.5.2 (was 0.5.1), dl-queue 0.7.1 (was 0.7.0), video-shelf 0.8.0 (was 0.7.0), and cbz-shelf 0.7.1 and rpgm-shelf 0.7.1 (both were 0.7.0; only their cbz-webp pin changed).

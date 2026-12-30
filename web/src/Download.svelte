@@ -5,10 +5,11 @@
   import Debrid from "./Debrid.svelte";
   import { picker } from "./dialogs.js";
   import History from "./History.svelte";
+  import PageHead from "./PageHead.svelte";
   import { refresh } from "./poll.js";
   import { savePref } from "./prefs.js";
   import { shell } from "./shell.svelte.js";
-  import { showTab } from "./tabs.js";
+  import { setBadge, showTab } from "./tabs.js";
   import { download as dl, downloadAfter } from "./download.svelte.js";
 
   const STATES = ["queued", "running", "done", "skipped", "failed", "cancelled"];
@@ -41,11 +42,7 @@
     return `Uses ${from}: quality ${after.quality || "–"}%, effort ${after.method}, ${after.delete_original ? "downloaded .zip deleted after verify" : "downloaded .zip kept"}.`;
   });
 
-  $effect(() => {
-    const n = (count.queued || 0) + (count.running || 0);
-    const badge = document.getElementById("badge-download");
-    if (badge.textContent !== String(n || "")) badge.textContent = n || "";
-  });
+  $effect(() => setBadge("download", (count.queued || 0) + (count.running || 0)));
   $effect(() => {
     if (st && dl.lane && !laneNames.includes(dl.lane)) dl.lane = ""; // the lane was removed
   });
@@ -160,6 +157,8 @@
     catch (e) { say(msg, e.message, true); }
   }
 </script>
+
+<PageHead title="Download" note="Fetches files from links into a folder." />
 
 <section class="panel">
   <label for="urls">File URLs (one per line; <span class="mono">{"{1..20}"}</span> in a URL makes one URL per number)</label>

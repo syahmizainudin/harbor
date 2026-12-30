@@ -27,7 +27,7 @@ function render(st) {
   // everything is allowed; signed out (account: null), only the library and videos.
   const mods = { convert: "jobs" in st, download: "downloads" in st, library: "library_can" in st, games: "games_can" in st, video: "video_can" in st };
   const perms = st.account ? st.account.perms : shell.accountsOn ? GUEST_PERMS : null;
-  const accessChanged = JSON.stringify([mods, perms]) !== JSON.stringify([shell.on, shell.perms]);
+  const accessChanged = !shell.tabs.length /* the first poll */ || JSON.stringify([mods, perms]) !== JSON.stringify([shell.on, shell.perms]);
   if (accessChanged) {
     Object.assign(shell.on, mods);
     shell.perms = perms;

@@ -1,10 +1,12 @@
 // The sidebar: the tabs (static buttons in harbor/ui/<name>.html, plus third-party modules' tabs added
-// here), what each user may see, and collapsing. The panes are static too; this shows one at a time.
+// here), what each user may see, the groups, and collapsing. The panes are static too; this shows one at a
+// time. It also lists the tabs for the phone's bottom bar (PhoneBar.svelte).
 import { admin as adm } from "./admin.svelte.js";
 import { convert as cv } from "./convert.svelte.js";
 import { $, store, visit } from "./core.js";
 import { download as dl } from "./download.svelte.js";
 import { home } from "./home.svelte.js";
+import { groupStarts } from "./nav.js";
 import { can, shell } from "./shell.svelte.js";
 
 // Reloading keeps the open tab; a new visit starts on Home.
@@ -23,6 +25,7 @@ export function showTab(name) {
   const frame = $("pane-" + name)?.querySelector("iframe[data-src]"); // a third-party module's tab
   if (frame && !frame.src) frame.src = frame.dataset.src;
   if (name === "admin") adm.wake(); // the audit log and series load again
+  shell.tab = name;
   home.active = name === "home";
   visit.set("tab", name);
 }
@@ -37,7 +40,31 @@ export function openAt(name, hash) {
   }
   showTab(name);
 }
-export const currentTab = () => document.querySelector('.tab[aria-selected="true"]')?.dataset.tab;
+export const currentTab = () => shell.tab;
+
+// A click on a tab, in the sidebar or the phone's bar. The tabs with live queues poll at once.
+let clicked = () => {};
+export function openTab(name) { showTab(name); clicked(name); }
+
+export function addLinks() {
+  openTab("download");
+  $("urls").focus();
+}
+
+// A tab's queued and running jobs, on its sidebar button and in the phone's bar.
+export function setBadge(name, n) {
+  const badge = $("badge-" + name);
+  if (badge.textContent !== String(n || "")) badge.textContent = n || "";
+  shell.counts[name] = n;
+}
+
+// The tabs now shown: the gap before each group, and the list for the phone's bar.
+function listTabs() {
+  const shown = [...document.querySelectorAll(".tab")].filter(t => !t.hidden);
+  const starts = groupStarts(shown.map(t => t.dataset.tab));
+  for (const t of shown) t.toggleAttribute("data-group", starts.includes(t.dataset.tab));
+  shell.tabs = shown.map(t => ({ name: t.dataset.tab, label: t.querySelector(".txt").textContent, icon: t.querySelector("svg").outerHTML }));
+}
 
 const on = () => shell.on;
 const TAB_NEEDS = {
@@ -57,6 +84,8 @@ export const mayOpen = tab => TAB_NEEDS[tab]();
 // buttons, the "Then" choice and the Admin sections.
 export function applyAccess() {
   for (const [tab, ok] of Object.entries(TAB_NEEDS)) $("tab-" + tab).hidden = !ok();
+  $("addLinks").hidden = !mayOpen("download");
+  listTabs();
   const current = currentTab();
   if (!current || !TAB_NEEDS[current]()) {
     const first = Object.keys(TAB_NEEDS).find(t => TAB_NEEDS[t]());
@@ -95,7 +124,7 @@ export function renderExtraTabs(list) {
     b.dataset.tab = t.name;
     b.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 10h16M10 10v10"/></svg><span class="txt"></span>';
     b.querySelector(".txt").textContent = t.label;
-    b.onclick = () => showTab(t.name);
+    b.onclick = () => openTab(t.name);
     $("tab-admin").before(b);
     const pane = document.createElement("div");
     Object.assign(pane, { id: "pane-" + t.name, className: "pane-frame", hidden: true });
@@ -123,8 +152,10 @@ function setNarrow(narrow) {
 
 // Once, at load: the tab buttons, the remembered tab and sidebar width, and the library reader's messages.
 export function startTabs(onTabClick) {
-  for (const t of document.querySelectorAll(".tab")) t.onclick = () => { showTab(t.dataset.tab); onTabClick(t.dataset.tab); };
-  showTab(["convert", "download", "library", "games", "video", "admin"].includes(startTab) ? startTab : "home");
+  for (const t of document.querySelectorAll(".tab")) t.onclick = () => openTab(t.dataset.tab);
+  clicked = onTabClick;
+  $("addLinks").onclick = addLinks;
+  showTab(TAB_NEEDS[startTab] ? startTab : "home");
   if (startTab === "admin") $("tab-admin").hidden = false;
   $("collapse").onclick = () => setNarrow(!document.body.classList.contains("narrow"));
   setNarrow(store.get("narrow") === "1");

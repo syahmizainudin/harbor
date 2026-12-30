@@ -31,14 +31,17 @@ The six pages (harbor's, built from `harbor/ui/`, and the pages of cbz-webp, dl-
 
 ### Layout
 
-- **Sidebar** (`nav.side`, 200px, collapses to 58px icons): the logo, one `.tab` per section with an icon and an optional `.badge` count, and the account or **Sign in** button at the bottom.
+- **Sidebar** (`nav.side`, 200px, collapses to 58px icons): the logo, **Add links** (for those with `download`), one `.tab` per section with an icon and an optional `.badge` count, and the account or **Sign in** button at the bottom. The tabs are in groups with a gap between them: what you read, watch and play; the queues; then third-party tabs and Admin (`web/src/nav.js`). A group with no tab leaves no gap.
+- **Phone** (720px and narrower): a bar at the bottom (`PhoneBar.svelte`) takes the sidebar's place, with the first four tabs you may use and **More** for the rest and your account. Signed out, the last place is **Sign in**. More's badge counts the jobs in the tabs behind it. The bar's buttons are not `.tab`s; they open the same tabs.
 - **The open tab** fills the rest. Its content sits in `.pane-inner` (at most 1100px wide, centred), as a stack of `.panel`s.
+- **Every tab of harbor's own starts with `PageHead`:** its name, one line about it, and any buttons on the right. The framed pages have their own headers.
 - The Library tab frames cbz-shelf's page (`/library`). While a book is open the reader takes the whole window (`body.reading`).
 
 ### Pieces
 
 | Piece | Markup | Use it for |
 |---|---|---|
+| Page heading | `<PageHead title note>` | The top of a tab, once |
 | Panel | `section.panel` | Each block of a tab |
 | Panel heading | `.bar-head` with `<strong>` and a `.note` | A panel's title, one line on what it does, and its buttons on the right |
 | Sub-tabs | `nav.subtabs` of `button[role=tab][aria-selected]` | Sections of one place (Admin, Account). Offer only the ones the user may use, hide the bar when there's one, remember the last (`store`), load data when a sub-tab opens |
@@ -51,7 +54,7 @@ The six pages (harbor's, built from `harbor/ui/`, and the pages of cbz-webp, dl-
 | Form, one line | `form.adm-form` | Admin "add or edit" rows: inputs wrap, the primary button ends the row, extras take a full line below |
 | Message | `div.msg`, filled with `say(el, text, err)` | The result of an action, under its form. Errors in `--bad` |
 | Dialog | `<dialog>` with `.dlg-head` (title, Close link on the right), `.dlg-body`, `.dlg-foot` (note on the left, main action on the right) | Account, sign-in, folder picker, series edit. Open with `showModal()`; size with `width: min(<px>, calc(100vw - 32px))` |
-| Badge | `.badge` (hidden when empty) | Queued and running counts on a sidebar tab |
+| Badge | `.badge` (hidden when empty) | Queued and running counts on a sidebar tab and in the phone's bar; set with `setBadge(tab, n)` |
 | List with actions | `ul.tokens` of `li` (text left, button right) | Tokens, sessions |
 
 ### Behaviour

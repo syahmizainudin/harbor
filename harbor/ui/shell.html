@@ -24,6 +24,7 @@
          font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
   /* Layout: a sidebar with the tabs, and the open tab filling the rest of the window. */
   body { display: grid; grid-template-columns: auto 1fr; height: 100vh; overflow: hidden; }
+  body { height: 100dvh; }  /* a phone browser's own toolbars must not cover the bottom bar */
   nav.side { display: flex; flex-direction: column; gap: 4px; width: 200px; padding: 14px 10px; background: var(--panel);
              border-right: 1px solid var(--line); overflow: auto; }
   main { min-width: 0; overflow: auto; }
@@ -41,6 +42,10 @@
   .tab:hover { background: var(--hover); filter: none; }
   .tab[aria-selected="true"] { color: var(--text); background: var(--chip); box-shadow: inset 3px 0 0 var(--accent); }
   .tab .badge { margin-left: auto; }
+  .tab[data-group] { margin-top: 16px; }  /* starts a group (tabs.js) */
+  #addLinks { display: flex; align-items: center; justify-content: center; gap: 8px; margin-bottom: 12px; padding: 8px 10px; }
+  #addLinks svg { width: 18px; height: 18px; flex: none; }
+  #phoneBarApp, .phone-only { display: none; }
   .side-acct { margin-top: auto; }
   .side-btn { display: flex; align-items: center; gap: 10px; width: 100%; border: none; background: none; color: var(--text);
               text-align: left; padding: 8px 10px; font-weight: 600; }
@@ -68,19 +73,19 @@
   #collapse:hover { background: var(--hover); filter: none; }
   /* Collapsed: icons only. */
   body.narrow nav.side { width: 58px; }
-  body.narrow .brand span, body.narrow .tab .txt, body.narrow #collapse .txt { display: none; }
-  body.narrow .tab .badge { position: absolute; margin: -16px 0 0 10px; }
+  body.narrow .brand span, body.narrow .tab .txt, body.narrow #addLinks .txt, body.narrow #collapse .txt { display: none; }
+  body.narrow .tab .badge { position: absolute; top: -3px; right: -3px; margin: 0; }
   body.narrow .tab { position: relative; justify-content: center; }
   /* While a book is open, the reader gets the whole window. */
   body.reading { grid-template-columns: 1fr; }
-  body.reading nav.side { display: none; }
+  body.reading nav.side, body.reading #phoneBarApp { display: none; }
   .badge { display: inline-block; min-width: 18px; padding: 0 6px; margin-left: 6px; border-radius: 999px;
            background: var(--accent); color: var(--accent-text); font-size: 11px; line-height: 18px; text-align: center; }
   .badge:empty { display: none; }
   [hidden] { display: none !important; }
   /* Until the first /api/state says what this visitor may use, show no tabs and no pane, so a
      signed-out visitor never sees Convert or Download for a moment. render() removes the class. */
-  body.loading .tabs, body.loading main { visibility: hidden; }
+  body.loading .tabs, body.loading main, body.loading #phoneBarApp { visibility: hidden; }
   .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px; margin-bottom: 16px; }
   label, .label { display: block; font-weight: 600; margin-bottom: 6px; }
   .label-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
@@ -158,17 +163,16 @@
   .pane-frame iframe { display: block; width: 100%; height: 100%; border: none; background: var(--bg); }
   /* @parts:style */
   @media (max-width: 720px) {
-    /* Small screens: the sidebar becomes a bar along the top. */
-    body, body.narrow { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
-    nav.side, body.narrow nav.side { width: auto; flex-direction: row; align-items: center; padding: 6px 8px;
-                                     border-right: none; border-bottom: 1px solid var(--line); }
-    .tabs { flex-direction: row; }
-    .side-foot, .brand span, body.narrow .tab .txt, .side-btn .txt { display: none; }
-    .side-acct { margin: 0 0 0 auto; }
-    body.narrow .tab .badge { position: static; margin: 0 0 0 6px; }
+    /* Small screens: a bar along the bottom (PhoneBar.svelte) in place of the sidebar. */
+    body { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
+    nav.side { display: none; }
+    body:not(.reading) #phoneBarApp { display: block; }
+    .phone-only { display: block; flex: none; }
+    .pane-inner { padding-top: 16px; }
     thead { display: none; }
+    table, tbody { display: block; }
     tr { display: block; border-top: 1px solid var(--line); padding: 8px 0; }
-    td { display: block; border: none; padding: 2px 0; }
+    td { display: block; border: none; padding: 2px 0; overflow-wrap: anywhere; }
   }
 </style>
 </head>
@@ -195,6 +199,7 @@
 </svg>
   <span>Harbor</span></h1>
 
+  <button id="addLinks" class="primary" title="Add links to download" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span class="txt">Add links</span></button>
   <div class="tabs" role="tablist" aria-orientation="vertical">
     <!-- @parts:tab -->
   </div>
@@ -205,6 +210,7 @@
 <main>
   <!-- @parts:pane -->
 </main>
+<div id="phoneBarApp"></div>
 
 <!-- @parts:dialog -->
 <div id="dialogsApp"></div>

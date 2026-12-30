@@ -9,6 +9,7 @@ import { $, store } from "./core.js";
 import { signIn } from "./dialogs.js";
 import Download from "./Download.svelte";
 import Home from "./Home.svelte";
+import PhoneBar from "./PhoneBar.svelte";
 import Picker from "./Picker.svelte";
 import { refresh, startPolling } from "./poll.js";
 import { loadStored } from "./prefs.js";
@@ -17,6 +18,7 @@ import SignIn from "./SignIn.svelte";
 import { startTabs } from "./tabs.js";
 
 mount(SideAccount, { target: $("sideAcctApp") });
+mount(PhoneBar, { target: $("phoneBarApp") });
 mount(Home, { target: $("homeApp") });
 mount(Convert, { target: $("convertApp") });
 mount(Download, { target: $("downloadApp") });

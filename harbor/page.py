@@ -2,8 +2,8 @@
 
 The page is static HTML plus one built script. ``ui/shell.html`` is the page around the tabs: the head
 and every shared style, the sidebar with the logo, ``<main>``, and the mount points the script fills
-(the sidebar's account button, the dialogs). Each tab has its own file, ``ui/<name>.html``, with up to
-four sections, each starting on a marker line of its own:
+(the sidebar's account button, the phone's bottom bar, the dialogs). Each tab has its own
+file, ``ui/<name>.html``, with up to four sections, each starting on a marker line of its own:
 
     <!-- @style -->   <style> … </style>    CSS only this tab uses
     <!-- @tab -->     the sidebar button
@@ -29,8 +29,9 @@ from pathlib import Path
 UI = Path(__file__).parent / "ui"
 APP = "app.js"  # written by ``npm run build`` in web/
 
-# Sidebar order. Every part is always in the page; ``applyPerms`` hides the tabs a user can't use.
-PARTS = ("home", "convert", "download", "library", "games", "video", "admin")
+# Sidebar order; ``web/src/nav.js`` has the groups. Every part is always in the page;
+# ``applyAccess`` hides the tabs a user can't use.
+PARTS = ("home", "library", "video", "games", "download", "convert", "admin")
 
 SECTIONS = ("style", "tab", "pane", "dialog")
 REQUIRED = ("tab", "pane")

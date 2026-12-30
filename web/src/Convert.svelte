@@ -6,8 +6,10 @@
   import { api, base, fmt, say } from "./core.js";
   import { picker } from "./dialogs.js";
   import History from "./History.svelte";
+  import PageHead from "./PageHead.svelte";
   import { refresh } from "./poll.js";
   import { savePref } from "./prefs.js";
+  import { setBadge } from "./tabs.js";
 
   const STATES = ["queued", "running", "done", "skipped", "failed", "cancelled"];
   let msg; // #msg is also the page's message line: the hand-written script writes to it with say()
@@ -27,11 +29,7 @@
     return { bin, bout };
   });
 
-  $effect(() => {
-    const n = (count.queued || 0) + (count.running || 0);
-    const badge = document.getElementById("badge-convert");
-    if (badge.textContent !== String(n || "")) badge.textContent = n || "";
-  });
+  $effect(() => setBadge("convert", (count.queued || 0) + (count.running || 0)));
 
   const lines = () => cv.paths.split("\n").map(s => s.trim()).filter(Boolean);
   const pct = j => (j.total ? Math.round(100 * j.done / j.total) : 0);
@@ -65,6 +63,8 @@
     if (confirm("Cancel every queued and running conversion?")) post("/api/cancel-all", {});
   }
 </script>
+
+<PageHead title="Convert" note="Makes .zip and .cbz archives smaller, as WebP .cbz files." />
 
 <section class="panel">
   <div class="label-row">
@@ -145,7 +145,7 @@
 <History kind="convert" id="cvHist" what="finished conversions, kept after Clear finished and restarts" jobs={jobs} />
 
 <style>
-  .q { display: flex; align-items: center; gap: 10px; }
-  .q input[type="range"] { width: 180px; }
+  .q { display: flex; align-items: center; gap: 10px; max-width: 100%; }
+  .q input[type="range"] { width: 180px; min-width: 0; }
   .q input[type="number"] { width: 64px; padding: 4px 6px; }
 </style>

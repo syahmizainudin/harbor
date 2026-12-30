@@ -6,8 +6,9 @@
   import { api, $ as el } from "./core.js";
   import { home } from "./home.svelte.js";
   import { ago, CONTINUE, finishedJobs, finishedKey, newCards, NEW, nowJobs, playingCards, readingCards, watchingCards } from "./homerows.js";
+  import PageHead from "./PageHead.svelte";
   import { can, shell } from "./shell.svelte.js";
-  import { mayOpen, openAt, showTab } from "./tabs.js";
+  import { addLinks, mayOpen, openAt, showTab } from "./tabs.js";
 
   const LABEL = { convert: "Convert", download: "Download", library: "Library", games: "Games", video: "Video" };
   let reading = $state.raw([]), watching = $state.raw([]), fresh = $state.raw([]), finished = $state.raw([]);
@@ -73,6 +74,8 @@
     box.scrollIntoView({ block: "start" });
   }
 </script>
+
+<PageHead title="Home" note="What to continue, what’s new and what’s running.">{#if mayOpen("download")}<button class="primary phone-only" onclick={addLinks}>Add links</button>{/if}</PageHead>
 
 <svelte:document onvisibilitychange={() => { if (!document.hidden && ready) load(); }} />
 

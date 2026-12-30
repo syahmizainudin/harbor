@@ -45,8 +45,8 @@ harbor user add YOUR-NAME --admin     # asks for a password (8 or more character
 `harbor user add` takes `--role NAME` (default Member). The last admin who can sign in can't be disabled, removed or given another role. Each user has their own reading progress, Continue reading, favourites and reader settings in the Library tab. Book and series details are shared. Reading progress from before accounts existed goes to the first admin when harbor starts.
 
 - **Signing in:** a signed-out visit shows Home (what was added lately), the Library tab, the Video tab when it is on, and a **Sign in** button. A session lasts `HARBOR_SESSION_DAYS` (30) days after it was last used. After 5 wrong passwords for a name, that name is locked for 15 minutes.
-- **Signing in** happens in a dialog over the page (**Sign in**, bottom of the sidebar). Signing out takes you back to the home page as a guest.
-- **Your account** (bottom of the sidebar), in sub-tabs: **Password** (changing it signs out your other browsers), **Defaults**, **Sessions** (every browser signed in to your account; sign any of them out) and **Tokens** (for the Chrome extension and reader apps). Sign out is at the bottom.
+- **Signing in** happens in a dialog over the page (**Sign in**, bottom of the sidebar, or in the bar at the bottom on a phone). Signing out takes you back to the home page as a guest.
+- **Your account** (bottom of the sidebar, or under **More** on a phone), in sub-tabs: **Password** (changing it signs out your other browsers), **Defaults**, **Sessions** (every browser signed in to your account; sign any of them out) and **Tokens** (for the Chrome extension and reader apps). Sign out is at the bottom.
 - **Roles:** every account has one. Admin has every permission and can't be changed. Member (convert, download, delete originals, read the library) and Reader (read the library) come built in, and admins can add more. Tabs and buttons you can't use are hidden, and harbor refuses them anyway.
 
   | Permission | Lets you |
@@ -377,7 +377,7 @@ With accounts, someone with the `settings.manage` permission (Admin has it) can 
 
 ## The page
 
-The tabs are in a sidebar on the left; **« Collapse** shrinks it to icons. While a book is open, the sidebar steps aside and the reader fills the window.
+The tabs are in a sidebar on the left; **« Collapse** shrinks it to icons, and **Add links** opens the Download tab ready to paste. On a phone, a bar at the bottom holds the first four tabs, and **More** has the rest and your account. While a book is open, both step aside and the reader fills the window.
 
 **Watch folders:** with `HARBOR_WATCH_DIRS`, every `.zip` or `.cbz` that appears in those folders (or their subfolders) is converted with harbor's Convert defaults, once it has stopped changing (checked every `HARBOR_WATCH_POLL` seconds). Each file is converted once, and one that fails is tried again only after it changes. Originals are **kept** unless `HARBOR_WATCH_DELETE_ORIGINAL=true`, whatever `HARBOR_DELETE_ORIGINAL` says, because nobody looks at a watched file first. With accounts, these conversions belong to nobody, so only people with `jobs.see_all` see them. The Convert tab shows how many folders are watched.
 
