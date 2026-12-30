@@ -169,10 +169,14 @@ class RealDebrid:
         """Choose the torrent's files, which starts it (202, already done, is fine too)."""
         self._ask(auth, "POST", self._path("selectFiles", torrent_id), files=",".join(map(str, files)))
 
-    def link(self, auth, link: str) -> str:
-        """The real address of a file. A secret, and it expires: ask just before using it."""
+    def file(self, auth, link: str) -> tuple[str, str]:
+        """The real address of a file, and its name. The address is a secret, and it expires: ask just
+        before using it."""
         d = self._ask(auth, "POST", "unrestrict/link", link=link)
         url = d.get("download") if isinstance(d, dict) else None
         if not isinstance(url, str) or not url:
             raise DebridError(f"{NAME} gave no link for this file")
-        return url
+        return url, str(d.get("filename") or "")
+
+    def link(self, auth, link: str) -> str:
+        return self.file(auth, link)[0]

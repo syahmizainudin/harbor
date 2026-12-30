@@ -6,6 +6,8 @@ then downloaded like any other file (``docs/plan-p2p-debrid.md``). Off by defaul
   pick from, and when they are ready each one becomes a download.
 * **The real address** of a file is asked for at each attempt (the ``download.url`` event) and never
   kept: a job holds only the link its owner's account can turn into one.
+* **Watch** instead of Fetch: when a file is ready it goes to the Video module, which plays it while it
+  arrives (the ``video.remote`` event). Only with ``HARBOR_VIDEO_REMOTE``, and for ``video.watch``.
 * **One thread** asks the service about every waiting magnet, slowly, so a wait of hours never
   holds a download worker and the service's request limit isn't neared.
 * Nothing is ever deleted from the user's Real-Debrid account.
@@ -24,6 +26,7 @@ from . import URL_DEBRID
 
 NAME = "debrid"
 USE = "debrid.use"
+WATCH = "video.watch"
 REF = "debrid"  # a download's ``auth_ref``: its address comes from here
 ITEMS_MAX = 100  # per account
 LINKS_MAX = 50  # per add
@@ -58,6 +61,7 @@ class Item:
     files: list = field(default_factory=list)
     picked: list = field(default_factory=list)
     message: str = ""
+    watch: bool = False  # played while it arrives, not downloaded
     progress: int = 0  # these three are only in memory
     next_at: float = 0.0
     waits: int = 0  # requests in a row that must be asked again
@@ -72,6 +76,7 @@ class Item:
             "files": len(self.files),
             "picked": len(self.picked),
             "dest_dir": self.dest,
+            "watch": self.watch,
             "lane": self.lane,
             "created_at": self.created_at,
         }
@@ -114,7 +119,7 @@ class Waiting:
             self._items[r["id"]] = Item(
                 r["id"], r["user_id"], r["link"], r["dest"], r["lane"], json.loads(r["after_json"]),
                 r["created_at"], r["name"], r["state"], r["remote_id"], json.loads(r["files_json"]),
-                json.loads(r["picked_json"]), r["message"],
+                json.loads(r["picked_json"]), r["message"], bool(r["watch"]),
             )  # fmt: skip
 
     # ------------------------------------------------------------ the user's side
@@ -133,8 +138,11 @@ class Waiting:
             raise KeyError("that link isn't waiting any more")
         return item
 
-    def add(self, user_id: int, links: list[str], dest: str, lane: str, after: dict) -> tuple[int, int]:
-        """Put magnets on the list; (added, already there)."""
+    def add(
+        self, user_id: int, links: list[str], dest: str = "", lane: str = "", after=None, watch: bool = False
+    ) -> tuple[int, int]:
+        """Put magnets on the list; (added, already there). ``watch`` needs no folder."""
+        after = after or {}
         added = dupes = 0
         with self._lock:
             mine = [x for x in self._items.values() if x.user_id == user_id]
@@ -147,11 +155,11 @@ class Waiting:
                 now = time.time()
                 with self.accounts._lock:
                     item_id = self.accounts._db.execute(
-                        """INSERT INTO debrid_items(user_id, link, dest, lane, after_json, state, created_at)
-                           VALUES (?,?,?,?,?,?,?)""",
-                        (user_id, link, dest, lane, json.dumps(after), NEW, now),
+                        """INSERT INTO debrid_items(user_id, link, dest, lane, after_json, state, created_at,
+                                                    watch) VALUES (?,?,?,?,?,?,?,?)""",
+                        (user_id, link, dest, lane, json.dumps(after), NEW, now, watch),
                     ).lastrowid
-                self._items[item_id] = Item(item_id, user_id, link, dest, lane, dict(after), now)
+                self._items[item_id] = Item(item_id, user_id, link, dest, lane, dict(after), now, watch=watch)
                 added += 1
         self._wake.set()
         return added, dupes
@@ -336,19 +344,71 @@ class Waiting:
                 return
             self._items.pop(item.id)
         try:
-            self.events.collect(
-                "download.queue",
-                {"urls": info["links"], "dest": item.dest, "lane": item.lane, "after": item.after,
-                 "auth_ref": REF, "owner": item.user_id},
-            )  # fmt: skip
+            if item.watch:
+                self.show(item.user_id, info["links"])
+            else:
+                self.events.collect(
+                    "download.queue",
+                    {"urls": info["links"], "dest": item.dest, "lane": item.lane, "after": item.after,
+                     "auth_ref": REF, "owner": item.user_id},
+                )  # fmt: skip
         except Exception as e:  # noqa: BLE001 - whatever it was, the item goes back on the list
+            lost = "not handed to Video" if item.watch else "not added to the queue"
             known = isinstance(e, (ValueError, OSError))  # harbor's own words: the folder is gone, say
             with self._lock:
                 self._items[item.id] = item
-                self._to(item, FAIL, str(e) if known else f"not added to the queue ({type(e).__name__})")
+                self._to(item, FAIL, str(e) if known else f"{lost} ({type(e).__name__})")
             return
         with self._lock:
             self._drop(item)
+
+    # ------------------------------------------------------------ watched while it arrives
+    def videos(self, user_id: int) -> dict:
+        """``{on, videos}`` from the Video module, or {} without it."""
+        return self.events.collect("video.remotes", user_id)
+
+    def show(self, user_id: int, links: list[str]) -> None:
+        """Hand files to the Video module: all of them, or none."""
+        row = "SELECT created_at, disabled FROM users WHERE id = ?"
+        was = self.accounts._q(row, (user_id,))[0]["created_at"]
+
+        def still() -> bool:  # a removed account's id can go to a new one
+            now = self.accounts._q(row, (user_id,))
+            return bool(now) and now[0]["created_at"] == was and not now[0]["disabled"]
+
+        added = []
+        try:
+            for link in links:
+                want = {"owner": user_id, "address": self.address(user_id, link, still), "still": still}
+                got = self.events.collect("video.remote", want)
+                if not got:
+                    raise ValueError("watching needs Video, which is off")
+                added.append(got["id"])
+        except Exception:
+            for i in added:
+                self.events.collect("video.remote_remove", user_id, i)
+            raise
+
+    def address(self, user_id: int, link: str, still):
+        """What the Video module asks for a file's real address and name, at each connection."""
+
+        def ask() -> tuple[str, str]:
+            from videoshelf.remote import RemoteBusy, RemoteError
+
+            auth = self.key(user_id) if still() else None
+            if auth is None:
+                raise RemoteError(NO_KEY)
+            if quiet := self._quiet_for(user_id):
+                raise RemoteBusy(f"{SERVICE} asks us to slow down", quiet)
+            try:
+                return self.client.file(auth, link)
+            except DebridBusy as e:
+                self._slow_down(user_id, e)
+                raise RemoteBusy(e.reason, e.retry_after) from None
+            except DebridError as e:
+                raise RemoteError(str(e)) from None
+
+        return ask
 
     # ------------------------------------------------------------ a download's address
     def url(self, owners):
@@ -394,8 +454,12 @@ class DebridAPI:
         me = self._me()
         if me is None:
             return {}
+        may = WATCH in me["perms"]
+        remote = self.waiting.videos(me["id"]) if may else {}
         return {
             "debrid": {
+                "watch": bool(remote.get("on")),
+                "videos": remote.get("videos", []),
                 "site": urlsplit(self.waiting.client.base).hostname,  # where its saved key belongs
                 "key": self.waiting.key(me["id"]) is not None,
                 "items": self.waiting.items(me["id"]),
@@ -427,6 +491,8 @@ class DebridAPI:
                 self.waiting.pick(me["id"], body.get("id"), body.get("files"))
             elif action == "retry":
                 self.waiting.retry(me["id"], body.get("id"))
+            elif action == "unwatch":
+                self._unwatch(me, body.get("id"))
             elif action == "remove":
                 self.waiting.remove(me["id"], body.get("id"))
             else:
@@ -436,6 +502,13 @@ class DebridAPI:
         except KeyError as e:
             return 404, {"error": e.args[0]}
         return 200, {"ok": True}
+
+    def _unwatch(self, me: dict, item_id) -> None:
+        if isinstance(item_id, bool) or not isinstance(item_id, int):
+            raise ValueError("id must be a number")
+        got = self.waiting.events.collect("video.remote_remove", me["id"], item_id)
+        if not got.get("removed"):
+            raise KeyError("that video isn't there any more")
 
     def _add(self, me: dict, body: dict) -> tuple[int, dict]:
         links = body.get("links")
@@ -449,12 +522,25 @@ class DebridAPI:
         kinds = [check_link(x) for x in links]
         if self.waiting.key(me["id"]) is None:
             raise ValueError(NO_KEY)
-        checked = self.events.collect("download.check", body)  # dest, lane, after
+        watch = body.get("watch", False)
+        if not isinstance(watch, bool):
+            raise ValueError("watch must be true or false")
+        if watch:
+            if WATCH not in me["perms"]:
+                raise PermissionError("you don't have permission to watch videos")
+            if not self.waiting.videos(me["id"]).get("on"):
+                raise ValueError("watching while a file arrives is turned off (HARBOR_VIDEO_REMOTE)")
+            checked = {"watch": True}
+        else:
+            checked = self.events.collect("download.check", body)  # dest, lane, after
         magnets = [x for x, kind in zip(links, kinds, strict=True) if kind == "magnet"]
         hosts = [x for x, kind in zip(links, kinds, strict=True) if kind == "host"]
         waiting, dupes = self.waiting.add(me["id"], magnets, **checked) if magnets else (0, 0)
         queued = 0
-        if hosts:
+        if hosts and watch:
+            self.waiting.show(me["id"], list(dict.fromkeys(hosts)))
+            queued = len(set(hosts))
+        elif hosts:
             r = self.events.collect(
                 "download.queue", {**checked, "urls": hosts, "auth_ref": REF, "owner": me["id"]}
             )

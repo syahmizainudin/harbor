@@ -135,6 +135,8 @@ class Settings:
     video_cache: int = 20  # GB the converted copies may take
     # Tallest picture made for a device that can't decode a video's own (HEVC): 480, 720, 1080; 0 = never.
     video_picture: int = 720
+    # GB for videos watched while they arrive (Debrid's Watch); 0 = off.
+    video_remote: int = 0
     # Series details looked up online: "off", "anilist", "tmdb" or "both". Sends the series' titles.
     video_lookup: str = "off"
     video_tmdb_key: str = field(default="", repr=False)  # TMDB's API Read Access Token; .env only
@@ -369,6 +371,7 @@ VARS = {
     "video_guest_streams": ("HARBOR_VIDEO_GUEST_STREAMS", _int(0, 16)),
     "video_cache": ("HARBOR_VIDEO_CACHE", _int(1, 100000)),
     "video_picture": ("HARBOR_VIDEO_PICTURE", _picture),
+    "video_remote": ("HARBOR_VIDEO_REMOTE", _int(0, 100000)),
     "video_lookup": ("HARBOR_VIDEO_LOOKUP", _lookup),
     "video_tmdb_key": ("HARBOR_VIDEO_TMDB_KEY", _tmdb_key),
     "video_ffmpeg": ("HARBOR_VIDEO_FFMPEG", _text),

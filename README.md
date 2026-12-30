@@ -183,7 +183,7 @@ The **Video** tab is [video-shelf](https://github.com/syahmizainudin/video-shelf
 - **A picture a device can't decode can be converted too**, when someone signed in clicks **Convert it**: harbor makes an H.264 copy, at most `HARBOR_VIDEO_PICTURE` tall (720; 480 or 1080 also work, 0 never converts pictures). This is slow without a graphics card, minutes for a 1080p episode and hours for a film in 4K, one at a time and at low priority. You can leave the page: it carries on, and the copy is there for every device afterwards. It stops only if somebody else is waiting for another picture after you've left. **Convert season** on the series page does this for every episode that needs it, one after another; a restart of harbor empties that queue, and pressing it again carries on with the rest. HDR becomes normal colours.
 - **Signed-out visitors** can watch (with at most `HARBOR_VIDEO_GUEST_STREAMS` conversions of their own at a time; 0 leaves them what is already converted; they can't start converting a picture), but their place isn't kept and they get no favourites or watched marks. In **Admin → Video guests**, untick a folder to hide it from them. Everyone signed in with `video.watch` sees every folder.
 - **Series details from the internet, if you want them** (off by default). `HARBOR_VIDEO_LOOKUP=anilist` (anime), `tmdb` or `both` fills in plots, genres, posters and, from TMDB, episode titles. What your own files say wins, and series are never renamed. Harbor sends each series' title (or the id in its `tvshow.nfo`) and nothing else; browsers never contact those sites. TMDB needs your own **API Read Access Token** in `HARBOR_VIDEO_TMDB_KEY` (`.env` only; not the shorter API key). A series without a clear match says **Needs a match**, and someone with `video.manage` picks one on its page. Details are refreshed every 30 days.
-- Settings: `HARBOR_VIDEO_DB` (default `~/.local/share/harbor/video.db`), `HARBOR_VIDEO_SCAN` (rescan at start-up), `HARBOR_VIDEO_STREAMS` (conversions at once, 1; 0 never converts), `HARBOR_VIDEO_GUEST_STREAMS`, `HARBOR_VIDEO_CACHE` and `HARBOR_VIDEO_PICTURE` (these four also on the Settings tab, applied at once), `HARBOR_VIDEO_FFMPEG` and `HARBOR_VIDEO_FFPROBE` (the programs to run). Thumbnails and subtitles are kept in `~/.cache/harbor/video/`, and made again if lost.
+- Settings: `HARBOR_VIDEO_DB` (default `~/.local/share/harbor/video.db`), `HARBOR_VIDEO_SCAN` (rescan at start-up), `HARBOR_VIDEO_STREAMS` (conversions at once, 1; 0 never converts), `HARBOR_VIDEO_GUEST_STREAMS`, `HARBOR_VIDEO_CACHE`, `HARBOR_VIDEO_PICTURE` and `HARBOR_VIDEO_REMOTE` (space for videos watched while they arrive, see Real-Debrid; these five also on the Settings tab, applied at once), `HARBOR_VIDEO_FFMPEG` and `HARBOR_VIDEO_FFPROBE` (the programs to run). Thumbnails and subtitles are kept in `~/.cache/harbor/video/`, and made again if lost.
 
 ## Real-Debrid
 
@@ -192,6 +192,16 @@ With `HARBOR_DEBRID=true`, the Download tab gets a second box for **magnet and f
 1. Paste your private API token from your Real-Debrid account page once. It's kept encrypted with your other site keys (**Your account → Sites**).
 2. Paste links, one per line, and press **Fetch**. The folder, lane and **Then** of the form above apply.
 3. A magnet with several files waits for you to choose which ones you want. Real-Debrid then fetches them, which can take seconds or hours, and they join the download queue when they're ready. The list survives a restart.
+
+**Watch while it arrives** (off by default): with Video on too and `HARBOR_VIDEO_REMOTE` set to a number of GB, a **Watch** button plays the file in the Video tab as it comes in, jumping ahead included.
+
+- Watched files go in a cache of that size (`~/.cache/harbor/video/`), not in your folders. The longest unused go first, and a restart of harbor empties it, your place in a video included. To keep a file, fetch it.
+- Subtitles inside the file, and converting what the browser can't play, wait until all of it has arrived. Fetching pauses when nobody has watched for five minutes.
+- Only the account that started a video can see it. It needs `video.watch` as well.
+- The download speed limit and quiet hours don't apply.
+- Not yet tried with a real Real-Debrid account, only against a stand-in.
+
+Good to know:
 
 - It needs accounts and Download on, and the `debrid.use` permission. Each account uses its own key and sees only its own list. Signed-out visitors and the Chrome extension can't use it.
 - Neither your key nor the real address of a file is shown, logged or saved. Harbor asks for a new address at every attempt, because they expire.

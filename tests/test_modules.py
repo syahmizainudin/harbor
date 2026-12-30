@@ -220,6 +220,7 @@ class ModuleTests(unittest.TestCase):
                 "video_guest_streams",
                 "video_cache",
                 "video_picture",
+                "video_remote",
                 "video_lookup",
             ],
         )

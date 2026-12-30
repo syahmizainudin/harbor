@@ -33,9 +33,24 @@ def index_file(library):
 
 
 def subscribe(events, library) -> None:
-    from . import KEPT_VIDEO
+    from . import KEPT_VIDEO, REMOTE_VIDEO
 
     events.on("file.kept", KEPT_VIDEO, index_file(library), NAME)
+    remotes = library.remotes
+    # Videos watched while they arrive, for the module that knows where they are (Debrid).
+    events.on("video.remote", REMOTE_VIDEO, lambda want: {"id": remotes.add(**want)}, NAME)
+    events.on(
+        "video.remotes",
+        REMOTE_VIDEO,
+        lambda owner: {"on": remotes.space > 0, "videos": remotes.list(owner)},
+        NAME,
+    )
+    events.on(
+        "video.remote_remove",
+        REMOTE_VIDEO,
+        lambda owner, item_id: {"removed": remotes.remove(item_id, owner)},
+        NAME,
+    )
 
 
 def default_video_db() -> Path:
@@ -104,6 +119,7 @@ def _open(core):
             guest_streams=s.video_guest_streams,
             cache_bytes=s.video_cache * GB,
             picture_height=s.video_picture,
+            remote_bytes=s.video_remote * GB,
             lookup=s.video_lookup,
             tmdb_key=s.video_tmdb_key,
         )
@@ -225,6 +241,8 @@ def _apply(core, library, name: str, value) -> None:
         library.converter.cache_bytes = value * GB
     elif name == "video_picture":
         library.converter.picture_height = value
+    elif name == "video_remote":
+        library.remotes.space = value * GB
 
 
 class VideoGuestsAdmin:
@@ -286,6 +304,11 @@ EDITABLE = {
         "Tallest picture made for devices that can't play a video's own: 480, 720, 1080 (0: never)",
         "now",
     ),
+    "video_remote": (
+        "Video",
+        "Space for videos watched while they arrive from Real-Debrid, in GB (0: off)",
+        "now",
+    ),
     "video_lookup": (
         "Video",
         "Look series up online: off, anilist, tmdb or both (sends their titles)",
@@ -309,6 +332,7 @@ def _module():
             "video_guest_streams",
             "video_cache",
             "video_picture",
+            "video_remote",
             "video_lookup",
             "video_tmdb_key",
             "video_ffmpeg",

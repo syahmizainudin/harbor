@@ -1,6 +1,6 @@
 # Plan: p2p and debrid
 
-Status: decided 2026-12-29 (see "Decisions" at the end), from the planned-features Inbox. Phase 1 (fetching) is built, tested only against a stand-in server written from Real-Debrid's documentation. Phase 0's test on a real account is waiting for the user, and streaming is decided after it.
+Status: decided 2026-12-29 (see "Decisions" at the end), from the planned-features Inbox. Phase 1 (fetching) is built, tested only against a stand-in server written from Real-Debrid's documentation. Phase 0's test on a real account can't happen yet (no account to test with). **Phase 2 (streaming) was built anyway on 2026-12-30** (not released), the user's choice, tested only against the stand-in; its design is under "Phase 2: how streaming works".
 
 What phase 1 does differently from the text below: the hook in dl-queue is `url_for`, asked for downloads that carry a reference (`auth_ref`); the key is an ordinary saved site key for `api.real-debrid.com`; a download keeps Real-Debrid's own link (`https://real-debrid.com/d/…`, or the file-host link), which only its owner's account can turn into a file; harbor never removes a torrent there, so the interface has no `remove`; and you see only your own waiting list, even with `jobs.see_all`.
 
@@ -126,11 +126,40 @@ If it's built: rqbit as an optional program harbor starts and stops, checked by 
 
 Tests use a stand-in server written from the docs, as the online lookup does, and never a real service, key or torrent.
 
+## Phase 2: how streaming works
+
+**What you see.** Beside **Fetch**, a **Watch** button. The files you pick are listed with **Play**, which opens them in the Video tab while they still arrive. They live in a cache with a limit, not in your folders: to keep one, fetch it.
+
+**One cache file per video, with holes.** video-shelf makes it the full size at once and fills it by Range requests over one connection: the start, the end (where MP4s often keep their index), then on from wherever the player is. A player that jumps moves the connection there; afterwards the gaps are filled. Filling stops when nobody has watched for five minutes and goes on when somebody does.
+
+**Nothing sees the real address but the one function that fetches.** ffprobe reads the cache file once its start and end are there, so it needs no address at all. That replaces the local HTTP address planned above.
+
+**What waits for the whole file:** subtitles inside it, and conversion (AC3 sound, a picture the device can't decode). When it has all arrived they work as for any file.
+
+| Repo | Change |
+|---|---|
+| cbz-webp, dl-queue | `FileBody.open()`: the shared server reads a body through it, so a host can give one that waits for bytes |
+| video-shelf | `remote.py` (`Remotes`): the cache, the fetching, the limit. Their ids are negative, so they can't be mistaken for an episode of the library. The player waits, and shows how much has arrived |
+| harbor | Video: `HARBOR_VIDEO_REMOTE`, the space in GB; 0, off, by default. Debrid: **Watch**, handed to Video by the events `video.remote`, `video.remotes` and `video.remote_remove` |
+
+**Who.** A stream belongs to the account that started it; for everybody else, admins and guests included, it doesn't exist (404). Starting one needs `debrid.use`, `download` and `video.watch`.
+
+**Not in the first version:**
+
+- The list is in memory, so a restart empties it, the place you had reached too.
+- The speed limit and quiet hours are the download queue's and don't apply.
+- Subtitles before the whole file is there.
+- "Keep this file" (it would save fetching it twice).
+
+**Tried** in Chrome 149 on Linux, with generated 90-second 720p clips at 6 Mbit/s and a stand-in sending 4 MB/s to each connection: MKV and MP4 (its index at the end) play with a fifth to a third of the file there, a jump to 80 s plays after 1 to 2.5 seconds, embedded subtitles come on when the file is whole, and AC3 is converted then and plays with sound. A connection that goes silent can hold up a jump for up to 15 seconds.
+
+**What only a real account can show:** whether its links answer Range requests with 206 (without that a stream fails and says so), how long a jump takes, and whether one connection keeps up with a high bit rate.
+
 ## Decisions (2026-12-29)
 
 The user has Real-Debrid, and took the recommendation on the rest.
 
-1. **Fetch first.** Streaming is decided after the prototype's numbers. Not chosen: straight to streaming.
+1. **Fetch first.** Streaming is decided after the prototype's numbers. Not chosen: straight to streaming. **Changed 2026-12-30:** with no account to measure with, the user chose to build streaming ahead of time.
 2. **Video stays your own files.** What arrives becomes a file of yours. No catalog, no search.
 3. **The service is Real-Debrid.** Only its client is built. The small interface stays, so another could be added.
 4. **Each account's own key**, encrypted like the saved site keys. Not chosen: one key in `.env`.

@@ -136,6 +136,8 @@ MIGRATIONS: list[str] = [
     # 15: the Tailscale login (lower case) that signs in as this account (``tailscale``)
     """ALTER TABLE users ADD COLUMN tailscale_login TEXT;
        CREATE UNIQUE INDEX users_tailscale ON users(tailscale_login)""",
+    # 16: a magnet to watch while it arrives (``modules/debrid``) instead of downloading it
+    """ALTER TABLE debrid_items ADD COLUMN watch INTEGER NOT NULL DEFAULT 0""",
 ]
 LANES_MAX = 20
 TOKEN_SCOPES = {"extension": "Chrome extension", "reader": "Reader app"}

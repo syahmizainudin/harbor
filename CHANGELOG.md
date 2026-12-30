@@ -2,6 +2,12 @@
 
 Each release has a `## <version>` section. The release pipeline publishes that section as the GitHub release notes, and refuses to release a version without one.
 
+## Unreleased
+
+Needs the next cbz-webp, dl-queue and video-shelf releases.
+
+- **Watch a video while Real-Debrid sends it** (off by default, `HARBOR_VIDEO_REMOTE`, a number of GB; also on the Settings tab): **Watch** on the Download tab plays a file in the Video tab as it arrives, jumping ahead included. Files are kept in a cache of that size, not in your folders, and a restart empties it. Subtitles inside the file, and converting, wait until all of it is here. Only the account that started a video can see it. Tried in Chrome on Linux against a stand-in, not yet with a real Real-Debrid account.
+
 ## 0.12.0
 
 Pins cbz-webp 0.5.1, dl-queue 0.7.0, cbz-shelf 0.7.0, rpgm-shelf 0.7.0 (all unchanged) and video-shelf 0.7.0 (was 0.6.0).

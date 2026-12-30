@@ -252,6 +252,8 @@ def doctor(settings: Settings) -> list[tuple[str, str]]:
             add((OK, "Debrid is on: the links people add there are sent to Real-Debrid"))
         else:
             add((FAIL, "HARBOR_DEBRID needs HARBOR_ACCOUNTS and HARBOR_DOWNLOAD"))
+    if settings.video_remote and not (settings.debrid and settings.video):
+        add((WARN, "HARBOR_VIDEO_REMOTE does nothing without HARBOR_DEBRID and HARBOR_VIDEO"))
     if settings.video:
         out.extend(_video_programs(settings))
         if settings.video_lookup != "off":

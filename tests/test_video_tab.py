@@ -381,6 +381,9 @@ class ModuleTests(unittest.TestCase):
             V.MODULE.apply(core, lib, name, 0)
         V.MODULE.apply(core, lib, "video_cache", 7)
         self.assertEqual((c.streams, c.guest_streams, c.cache_bytes), (0, 0, 7 * V.GB))
+        self.assertEqual(lib.remotes.space, 0)  # off by default
+        V.MODULE.apply(core, lib, "video_remote", 9)
+        self.assertEqual(lib.remotes.space, 9 * V.GB)
 
     def test_a_kept_download_is_indexed_off_the_worker(self):
         from videoshelf.library import Library

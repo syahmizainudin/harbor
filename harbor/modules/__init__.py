@@ -13,3 +13,4 @@ ADDED_LIBRARY = 10  # download.added
 KEPT_VIDEO = 20  # file.kept: after Library; both only index, neither claims
 CHECK_DOWNLOAD = QUEUE_DOWNLOAD = 10  # download.check, download.queue: only Download answers
 URL_DEBRID = 10  # download.url: the real address of a download, at each attempt
+REMOTE_VIDEO = 10  # video.remote, video.remotes, video.remote_remove: only Video answers
