@@ -2,12 +2,13 @@
      It loads when opened, and again when one of the queue's jobs finishes while it's open. -->
 <script>
   import { untrack } from "svelte";
-  import { api, fmt, say } from "./core.js";
+  import { api, say } from "./core.js";
+  import { historyRow } from "./queuerows.js";
+  import Row from "./Row.svelte";
   import { can, shell } from "./shell.svelte.js";
 
   let { kind, id, what, jobs = [] } = $props(); // kind: "convert" or "download"; what: the subtitle
   const PAGE = 50;
-  const conv = $derived(kind === "convert");
   let open = $state(false), items = $state.raw([]), total = $state(0), loaded = $state(false);
   let state = $state(""), all = $state(false);
   let msg;
@@ -19,7 +20,7 @@
     if (all) q.set("all", "1");
     try {
       const r = await api("/api/history/list?" + q);
-      items = more ? items.concat(r.items) : r.items;
+      items = more ? items.concat(r.items.filter(j => !items.some(i => i.id === j.id))) /* a job that finished meanwhile moves the pages */ : r.items;
       total = r.total;
       loaded = true;
       say(msg, "");
@@ -36,8 +37,12 @@
   });
 
   const when = t => (t ? new Date(t * 1000).toLocaleString() : "–");
-  const size = j => (conv ? (j.bytes_out ? `${fmt(j.bytes_in)} → ${fmt(j.bytes_out)}` : fmt(j.bytes_in)) : fmt(j.bytes_in));
-  const where = j => (conv ? j.source.slice(0, j.source.length - j.name.length) : j.source);
+  let shown = $state.raw(new Set()); // the open rows
+  function toggle(id) {
+    const next = new Set(shown);
+    if (!next.delete(id)) next.add(id);
+    shown = next;
+  }
 </script>
 
 <section class="panel">
@@ -54,21 +59,18 @@
         <button onclick={() => load()}>Refresh</button>
       </div>
     </div>
-    <table>
-      <thead><tr><th>{conv ? "Archive" : "File"}</th><th>Result</th><th>Size</th><th>Finished</th></tr></thead>
-      <tbody>
-        {#each items as j, i (i)}
-          <tr>
-            <td class="name">{j.name}<div class="dir">{where(j)}</div>{#if j.output && j.output !== j.source}<div class="dir">→ {j.output}</div>{/if}</td>
-            <td><span class="state s-{j.state}">{j.state}</span><div class="note">{j.message ?? ""}</div></td>
-            <td class="size">{size(j)}</td><td class="note">{when(j.finished_at)}</td>
-          </tr>
-        {:else}
-          {#if loaded}<tr><td colspan="4" class="empty">Nothing here yet.</td></tr>{/if}
-        {/each}
-      </tbody>
-    </table>
+    <ul>
+      {#each items as j (j.id)}
+        <Row row={{ ...historyRow(j), stages: [when(j.finished_at)], now: -1 }} open={shown.has(j.id)} ontoggle={() => toggle(j.id)} />
+      {:else}
+        {#if loaded}<li class="empty">Nothing here yet.</li>{/if}
+      {/each}
+    </ul>
     <div class="msg" bind:this={msg}></div>
     <div class="more">{#if items.length < total}<button onclick={() => load(true)}>Show more ({total - items.length} left)</button>{/if}</div>
   </details>
 </section>
+
+<style>
+  ul { list-style: none; margin: 0; padding: 0; }
+</style>

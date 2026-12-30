@@ -1,10 +1,11 @@
-<!-- The top of harbor's own tabs: the name, one line about it, and its buttons on the right. -->
+<!-- The top of harbor's own tabs: the name, one line about it, facts about how it is running, and its
+     buttons on the right. -->
 <script>
-  let { title, note, children = null } = $props();
+  let { title, note, facts = "", children = null } = $props();
 </script>
 
 <header class="page-head">
-  <div><h2>{title}</h2><p>{note}</p></div>
+  <div><h2>{title}</h2><p>{note}</p>{#if facts}<p class="facts">{facts}</p>{/if}</div>
   {@render children?.()}
 </header>
 
@@ -13,4 +14,5 @@
   .page-head div { min-width: 0; }
   h2 { font-size: 22px; line-height: 1.25; margin: 0; }
   p { margin: 2px 0 0; color: var(--muted); }
+  .facts { font-size: 13px; }
 </style>

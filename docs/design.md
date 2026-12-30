@@ -28,6 +28,7 @@ The six pages (harbor's, built from `harbor/ui/`, and the pages of cbz-webp, dl-
 | `--ok` / `--warn` / `--bad` | `#16794c` / `#a15c00` / `#c0362c` | `#4cc38a` / `#f0a742` / `#ff6b5e` | Done, skipped, failed and errors |
 | `--run` | `#2f6fed` | `#5b8cff` | Running state, progress bars |
 | `--chip` / `--hover` / `--bar` | `#eef1f5` / `#f1f4f9` / `#e8edf7` | `#232a35` / `#222833` / `#252c38` | Chips, hover, progress track |
+| `--flag-*` | `#1f57b8`, `#c8322b`, `#f2be22`, `#fff`, edge `#7c8da0` | `#3f7be0`, same, same, `#f3f6f9`, edge `#5b6f85` | The signal flags only (blue, red, yellow, white, edge). Harbor's page only, for now |
 
 ### Layout
 
@@ -41,13 +42,17 @@ The six pages (harbor's, built from `harbor/ui/`, and the pages of cbz-webp, dl-
 
 | Piece | Markup | Use it for |
 |---|---|---|
-| Page heading | `<PageHead title note>` | The top of a tab, once |
+| Page heading | `<PageHead title note facts>` | The top of a tab, once. `facts` is a second, smaller line on how it's running |
 | Panel | `section.panel` | Each block of a tab |
 | Panel heading | `.bar-head` with `<strong>` and a `.note` | A panel's title, one line on what it does, and its buttons on the right |
 | Sub-tabs | `nav.subtabs` of `button[role=tab][aria-selected]` | Sections of one place (Admin, Account). Offer only the ones the user may use, hide the bar when there's one, remember the last (`store`), load data when a sub-tab opens |
 | Chips | `.stats` of `span.chip`, `<b>` for the number | Live counts and settings ("2 download(s) at a time", "night 0/1 · waiting"). A chip may hold one `button.link` action |
-| Table | `table`, `th` (muted, 12px), `td` | Lists of jobs, users, lanes. Actions go in the last cell as `.actions` of small buttons. An empty table shows one `td.empty` row saying what will appear |
-| State label | `span.state.s-<state>` | Queued, running, done, skipped, failed, cancelled, uppercase in their colour |
+| Queue | `<Queue rows empty>` | A tab's jobs: filters with counts (All, Needs you, Running, Waiting, Finished) over a list of rows. What needs you comes first. The rows come from `queuerows.js`, which decides every flag, word, stage and button |
+| Queue row | `<Row row open ontoggle onact>` | One job, in a queue or History: flag, name, state in words, stages when there are several, progress, one button. The name opens it, for the path, the address and the other actions |
+| Signal flag | `span.flag.f-<flag>`, `aria-hidden` | A job's state, always with its word beside it: `wait` (Q), `run` (P), `done` (C), `skip` (S), `fail` (U), `you` (K), `cancel` (N). They differ by shape as well as colour |
+| Menu | `<Menu items>` | Wide or rare actions beside a panel's main button |
+| Table | `table`, `th` (muted, 12px), `td` | Lists of users, lanes, keys. Actions go in the last cell as `.actions` of small buttons. An empty table shows one `td.empty` row saying what will appear |
+| State label | `span.state.s-<state>` | Home's and Admin's older state labels, uppercase in their colour. New lists of jobs use the flag |
 | Progress | `.prog > i` (width %), `.prog.indet` when size is unknown | Running jobs |
 | Buttons | `button` default, `.primary` (one per form), `.small` (in tables), `.link` (inline text) | Labels are verbs: "Save lane", "Add to queue", "Sign out" |
 | Form, stacked | `label` then input; `.field` (input + button); `.grid` (columns); `.row` (wrapping line); `.check` (tick box + label) | Tab forms such as Convert and Downloads |

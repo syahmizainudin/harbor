@@ -10,6 +10,7 @@
     --bg: #f6f7f9; --panel: #ffffff; --text: #1d2330; --muted: #667085; --line: #e3e6eb;
     --accent: #2f6fed; --accent-text: #fff; --ok: #16794c; --warn: #a15c00; --bad: #c0362c;
     --run: #2f6fed; --bar: #e8edf7; --chip: #eef1f5; --hover: #f1f4f9; --shadow: 0 10px 30px rgba(16,24,40,.18);
+    --flag-blue: #1f57b8; --flag-red: #c8322b; --flag-yellow: #f2be22; --flag-white: #fff; --flag-edge: #7c8da0;
     color-scheme: light dark;  /* native scrollbars and controls follow the theme */
   }
   @media (prefers-color-scheme: dark) {
@@ -17,6 +18,7 @@
       --bg: #12151b; --panel: #1a1f27; --text: #e6e9ef; --muted: #98a2b3; --line: #2a313c;
       --accent: #5b8cff; --accent-text: #0b1020; --ok: #4cc38a; --warn: #f0a742; --bad: #ff6b5e;
       --run: #5b8cff; --bar: #252c38; --chip: #232a35; --hover: #222833; --shadow: 0 10px 30px rgba(0,0,0,.5);
+      --flag-blue: #3f7be0; --flag-white: #f3f6f9; --flag-edge: #5b6f85;
     }
   }
   * { box-sizing: border-box; }
@@ -122,6 +124,16 @@
   .state { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .03em; }
   .s-queued { color: var(--muted); } .s-running { color: var(--run); } .s-done { color: var(--ok); }
   .s-skipped { color: var(--warn); } .s-failed { color: var(--bad); } .s-cancelled { color: var(--muted); }
+  /* A job's state as a signal flag, beside the word for it: Q waiting, P running, C done, S skipped, U failed,
+     K needs you, N cancelled. They differ by shape as well as colour. */
+  .flag { display: inline-block; flex: none; width: 20px; height: 15px; border: 1px solid var(--flag-edge); border-radius: 1px; }
+  .f-wait { background: var(--flag-yellow); }
+  .f-run { background: linear-gradient(var(--flag-white), var(--flag-white)) center / 8px 5px no-repeat var(--flag-blue); }
+  .f-done { background: linear-gradient(var(--flag-blue) 0 20%, var(--flag-white) 20% 40%, var(--flag-red) 40% 60%, var(--flag-white) 60% 80%, var(--flag-blue) 80%); }
+  .f-skip { background: linear-gradient(var(--flag-blue), var(--flag-blue)) center / 8px 5px no-repeat var(--flag-white); }
+  .f-fail { background: conic-gradient(var(--flag-white) 25%, var(--flag-red) 0 50%, var(--flag-white) 0 75%, var(--flag-red) 0); }
+  .f-you { background: linear-gradient(90deg, var(--flag-yellow) 50%, var(--flag-blue) 0); }
+  .f-cancel { background: conic-gradient(var(--flag-white) 25%, var(--flag-blue) 0 50%, var(--flag-white) 0 75%, var(--flag-blue) 0) 0 0 / 9px 6.5px; }
   .prog { height: 6px; background: var(--bar); border-radius: 3px; overflow: hidden; margin-top: 4px; width: 120px; }
   .prog > i { display: block; height: 100%; background: var(--run); }
   .prog.indet > i { width: 30% !important; animation: slide 1.2s ease-in-out infinite; }

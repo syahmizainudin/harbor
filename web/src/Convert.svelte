@@ -3,37 +3,43 @@
      deleteOriginal by itself. -->
 <script>
   import { convert as cv } from "./convert.svelte.js";
-  import { api, base, fmt, say } from "./core.js";
+  import { api, fmt, say } from "./core.js";
   import { picker } from "./dialogs.js";
   import History from "./History.svelte";
+  import Menu from "./Menu.svelte";
   import PageHead from "./PageHead.svelte";
   import { refresh } from "./poll.js";
   import { savePref } from "./prefs.js";
+  import Queue from "./Queue.svelte";
+  import { convertRows } from "./queuerows.js";
   import { setBadge } from "./tabs.js";
 
-  const STATES = ["queued", "running", "done", "skipped", "failed", "cancelled"];
   let msg; // #msg is also the page's message line: the hand-written script writes to it with say()
-  let overwrite = $state(false);
+  let overwrite = $state(false), err = $state("");
 
   const st = $derived(cv.st);
   const jobs = $derived(st?.jobs ?? []);
   const paused = $derived(!!st?.paused);
-  const count = $derived.by(() => {
-    const c = {};
-    for (const j of jobs) c[j.state] = (c[j.state] || 0) + 1;
-    return c;
-  });
+  const rows = $derived(convertRows(st));
   const saved = $derived.by(() => {
     let bin = 0, bout = 0;
     for (const j of jobs) if (j.state === "done") { bin += j.bytes_in; bout += j.bytes_out; }
     return { bin, bout };
   });
 
-  $effect(() => setBadge("convert", (count.queued || 0) + (count.running || 0)));
+  $effect(() => setBadge("convert", jobs.filter(j => j.state === "queued" || j.state === "running").length));
 
   const lines = () => cv.paths.split("\n").map(s => s.trim()).filter(Boolean);
-  const pct = j => (j.total ? Math.round(100 * j.done / j.total) : 0);
-  const size = j => (j.bytes_out ? `${fmt(j.bytes_in)} → ${fmt(j.bytes_out)}` : j.bytes_in ? fmt(j.bytes_in) : "–");
+  // Under the title: how many at once, the watch folders, and what conversions have saved (from the history).
+  const facts = $derived.by(() => {
+    if (!st) return "";
+    const h = st.history_saved, w = st.harbor?.watching;
+    return [
+      `${st.workers} archive${st.workers === 1 ? "" : "s"} at a time, ${st.image_threads} image threads.`,
+      w && `Watching ${w} folder${w === 1 ? "" : "s"}: archives that appear there are converted on their own.`,
+      h?.all > 0 && `${h.conversions} conversion${h.conversions === 1 ? "" : "s"} saved ${fmt(h.all)} in total${h.last_30_days > 0 ? `, ${fmt(h.last_30_days)} in the last 30 days` : ""}.`,
+    ].filter(Boolean).join(" ");
+  });
 
   function setQuality(e) {
     cv.quality = e.target.value === "" ? null : +e.target.value;
@@ -58,13 +64,15 @@
       refresh();
     } catch (e) { say(msg, e.message, true); }
   }
-  async function post(path, body) { await api(path, body); refresh(); }
+  async function post(path, body) {
+    try { await api(path, body); err = ""; refresh(); } catch (e) { err = e.message; }
+  }
   function cancelAll() {
     if (confirm("Cancel every queued and running conversion?")) post("/api/cancel-all", {});
   }
 </script>
 
-<PageHead title="Convert" note="Makes .zip and .cbz archives smaller, as WebP .cbz files." />
+<PageHead title="Convert" note="Makes .zip and .cbz archives smaller, as WebP .cbz files." {facts} />
 
 <section class="panel">
   <div class="label-row">
@@ -92,55 +100,19 @@
   <div class="msg" id="msg" bind:this={msg}></div>
 </section>
 
-<section class="panel">
+<Queue {rows} empty="Queue is empty.">
   <div class="bar-head">
     <div class="stats">
-      {#if st}
-        {#each STATES.filter(k => count[k]) as k (k)}<span class="chip">{k} <b>{count[k]}</b></span>{/each}
-        {#if saved.bin}<span class="chip">saved <b>{fmt(saved.bin - saved.bout)}</b> ({Math.round(100 * (1 - saved.bout / saved.bin))}%)</span>{/if}
-        {#if st.history_saved?.all > 0}
-          <span class="chip" title="From the conversion history: {st.history_saved.conversions} conversion(s)">saved in total <b>{fmt(st.history_saved.all)}</b>{#if st.history_saved.last_30_days > 0}{" · last 30 days "}<b>{fmt(st.history_saved.last_30_days)}</b>{/if}</span>
-        {/if}
-        {#if st.harbor?.watching}
-          <span class="chip" title="Archives that appear in harbor's watch folders (HARBOR_WATCH_DIRS) are converted on their own">watching <b>{st.harbor.watching}</b> folder{st.harbor.watching === 1 ? "" : "s"}</span>
-        {/if}
-        <span class="chip">{st.workers} archive worker(s) · {st.image_threads} image threads{#if paused}{" · "}<b>paused</b>{/if}</span>
-      {/if}
+      {#if paused}<span class="chip"><b>paused</b></span>{/if}
+      {#if saved.bin}<span class="chip">this queue saved <b>{fmt(saved.bin - saved.bout)}</b> ({Math.round(100 * (1 - saved.bout / saved.bin))}%)</span>{/if}
     </div>
     <div class="actions" hidden={!cv.seeAll}>
       <button onclick={() => post("/api/pause", { paused: !paused })}>{paused ? "Resume" : "Pause"}</button>
-      <button onclick={cancelAll}>Cancel all</button>
-      <button onclick={() => post("/api/clear", {})}>Clear finished</button>
+      <Menu items={[["Clear finished", () => post("/api/clear", {})], ["Cancel all…", cancelAll]]} />
     </div>
   </div>
-  <table>
-    <thead><tr><th>Archive</th><th>State</th><th>Quality</th><th>Size</th><th>Details</th><th></th></tr></thead>
-    <tbody>
-      {#each jobs as j (j.id)}
-        <tr>
-          <td class="name">{j.name}<div class="dir">{j.path.slice(0, j.path.length - j.name.length)}</div></td>
-          <td>
-            <span class="state s-{j.state}">{j.state}</span>
-            {#if j.state === "running"}<div class="prog"><i style:width="{pct(j)}%"></i></div><span class="note">{j.done}/{j.total}</span>{/if}
-          </td>
-          <td>{j.quality}%<span class="note" title="encoder effort">{` · e${j.method ?? 4}`}</span>{#if !j.delete_original}{" "}<span class="note">keep</span>{/if}</td>
-          <td class="size">{size(j)}</td>
-          <td>
-            {j.message ?? ""}
-            {#if j.deleted}<div class="note">deleted {base(j.deleted)}</div>{/if}
-            {#if j.kept?.length}<div class="note" title={j.kept.join("\n")}>kept as-is: {j.kept.slice(0, 3).join(", ")}{j.kept.length > 3 ? "…" : ""}</div>{/if}
-          </td>
-          <td>
-            {#if j.state === "queued" || j.state === "running"}<button class="link" onclick={() => post("/api/cancel", { id: j.id })}>Cancel</button>
-            {:else if j.state === "failed" || j.state === "cancelled"}<button class="link" onclick={() => post("/api/retry", { id: j.id })}>Retry</button>{/if}
-          </td>
-        </tr>
-      {:else}
-        <tr><td colspan="6" class="empty">Queue is empty.</td></tr>
-      {/each}
-    </tbody>
-  </table>
-</section>
+  {#if err}<div class="msg err" role="alert">{err}</div>{/if}
+</Queue>
 
 <History kind="convert" id="cvHist" what="finished conversions, kept after Clear finished and restarts" jobs={jobs} />
 

@@ -1,6 +1,6 @@
 # Plan: a new design for harbor's page
 
-Status: direction chosen 2026-12-30 ("A: Sidebar", from a clickable mock-up of two directions). Steps 1 and 2 are built; steps 3 to 7 are not.
+Status: direction chosen 2026-12-30 ("A: Sidebar", from a clickable mock-up of two directions). Steps 1 to 3 are built; steps 4 to 7 are not.
 
 ## What was asked
 
@@ -36,7 +36,7 @@ Measured on harbor 0.13.0 with sample data, in a 1280 × 800 window and on a 390
 
 - A download and its conversion stay in two tabs, because Convert also takes files that were never downloaded.
 - The queue sits lower while the options are open.
-- After Real-Debrid hands a file over, its row becomes an ordinary download. `/api/state` doesn't link the two, so the Real-Debrid stage ends there. Linking them would be server work; left out.
+- After Real-Debrid hands a file over, its row is replaced by a new one for the download, closed if you had it open. The download still shows Real-Debrid as its first stage (`auth_ref` is `debrid`), but `/api/state` doesn't say which magnet it came from. Linking them would be server work; left out.
 
 ## Rules for every step
 
@@ -55,9 +55,9 @@ Measured on harbor 0.13.0 with sample data, in a 1280 × 800 window and on a 390
 | Choosing the games folder | Options, when Then is Add to Games | 2 |
 | Real-Debrid key set-up | In place of the magnet count, when you paste a magnet and have no key saved | 2 |
 | Lane counts and pausing a lane | A line above the queue, one entry per lane | 3 |
-| Cancel all, History | A menu beside Pause; History stays at the end of the tab | 3 |
+| Cancel all, Clear finished, History | A menu beside Pause (**More**); History stays at the end of the tab | 3 |
 | Watch folders, conversions at once, space saved | The line under the Convert title | 3 |
-| Remove on Real-Debrid items | The row's action | 3 |
+| Remove on Real-Debrid items | The row's action, or inside the open row when it has another (Choose files, Retry, Play) | 3 |
 
 ## Steps
 
@@ -70,18 +70,20 @@ Each step is a release of its own. Steps 1 to 5 touch only this repo and keep to
    - Add links is in Home's header on a phone, where there is no sidebar.
    - The open reader still takes the whole window (`body.reading`), on a phone too.
    - Tests: which four tabs a phone shows for an admin, a Reader and a guest, and with modules off, in `web/test/`.
-2. **One add box on Downloads** (built). `AddBox.svelte` takes both kinds of link (its logic is `addbox.js`); `Debrid.svelte` keeps the list of what Real-Debrid is fetching until step 3.
+2. **One add box on Downloads** (built). `AddBox.svelte` takes both kinds of link (its logic is `addbox.js`); what Real-Debrid is fetching had a list of its own until step 3.
    - Magnets go to `/api/debrid/add` and links to `/api/download/add`, as today. A line that isn't a magnet goes to Real-Debrid only when you pick "Fetch links with Real-Debrid" in the options, because a file-host link looks like any other. That choice lasts until the page reloads, and isn't in presets.
    - **Watch without saving** shows under today's rule (`debrid.watch`), for magnets and for links you send to Real-Debrid. Ordinary links in the box stay there, with a message.
    - When one of the two requests fails, its lines stay in the box and the message says which were added.
    - Without `debrid.use`, or with Debrid off, a magnet gets a message and is not sent as a download.
    - Tests: sorting the lines, `{1..20}` and the summary sentence, in `web/test/`.
-3. **The queue rows.** One row component for downloads, conversions and Real-Debrid items, with filters and flags; `History.svelte` takes the same look.
-   - "Stage" comes from `linked_id` and the convert job. Rows are keyed by kind and id, because the three lists have ids of their own.
+3. **The queue rows** (built). `Queue.svelte`, `Row.svelte` and `queuerows.js`. One row component for downloads, conversions and Real-Debrid items, with filters and flags; `History.svelte` takes the same look.
+   - "Stage" comes from `linked_id` and the convert job. Rows are keyed by kind and id, because the lists have ids of their own. A download that converts takes on its conversion's state and button, so Retry never downloads a file again that is already here.
+   - Cancelled has a flag of its own (N, blue and white checks) and counts as Finished.
    - Tests: the stage, the filters and "needs you" for each state, in `web/test/`.
 4. **The activity strip, and Needs you on Home.** Both read the state `poll.js` already hands out, and use the row logic of step 3.
    - Hidden for guests, while reading, and when nothing is queued, running or needs you. Outside Downloads, Convert and Home it follows the 5-second poll.
    - Whose jobs: the ones Downloads and Convert show you.
+   - A download whose conversion failed needs you in both queues: count and list it once here.
 5. **Admin.** The section list, tick boxes, and one Save changes.
    - Settings are saved one by one through today's action, so each is checked and audited as now. If one is refused, the others stay saved, and that field keeps its text and shows the server's message.
    - On a phone, the tick boxes in Roles, Library access and Video guests lose their role names today, because table headings are hidden there. Each box gets its role's name beside it.
