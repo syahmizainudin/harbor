@@ -186,6 +186,28 @@ class VideoTabTests(HttpBase):
         self.acc.set_video_guests(root["id"], False)
         self.assertEqual(self.guest("GET", url)[0], 404)
 
+    def test_a_season_is_converted_only_for_someone_signed_in(self):
+        self.add_folder()
+        self.converter()
+        sid = self.video.series_list()[0]["id"]
+        ids = [e["id"] for e in self.video.episodes_of(sid)]
+        body = {"id": sid, "ids": ids, "do": "start"}
+        for do in ("start", "stop", "look"):
+            self.assertEqual(self.guest("POST", "/api/video/convert-many", body | {"do": do})[0], 401)
+        self.assertEqual(self.video.converter._jobs, {})
+        self.video.converter.streams = 0  # nothing runs yet
+        self.assertEqual(self.req("Rea", "POST", "/api/video/convert-many", body)[0], 400)
+        self.video.converter.streams = 1
+        self.assertEqual(self.req("Rea", "POST", "/api/video/convert-many", body)[0], 200)
+        end = time.monotonic() + 10
+        while True:
+            got = self.req("Rea", "POST", "/api/video/convert-many", body | {"do": "look"})[1]["episodes"]
+            if all(e["state"] == "ready" for e in got.values()):
+                break
+            self.assertLess(time.monotonic(), end, got)
+            time.sleep(0.05)
+        self.assertEqual(len(got), len(ids))
+
     def test_a_folder_hidden_from_guests(self):
         root = self.add_folder()
         eid = self.episode_id()

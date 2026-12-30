@@ -2,6 +2,10 @@
 
 Each release has a `## <version>` section. The release pipeline publishes that section as the GitHub release notes, and refuses to release a version without one.
 
+## Unreleased
+
+- **Video: Convert season** on the series page converts every episode this device can't play, one after another, and goes on when you leave. Signed-out visitors don't get it. Needs the next video-shelf.
+
 ## 0.11.0
 
 Pins cbz-webp 0.5.1, dl-queue 0.7.0, cbz-shelf 0.7.0, rpgm-shelf 0.7.0 (was 0.6.0) and video-shelf 0.6.0 (was 0.5.0).
