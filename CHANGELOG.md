@@ -2,7 +2,9 @@
 
 Each release has a `## <version>` section. The release pipeline publishes that section as the GitHub release notes, and refuses to release a version without one.
 
-## Unreleased
+## 0.10.0
+
+Pins cbz-webp 0.5.1, dl-queue 0.7.0, cbz-shelf 0.7.0, rpgm-shelf 0.6.0 and video-shelf 0.5.0 (all unchanged).
 
 - **Sign in through Tailscale** (off by default, `HARBOR_TAILSCALE_SIGNIN=true`): with `tailscale serve`, people on your tailnet are signed in by their Tailscale login, once an admin links it to an account under **Admin → Users**. Passwords still work. Harbor refuses to start with it unless it listens on this computer only. Not yet tried on a real tailnet.
 

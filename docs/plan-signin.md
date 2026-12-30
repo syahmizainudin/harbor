@@ -1,6 +1,6 @@
 # Plan: sign-in providers (user management as a module)
 
-Status: plan written and decisions settled 2026-12-03 (see "Decisions"). Phase 1 built on main 2026-12-03. Phase 2 (Tailscale sign-in) built 2026-12-30 on a branch, against a stand-in for `tailscale serve` written from its source (`tests/fake_serve.py`). A check on a real tailnet is still to do before relying on it.
+Status: plan written and decisions settled 2026-12-03 (see "Decisions"). Phase 1 built on main 2026-12-03. Phase 2 (Tailscale sign-in) built 2026-12-30 and released in harbor 0.10.0, against a stand-in for `tailscale serve` written from its source (`tests/fake_serve.py`). A check on a real tailnet is still to do before relying on it.
 
 ## What was asked
 
