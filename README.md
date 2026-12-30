@@ -15,7 +15,7 @@ Downloaded archives can go straight into the Convert queue. A converted file tha
 
 ## Install
 
-Needs Python 3.10 or later. This repo is private, so `pip`/`pipx` need your GitHub access (for example, run `gh auth login` and then `gh auth setup-git`):
+Needs Python 3.10 or later:
 
 ```bash
 pipx install git+https://github.com/syahmizainudin/harbor

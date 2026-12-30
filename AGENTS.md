@@ -8,7 +8,7 @@ Harbor serves two public tools on one two-tab local page and connects them: a fi
 
 | Repo | What it is |
 |---|---|
-| `harbor` (this one, private) | The combined page, the download → convert hand-off, and the `harbor` command |
+| `harbor` (this one, public) | The combined page, the download → convert hand-off, and the `harbor` command |
 | `cbz-webp` (public) | The converter: `JobQueue`, `ConvertAPI`, and the generic server `serve` that harbor uses |
 | `cbz-shelf` (public) | The library and reader: `Library`, `LibraryAPI` and its page, served at `/library` in harbor's Library tab |
 | `rpgm-shelf` (public) | RPG Maker MV and MZ games: `Library` (folders, games, saves per user), `GameServer` (games on their own port, play tokens), `GamesAPI` and its page, served at `/games` in harbor's Games tab |
@@ -234,4 +234,4 @@ To test against local checkouts of the two tools instead of the pinned tags: `pi
 3. Commit, push to `main`, wait for CI to pass.
 4. `git tag v<version> && git push origin v<version>`.
 
-`release.yml` checks the tag against `__version__` and the CHANGELOG, runs CI, builds the wheel and publishes a GitHub release. The repo is private, so the release is visible only to people with access. Tag only when the user asks for a release.
+`release.yml` checks the tag against `__version__` and the CHANGELOG, runs CI, builds the wheel and publishes a GitHub release. The repo is public, and so are its releases, plans and PRs: nothing personal goes into any of them. Tag only when the user asks for a release.
