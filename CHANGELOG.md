@@ -2,9 +2,12 @@
 
 Each release has a `## <version>` section. The release pipeline publishes that section as the GitHub release notes, and refuses to release a version without one.
 
-## Unreleased
+## 0.12.0
 
-- **Video: Convert season** on the series page converts every episode this device can't play, one after another, and goes on when you leave. Signed-out visitors don't get it. Needs video-shelf 0.7.0.
+Pins cbz-webp 0.5.1, dl-queue 0.7.0, cbz-shelf 0.7.0, rpgm-shelf 0.7.0 (all unchanged) and video-shelf 0.7.0 (was 0.6.0).
+
+- **Video: Convert season** on the series page converts every episode this device can't play, one after another, and goes on when you leave. Signed-out visitors don't get it. Tried in Chrome on Linux with short clips only, not on a phone or TV. Needs video-shelf 0.7.0.
+- Fixed: a signed-out visitor opening a video could push out a picture conversion that was only being made ahead of time.
 
 ## 0.11.0
 
