@@ -611,9 +611,16 @@ def serve_modules(port: int, core, opened: list) -> ThreadingHTTPServer:
         apis["/api/account/"] = AccountAPI(accounts, core.site_keys)
         from .accounts import permissions
 
-        apis["/api/admin/"] = AdminAPI(accounts, live, parts, permissions(core.modules))
+        apis["/api/admin/"] = AdminAPI(
+            accounts, live, parts, permissions(core.modules), tailscale=settings.tailscale_signin
+        )
         pages["/login"] = LOGIN_HTML
-        auth = HarborSignIn(accounts, {p for m, _ in opened for p in m.dir_perms})
+        providers = []
+        if settings.tailscale_signin:
+            from .tailscale import TailscaleSignIn
+
+            providers.append(TailscaleSignIn(accounts))
+        auth = HarborSignIn(accounts, {p for m, _ in opened for p in m.dir_perms}, providers)
     server = serve(
         port,
         UI_HTML,

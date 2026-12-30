@@ -68,6 +68,14 @@
     say(msg.users, "");
     await act("user-disable", { id: u.id, disabled: !u.disabled }, "users").catch(() => {});
   }
+  const tails = $derived(st?.admin_tailscale); // each account's Tailscale login; only with that sign-in on
+  async function linkTailscale(u) {
+    say(msg.users, "");
+    const login = prompt(`The Tailscale login that signs in as ${u.name}, such as alice@example.com. Leave it empty for none.`, tails[u.id]);
+    if (login === null) return;
+    await act("user-tailscale", { id: u.id, login }, "users")
+      .then(r => say(msg.users, r.tailscale ? `${r.tailscale} now signs in as ${u.name}.` : `${u.name} has no Tailscale login.`)).catch(() => {});
+  }
   async function removeUser(u) {
     say(msg.users, "");
     if (confirm(`Remove ${u.name}? Their account goes; their reading progress stays in the library database.`))
@@ -252,13 +260,14 @@
     <tbody>
       {#each users as u (u.id)}
         <tr>
-          <td>{u.name}{#if me(u)}{" "}<span class="note">(you)</span>{/if}</td>
+          <td>{u.name}{#if me(u)}{" "}<span class="note">(you)</span>{/if}{#if tails?.[u.id]}<br><span class="note">Tailscale: {tails[u.id]}</span>{/if}</td>
           <td><select aria-label="Role of {u.name}" value={u.role_id} onchange={e => setRole(u, e.target)}>
             {#each roles as r (r.id)}<option value={r.id} disabled={!r.perms.every(can)}>{r.name}</option>{/each}
           </select></td>
           <td>{#if u.disabled}<span class="state s-cancelled">disabled</span>{:else}<span class="state s-done">active</span>{/if}</td>
           <td class="actions">
             <button class="small" onclick={() => resetPassword(u)}>Reset password</button>
+            {#if tails}<button class="small" onclick={() => linkTailscale(u)}>Tailscale login</button>{/if}
             {#if !me(u)}
               <button class="small" onclick={() => setDisabled(u)}>{u.disabled ? "Enable" : "Disable"}</button>
               <button class="small" onclick={() => removeUser(u)}>Remove</button>

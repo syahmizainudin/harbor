@@ -385,8 +385,10 @@ class DebridAPI:
     def _me() -> dict | None:
         from cbzwebp.web import current_user
 
+        from ..accounts import in_browser
+
         me = current_user()
-        return me if me and me.get("_sid") and {USE, "download"} <= set(me.get("perms", ())) else None
+        return me if in_browser(me) and {USE, "download"} <= set(me.get("perms", ())) else None
 
     def state(self) -> dict:
         me = self._me()

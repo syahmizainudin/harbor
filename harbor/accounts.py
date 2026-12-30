@@ -133,6 +133,9 @@ MIGRATIONS: list[str] = [
            remote_id TEXT NOT NULL DEFAULT '', files_json TEXT NOT NULL DEFAULT '[]',
            picked_json TEXT NOT NULL DEFAULT '[]', message TEXT NOT NULL DEFAULT '',
            created_at REAL NOT NULL)""",
+    # 15: the Tailscale login (lower case) that signs in as this account (``tailscale``)
+    """ALTER TABLE users ADD COLUMN tailscale_login TEXT;
+       CREATE UNIQUE INDEX users_tailscale ON users(tailscale_login)""",
 ]
 LANES_MAX = 20
 TOKEN_SCOPES = {"extension": "Chrome extension", "reader": "Reader app"}
@@ -145,6 +148,17 @@ _req = threading.local()  # per request thread: the browser's User-Agent, set by
 def request_agent() -> str:
     """The User-Agent of the request being handled (trimmed), or ''."""
     return getattr(_req, "agent", "")
+
+
+def set_unlinked(login: str) -> None:
+    """Tailscale named this request's sender, but no account that can sign in has that login."""
+    _req.unlinked = login
+
+
+def in_browser(user) -> bool:
+    """Whether a person at a browser sent this, by session or through Tailscale, and not a token:
+    only they may manage the account."""
+    return bool(user and (user.get("_sid") or user.get("_via")))
 
 
 ADMIN_ROLE, MEMBER_ROLE = 1, 2
@@ -388,6 +402,8 @@ class Accounts:
             "role": r["role"],
             "perms": perms,
         }
+        if "tailscale_login" in r.keys():
+            user["tailscale"] = r["tailscale_login"] or ""
         if "prefs_json" in r.keys():
             user["prefs"] = json.loads(r["prefs_json"] or "{}")
         return user
@@ -439,6 +455,27 @@ class Accounts:
                 (target["id"], int(target["id"] == ADMIN_ROLE), user["id"]),
             )
         return self.get(name)
+
+    def set_tailscale(self, user_id: int, login: str) -> dict:
+        """Link a Tailscale login to an account; '' unlinks."""
+        from .tailscale import clean_login
+
+        login = clean_login(login)
+        try:
+            self._x("UPDATE users SET tailscale_login = ? WHERE id = ?", (login or None, int(user_id)))
+        except sqlite3.IntegrityError:
+            raise ValueError(f"{login} is already linked to another account") from None
+        return self.get_id(user_id)
+
+    def tailscale_user(self, login: str) -> dict | None:
+        """The enabled account a Tailscale login signs in as, with its ``prefs``."""
+        rows = self._q(
+            """SELECT u.*, r.name AS role, r.perms_json, r.locked, p.prefs_json FROM users u
+               LEFT JOIN roles r ON r.id = u.role_id LEFT JOIN prefs p ON p.user_id = u.id
+               WHERE u.tailscale_login = ? AND u.disabled = 0""",
+            (login,),
+        )
+        return self._public(rows[0]) if login and rows else None
 
     # ------------------------------------------------------------ preferences
     def prefs(self, user_id: int) -> dict:
@@ -1079,6 +1116,7 @@ class HarborSignIn:
         return may_browse_folders(user, self.dir_perms) if path == "/api/dirs" else True
 
     def user(self, headers) -> dict | None:
+        _req.unlinked = ""
         _req.agent = (headers.get("User-Agent", "") if headers else "")[:200]
         token = headers.get(TOKEN_HEADER, "") if headers else ""
         origin = headers.get("Origin", "") if headers else ""
@@ -1117,8 +1155,9 @@ class AccountAPI:
                 "admin": me["admin"],
                 "role": me.get("role"),
                 "perms": me.get("perms", []),
-                "browser": bool(me.get("_sid")),
-                "tokens": self.accounts.tokens(me["id"]) if me.get("_sid") else [],
+                "browser": in_browser(me),
+                "tailscale": me.get("_via", ""),  # signed in through it, as this login
+                "tokens": self.accounts.tokens(me["id"]) if in_browser(me) else [],
                 "prefs": me.get("prefs", {}),
                 "site_keys": self.site_keys.list(me["id"]) if self._sites(me) else None,
             }
@@ -1126,7 +1165,7 @@ class AccountAPI:
 
     def _sites(self, me) -> bool:
         """Saved site keys: browser sessions of users who may download."""
-        return self.site_keys is not None and bool(me.get("_sid")) and "download" in me.get("perms", ())
+        return self.site_keys is not None and in_browser(me) and "download" in me.get("perms", ())
 
     def get(self, action: str, query: dict):
         def out(status, obj):
@@ -1134,13 +1173,16 @@ class AccountAPI:
 
         me = self._me()
         if action == "status":  # public: what the sign-in page needs to know
-            return out(200, {"accounts": self.accounts.count() > 0, "signed_in": bool(me)})
+            status = {"accounts": self.accounts.count() > 0, "signed_in": bool(me)}
+            if login := getattr(_req, "unlinked", ""):  # their own Tailscale login, not linked here
+                status["unlinked"] = login
+            return out(200, status)
         if action == "sessions":
             if not me:
                 return out(401, {"error": "sign in first"})
-            if not me.get("_sid"):
+            if not in_browser(me):
                 return out(403, {"error": "sign in from the browser to see your sessions"})
-            return out(200, self.accounts.sessions(me["id"], me["_sid"]))
+            return out(200, self.accounts.sessions(me["id"], me.get("_sid", "")))
         return out(404, {"error": "not found"})
 
     def post(self, action: str, body: dict):
@@ -1166,9 +1208,11 @@ class AccountAPI:
             return 200, {"name": user["name"]}, {"Set-Cookie": acc.cookie(sid)}
         if not me:
             return 401, {"error": "sign in first"}
-        if not me.get("_sid"):  # an extension token can't manage the account
+        if not in_browser(me):  # an extension token can't manage the account
             return 403, {"error": "sign in from the browser to change your account"}
         if action == "logout":
+            if not me.get("_sid"):
+                return 400, {"error": "you are signed in through Tailscale: there is no session to end"}
             acc.logout(me["_sid"])
             acc.audit("sign-out", me["name"], actor=me)
             return 200, {"ok": True}, {"Set-Cookie": acc.cookie(None)}
@@ -1176,7 +1220,7 @@ class AccountAPI:
             if not acc.check_password(me["id"], str(body.get("current", ""))):
                 acc.audit("password change refused", me["name"], "wrong current password", actor=me)
                 return 400, {"error": "your current password is wrong"}
-            acc.set_password(me["name"], str(body.get("new", "")), keep_session=me["_sid"])
+            acc.set_password(me["name"], str(body.get("new", "")), keep_session=me.get("_sid"))
             acc.audit("password changed", me["name"], "other sessions signed out", actor=me)
             return 200, {"ok": True}
         if action == "prefs":

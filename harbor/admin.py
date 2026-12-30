@@ -23,17 +23,19 @@ from . import accounts as A
 from .accounts import Accounts, clean_perms
 
 DENIED = {"error": "you don't have permission for this"}
-USER_ACTIONS = {"user-add", "user-role", "user-disable", "user-password", "user-remove"}
+USER_ACTIONS = {"user-add", "user-role", "user-disable", "user-password", "user-remove", "user-tailscale"}
 ROLE_ACTIONS = {"role-add", "role-update", "role-remove"}
 SETTINGS = "settings.manage"
 
 
 class AdminAPI:
-    def __init__(self, accounts: Accounts, live=None, parts=(), permissions=None):
+    def __init__(self, accounts: Accounts, live=None, parts=(), permissions=None, tailscale=False):
         """``live``: ``livesettings.LiveSettings``, for the Settings tab. ``parts``: the loaded
         modules' ``AdminPart``s. ``permissions``: the ones shown, the core's and the loaded modules'
         (``accounts.permissions(modules)``; all when not given). A role keeps the others it has: a
-        module that is off never loses its permissions through a role edit."""
+        module that is off never loses its permissions through a role edit. ``tailscale``: people can
+        sign in through Tailscale, so the page shows each account's linked login."""
+        self.tailscale = tailscale
         self.accounts = accounts
         self.live = live
         self.parts = list(parts)
@@ -50,6 +52,8 @@ class AdminAPI:
                 {k: u[k] for k in ("id", "name", "role_id", "role", "disabled", "admin")}
                 for u in self.accounts.users()
             ]
+            if self.tailscale:
+                out["admin_tailscale"] = {u["id"]: u["tailscale"] for u in self.accounts.users()}
         if perms & {"users.manage", "roles.manage"}:
             out["admin_roles"] = self.accounts.roles()
             out["permissions"] = [{"key": k, "label": label} for k, label in self.permissions]
@@ -152,6 +156,13 @@ class AdminAPI:
                 acc.set_password(user["name"], str(body.get("password", "")))  # signs them out everywhere
                 acc.audit("password reset", user["name"], "signed out everywhere", actor=me)
                 return 200, {"ok": True}
+            if action == "user-tailscale":  # as strong as a password: whoever has the login is that user
+                user = target()
+                result = acc.set_tailscale(user["id"], str(body.get("login", "")))
+                if result["tailscale"] != user["tailscale"]:
+                    change = f"{user['tailscale'] or '(none)'} → {result['tailscale'] or '(none)'}"
+                    acc.audit("Tailscale login changed", user["name"], change, actor=me)
+                return 200, result
             if action == "user-remove":
                 user = target()
                 if user["id"] == me["id"]:

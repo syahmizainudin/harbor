@@ -207,5 +207,9 @@
       <div class="msg" bind:this={msg.tokens}></div>
     </section>
   </div>
-  <div class="dlg-foot"><span class="note">Signing out ends this browser's session.</span><button onclick={signOut}>Sign out</button></div>
+  {#if a?.tailscale}
+    <div class="dlg-foot"><span class="note">Signed in through Tailscale as {a.tailscale}.</span></div>
+  {:else}
+    <div class="dlg-foot"><span class="note">Signing out ends this browser's session.</span><button onclick={signOut}>Sign out</button></div>
+  {/if}
 </dialog>

@@ -6,7 +6,7 @@
 
   const WHY = "Sign in to convert, download and keep your favourites and reading progress.";
   let dlg, nameEl, passEl;
-  let why = $state(WHY), accounts = $state(true), name = $state(""), password = $state(""), error = $state(""), busy = $state(false);
+  let why = $state(WHY), accounts = $state(true), unlinked = $state(""), name = $state(""), password = $state(""), error = $state(""), busy = $state(false);
 
   function next() {
     const n = new URLSearchParams(location.search).get("next") || "/";
@@ -16,7 +16,7 @@
     if (dlg.open) return;
     why = w || WHY;
     error = "";
-    try { accounts = (await fetch("/api/account/status").then(r => r.json())).accounts; } catch { accounts = true; }
+    try { ({ accounts, unlinked = "" } = await fetch("/api/account/status").then(r => r.json())); } catch { accounts = true; }
     for (const d of document.querySelectorAll("dialog[open]")) d.close();
     dlg.showModal();
     await tick();
@@ -47,6 +47,7 @@
   <div class="dlg-head"><strong id="siTitle" style="flex:1">Sign in</strong><button type="button" class="link" onclick={() => dlg.close()}>Close</button></div>
   <div class="dlg-body">
     <p class="note">{why}</p>
+    {#if unlinked}<p class="note" id="siTailscale">Tailscale says you are <b>{unlinked}</b>, which isn't linked to an account here that can sign in. Ask an admin to link it, or use your password.</p>{/if}
     <form hidden={!accounts} onsubmit={submit}>
       <label for="siName">Name</label>
       <input id="siName" name="username" autocomplete="username" required bind:value={name} bind:this={nameEl}>

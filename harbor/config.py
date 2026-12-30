@@ -102,6 +102,7 @@ class Settings:
     allowed_hosts: str = ""  # host names the page may be reached by, comma-separated
     tls_cert: str = ""  # HTTPS certificate (PEM), with tls_key
     tls_key: str = ""
+    tailscale_signin: bool = False  # believe who `tailscale serve` says a request is from
     trust_proxy: bool = False  # a reverse proxy on this machine serves harbor over HTTPS
     local_port: int = 0  # with harbor's own HTTPS: a plain-HTTP port on 127.0.0.1 for the extension
     download_rate: int = 0  # bytes a second for all downloads together; 0 = no limit
@@ -318,6 +319,7 @@ VARS = {
     "tls_cert": ("HARBOR_TLS_CERT", _text),
     "tls_key": ("HARBOR_TLS_KEY", _text),
     "trust_proxy": ("HARBOR_TRUST_PROXY", _bool),
+    "tailscale_signin": ("HARBOR_TAILSCALE_SIGNIN", _bool),
     "local_port": ("HARBOR_LOCAL_PORT", _int(0, 65535)),
     "download_rate": ("HARBOR_DOWNLOAD_RATE", _rate),
     "download_hours": ("HARBOR_DOWNLOAD_HOURS", _hours),
@@ -371,6 +373,21 @@ def check_reach(s: Settings) -> list[str]:
     local = s.host in LOOPBACK_HOSTS
     if s.trust_proxy and not local:
         problems.append("HARBOR_TRUST_PROXY needs HARBOR_HOST=127.0.0.1: the proxy runs on this machine")
+    if s.tailscale_signin:
+        # Whoever can connect could say who they are: only this machine may.
+        if not local:
+            problems.append(
+                "HARBOR_TAILSCALE_SIGNIN needs HARBOR_HOST=127.0.0.1: `tailscale serve` runs on this machine"
+            )
+        if not s.trust_proxy:
+            problems.append("HARBOR_TAILSCALE_SIGNIN needs HARBOR_TRUST_PROXY=true")
+        if not s.accounts:
+            problems.append("HARBOR_TAILSCALE_SIGNIN needs HARBOR_ACCOUNTS=true")
+        if not any(h.lower().rstrip(".").endswith(".ts.net") for h in host_list(s)):
+            problems.append(
+                "HARBOR_TAILSCALE_SIGNIN needs this computer's Tailscale name in HARBOR_ALLOWED_HOSTS,"
+                " such as my-pc.tail1234.ts.net"
+            )
     exposed = not local or s.trust_proxy
     if exposed:
         if not local and not s.tls_cert:

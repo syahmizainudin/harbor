@@ -356,6 +356,14 @@ def doctor(settings: Settings) -> list[tuple[str, str]]:
     if settings.host not in ("127.0.0.1", "localhost", "::1") or settings.trust_proxy:
         how = "a reverse proxy" if settings.trust_proxy else f"HTTPS on {settings.host}"
         add((OK, f"reachable from other devices as {', '.join(host_list(settings))}, through {how}"))
+    if settings.tailscale_signin:
+        add(
+            (
+                OK,
+                "Tailscale sign-in is on: only `tailscale serve` may pass requests to harbor"
+                " (no other proxy, and never Funnel)",
+            )
+        )
     if settings.tls_cert and Path(settings.tls_cert).expanduser().is_file():
         add(_cert_check(Path(settings.tls_cert).expanduser()))
     if settings.tls_cert and not settings.local_port:

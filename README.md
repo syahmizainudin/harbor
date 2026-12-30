@@ -111,6 +111,7 @@ harbor ui --open        # http://127.0.0.1:8765/
 | | `HARBOR_ALLOWED_HOSTS` | | Names or addresses other devices use to reach harbor, comma-separated |
 | | `HARBOR_TLS_CERT`, `HARBOR_TLS_KEY` | | HTTPS certificate and key (PEM). The key must be readable only by you |
 | | `HARBOR_TRUST_PROXY` | `false` | A reverse proxy on this computer serves harbor over HTTPS |
+| | `HARBOR_TAILSCALE_SIGNIN` | `false` | Sign people in by their Tailscale login (needs `tailscale serve`; see "Option 3") |
 | | `HARBOR_LOCAL_PORT` | | With harbor's own HTTPS: a plain-HTTP port on 127.0.0.1 for the Chrome extension |
 | | `HARBOR_DOWNLOAD_RATE` | no limit | Speed limit for all downloads together, such as `5M` or `500K` |
 | | `HARBOR_DOWNLOAD_HOURS` | always | Start downloads only between these local times, such as `01:00-07:00` |
@@ -268,6 +269,30 @@ HARBOR_TRUST_PROXY=true
 HARBOR_ALLOWED_HOSTS=harbor.lan
 HARBOR_SECURE_COOKIE=true
 ```
+
+### Option 3: Tailscale, signing in without a password
+
+[Tailscale Serve](https://tailscale.com/kb/1312/serve) gives harbor an HTTPS address that only devices on your tailnet can open, and tells harbor who is asking. Not yet tried on a real tailnet: it's built from Tailscale's documentation and source.
+
+```bash
+tailscale serve --bg --https=443 http://127.0.0.1:8765
+```
+
+```bash
+# .env
+HARBOR_TRUST_PROXY=true
+HARBOR_ALLOWED_HOSTS=my-pc.tail1234.ts.net
+HARBOR_SECURE_COOKIE=true
+HARBOR_TAILSCALE_SIGNIN=true
+```
+
+Then an admin opens **Admin → Users → Tailscale login** and enters the login that signs in as each account, such as `alice@example.com`. That person is now signed in whenever they open harbor over Tailscale. Someone whose login isn't linked sees what a signed-out visitor sees; the sign-in dialog tells them which login to ask an admin for. No account is made by itself.
+
+- **Passwords still work**, here and over Tailscale. Unlinking a login or disabling the account takes effect at once.
+- **A linked login is as good as that account's password**, so link only logins you trust with it. People from other tailnets you shared this computer with have logins too.
+- **Only Tailscale Serve may pass requests to harbor** while this is on. Another reverse proxy could pass on a made-up login. Harbor must stay on `HARBOR_HOST=127.0.0.1`, and refuses to start otherwise. Programs running on this computer can claim any login.
+- **Never use Tailscale Funnel**, which puts harbor on the public internet. Harbor signs nobody in through it, but signed-out visitors could still read your library.
+- Games can't be played from other devices yet.
 
 ### WSL
 
