@@ -333,7 +333,7 @@ Off by default. When it is on, the **server** asks an outside service about a se
 - Revisit the Go sidecar here, if measurements call for it.
 - **Built:** a copy starts when somebody signed in clicks **Convert it**, and goes on when they leave. H.264 High, 8-bit, `veryfast`, CRF 22 with a bit rate cap, up to `HARBOR_VIDEO_PICTURE` (720), at low priority; HDR is tone mapped. PGS isn't burned in: phase 3's subtitles are drawn over the copy. No Go sidecar.
 - **Measured** on 4 cores without a usable graphics card, with a generated, grainy 1080p HEVC 10-bit clip, per 24 minutes: 480p 5 min and 171 MB, 720p 6 min and 428 MB, 1080p 11 min and 1.4 GB. Phase 0's test pattern was slower (720p about 10 min), and a real episode hasn't been measured. A generated 4K HEVC clip to 720p ran at 0.8 to 1.2 times real time, and with HDR at 0.3 to 0.8 (the computer was busy, so only roughly): hours for a film.
-- **Convert season** (built after 0.6.0): queues every episode of a season this device can't decode, one after another, unwatched. The queue is in memory, so a restart empties it; finished copies stay.
+- **Convert season** (video-shelf 0.7.0): queues every episode of a season this device can't decode, one after another, unwatched. The queue is in memory, so a restart empties it; finished copies stay.
 - **Not built:** a copy that gives way to another starts over.
 - **Not checked:** a real phone or TV, and real HDR footage.
 

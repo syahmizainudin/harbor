@@ -4,7 +4,7 @@ Each release has a `## <version>` section. The release pipeline publishes that s
 
 ## Unreleased
 
-- **Video: Convert season** on the series page converts every episode this device can't play, one after another, and goes on when you leave. Signed-out visitors don't get it. Needs the next video-shelf.
+- **Video: Convert season** on the series page converts every episode this device can't play, one after another, and goes on when you leave. Signed-out visitors don't get it. Needs video-shelf 0.7.0.
 
 ## 0.11.0
 
