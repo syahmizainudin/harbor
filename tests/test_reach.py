@@ -12,6 +12,7 @@ import subprocess
 import tempfile
 import threading
 import unittest
+from dataclasses import replace
 from pathlib import Path
 
 from harbor import accounts as A
@@ -69,6 +70,48 @@ class TailscaleRuleTests(unittest.TestCase):
             with self.subTest(changed):
                 self.assertIn(says, " ".join(check_reach(Settings(**{**good, **changed}))))
         self.assertFalse(Settings().tailscale_signin)
+
+
+class GamesAddressTests(unittest.TestCase):
+    """HARBOR_GAMES_URL: a game must never get harbor's own address."""
+
+    GOOD = Settings(
+        trust_proxy=True,
+        allowed_hosts="my-pc.tail1234.ts.net, harbor.lan:9443",
+        secure_cookie=True,
+        games_url="https://my-pc.tail1234.ts.net:8443",
+    )
+
+    def problems(self, **changed):
+        return " ".join(check_reach(replace(self.GOOD, **changed)))
+
+    def test_rules(self):
+        self.assertEqual(self.problems(), "")
+        self.assertEqual(self.problems(games_url="https://games.lan"), "")
+        for own in (
+            "https://my-pc.tail1234.ts.net",
+            "https://my-pc.tail1234.ts.net:8765",
+            "https://harbor.lan:9443",
+        ):
+            self.assertIn("is harbor's own address", self.problems(games_url=own), own)
+            self.assertEqual(self.problems(games_url=own, games=False), "")
+        alone = Settings(games_url="https://my-pc.tail1234.ts.net:8443")
+        self.assertIn("other devices", " ".join(check_reach(alone)))
+
+    def test_setting(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        env = Path(tmp.name) / "empty.env"  # so no real .env is looked for
+        env.write_text("")
+
+        def load(url):
+            return load_settings(environ={"HARBOR_GAMES_URL": url, "HARBOR_ENV_FILE": str(env)})
+
+        s = load("https://My-PC.tail1234.ts.net:8443/")
+        self.assertEqual(s.games_url, "https://my-pc.tail1234.ts.net:8443")
+        for bad in ("http://my-pc.tail1234.ts.net:8443", "https://my-pc.tail1234.ts.net/games", "8443"):
+            with self.assertRaisesRegex(ConfigError, "HARBOR_GAMES_URL"):
+                load(bad)
 
 
 class ReachRuleTests(unittest.TestCase):

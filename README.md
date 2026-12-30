@@ -167,9 +167,9 @@ The **Games** tab is [rpgm-shelf](https://github.com/syahmizainudin/rpgm-shelf):
 
 - Someone with `games.manage` adds folders of games under **Folders**. Each game is a folder with `index.html` and `data/System.json` (or a `www/` folder holding them).
 - **Game zips:** in **Folders**, *Unpack a zip* puts a game `.zip` into a new folder named after it. On the Download tab, **Then: Add to Games** does the same for a downloaded `.zip` once it's saved (with `games.manage`; presets and the Chrome extension can use it too). The zip is always kept, and a zip that isn't a game is left where it is, with the reason on its row.
-- **Play** opens the game in a new tab. Games run on their own port (`HARBOR_GAMES_PORT`, default 8768, on 127.0.0.1), never on harbor's: a game is someone else's JavaScript, and this keeps it away from your harbor sign-in. For now games can be played only on the computer running harbor.
+- **Play** opens the game in a new tab. Games run on their own port (`HARBOR_GAMES_PORT`, default 8768, on 127.0.0.1), never on harbor's: a game is someone else's JavaScript, and this keeps it away from your harbor sign-in. To play from your phone or another computer, see [Playing games from other devices](#playing-games-from-other-devices).
 - **Local saves** (`HARBOR_GAMES_LOCAL_SAVES=true`, or Admin → Settings → Games, applied at the next restart; off by default): saves go to each game's own `save/` folder, as the files the engine writes when you play it on the desktop, so browser and desktop play share them. Every account then shares one set of saves per game, and rpgm-shelf writes into game folders (only `save/`). Saves already kept per account stay in `games.db`, hidden while it's on. `harbor backup` copies `games.db` only, so saves in game folders aren't in its backups.
-- Turn it off with `HARBOR_GAMES=false`. Settings: `HARBOR_GAMES_PORT`, `HARBOR_GAMES_DB` (default `~/.local/share/harbor/games.db`), `HARBOR_GAMES_SCAN` (rescan at start-up), `HARBOR_GAMES_LOCAL_SAVES`.
+- Turn it off with `HARBOR_GAMES=false`. Settings: `HARBOR_GAMES_PORT`, `HARBOR_GAMES_URL`, `HARBOR_GAMES_DB` (default `~/.local/share/harbor/games.db`), `HARBOR_GAMES_SCAN` (rescan at start-up), `HARBOR_GAMES_LOCAL_SAVES`.
 
 ## Video
 
@@ -292,7 +292,27 @@ Then an admin opens **Admin → Users → Tailscale login** and enters the login
 - **A linked login is as good as that account's password**, so link only logins you trust with it. People from other tailnets you shared this computer with have logins too.
 - **Only Tailscale Serve may pass requests to harbor** while this is on. Another reverse proxy could pass on a made-up login. Harbor must stay on `HARBOR_HOST=127.0.0.1`, and refuses to start otherwise. Programs running on this computer can claim any login.
 - **Never use Tailscale Funnel**, which puts harbor on the public internet. Harbor signs nobody in through it, but signed-out visitors could still read your library.
-- Games can't be played from other devices yet.
+- Games need one more address: see the next section.
+
+### Playing games from other devices
+
+Games run on their own port, so they need their own HTTPS address besides harbor's. Set up harbor for other devices first (above), then serve the games port too and tell harbor the address. With Tailscale:
+
+```bash
+tailscale serve --bg --https=8443 http://127.0.0.1:8768
+```
+
+```bash
+# .env
+HARBOR_GAMES_URL=https://my-pc.tail1234.ts.net:8443
+```
+
+Any HTTPS proxy on this computer works, as long as it passes the `Host` header on unchanged. Not yet tried on a real tailnet.
+
+- **Never serve games at harbor's own address** (the same name *and* port, or a path under it): a game is someone else's code, and there it could act as you. Harbor refuses to start if the two are the same, and its page won't open a game there.
+- **What still protects you when they share a name:** harbor refuses any change asked for by a page on another port, and a game may load only from the games server. A game can still set cookies for the shared name, which at worst signs you out. Giving games a different host name avoids that.
+- **Don't type your harbor password into a game's tab.** It has the same name as harbor in the address bar, and some password managers will offer to fill it in.
+- The games port still listens on this computer only. A game's address carries a random code that opens that one game, with your saves, until 12 hours after it was last used: don't share it.
 
 ### WSL
 

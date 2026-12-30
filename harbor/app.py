@@ -57,8 +57,9 @@ def missing_dependencies() -> list[str]:
     try:
         from rpgmshelf.gameserver import GameServer
 
-        if "frame_ancestors" not in inspect.signature(GameServer).parameters:
-            missing.append("rpgm-shelf GameServer(frame_ancestors=...)")
+        for param in ("frame_ancestors", "public_url"):
+            if param not in inspect.signature(GameServer).parameters:
+                missing.append(f"rpgm-shelf GameServer({param}=...)")
     except ImportError:
         missing.append("rpgm-shelf (the Games tab)")
     for name in ("give_user_data", "scan_file", "libraries", "book_file"):

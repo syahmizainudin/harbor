@@ -229,6 +229,27 @@ class GamesSettingsTests(unittest.TestCase):
         self.addCleanup(st.server.stop)
         return st.library
 
+    def test_games_address_reaches_the_games_server(self):
+        import tempfile
+
+        from harbor.config import Settings
+        from harbor.events import Events
+        from harbor.module import Core
+        from harbor.modules import games
+
+        for url in ("", "https://my-pc.tail1234.ts.net:8443"):
+            with tempfile.TemporaryDirectory() as tmp:
+                s = Settings(games_db=str(Path(tmp) / "games.db"), games_port=0, games_url=url)
+                st = games._open(Core(settings=s, events=Events(), owners=None))
+                try:
+                    self.assertEqual(st.server.public_url, url)
+                    self.assertEqual(st.server.httpd.server_address[0], "127.0.0.1")
+                    api = games.apis_for(st.library, st.server)["/api/games/"]
+                    self.assertEqual(api.state()["games_remote"], bool(url))
+                finally:
+                    st.server.stop()
+                    st.library.close()
+
     def test_local_saves_off_by_default(self):
         self.assertFalse(self.open_games().local_saves)
 

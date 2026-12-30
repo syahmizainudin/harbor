@@ -115,6 +115,7 @@ class Settings:
     download: bool = True  # the Download module: the download queue and its tab
     library: bool = True  # the Library module: cbz-shelf's library, its tab and the reader apps' feed
     games: bool = True  # the Games tab (rpgm-shelf) and its games server
+    games_url: str = ""  # the games server's HTTPS address for other devices; "" = this computer only
     games_port: int = 8768  # the games server, on 127.0.0.1 only: games never run on harbor's port
     games_db: str = ""  # default ~/.local/share/harbor/games.db
     games_scan: bool = True  # rescan the game folders at start-up
@@ -227,6 +228,17 @@ def _host_names(v: str, name: str) -> str:
     return v
 
 
+def _games_url(v: str, name: str) -> str:
+    try:
+        from rpgmshelf.gameserver import public_origin
+    except ImportError:
+        raise ConfigError(f"{name}: the installed rpgm-shelf is too old for this") from None
+    try:
+        return public_origin(v)
+    except ValueError as e:
+        raise ConfigError(f"{name} {e}, such as https://my-pc.tail1234.ts.net:8443") from None
+
+
 def _rate(v: str, name: str) -> int:
     from dlqueue.download import parse_size
 
@@ -333,6 +345,7 @@ VARS = {
     "games": ("HARBOR_GAMES", _bool),
     "modules_extra": ("HARBOR_MODULES_EXTRA", _modules),
     "games_port": ("HARBOR_GAMES_PORT", _int(1, 65535)),
+    "games_url": ("HARBOR_GAMES_URL", _games_url),
     "games_db": ("HARBOR_GAMES_DB", _text),
     "games_scan": ("HARBOR_GAMES_SCAN", _bool),
     "games_local_saves": ("HARBOR_GAMES_LOCAL_SAVES", _bool),
@@ -389,6 +402,17 @@ def check_reach(s: Settings) -> list[str]:
                 " such as my-pc.tail1234.ts.net"
             )
     exposed = not local or s.trust_proxy
+    if s.games and s.games_url:
+        # A game is untrusted code: on harbor's own address it would act as whoever plays it.
+        if s.games_url in _own_origins(s):
+            problems.append(
+                f"HARBOR_GAMES_URL={s.games_url} is harbor's own address: games need another port or name"
+            )
+        if not exposed:
+            problems.append(
+                "HARBOR_GAMES_URL is for playing from other devices, which can't reach harbor itself yet:"
+                ' see README, "Reading from other devices"'
+            )
     if exposed:
         if not local and not s.tls_cert:
             problems.append(
@@ -408,6 +432,19 @@ def check_reach(s: Settings) -> list[str]:
     if (exposed or s.tls_cert) and not s.secure_cookie:
         problems.append("harbor is served over HTTPS: set HARBOR_SECURE_COOKIE=true")
     return problems
+
+
+def _own_origins(s: Settings) -> set[str]:
+    """The HTTPS addresses harbor answers at: each allowed name on its own port, else on 443 and
+    on harbor's port."""
+    out = set()
+    for h in host_list(s):
+        h = h.lower().rstrip(".")
+        if re.search(r"(?<!:):\d+$", h):  # a name with a port ("::1" isn't one)
+            out.add(f"https://{h.removesuffix(':443')}")
+        else:
+            out |= {f"https://{h}", f"https://{h}:{s.port}"}
+    return out
 
 
 def host_list(s: Settings) -> list[str]:

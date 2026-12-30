@@ -99,7 +99,7 @@ def _open(core) -> State:
         raise StartError(f"harbor: cannot open the games database: {e}") from e
     try:
         # Games never run on harbor's own port: a game is untrusted JavaScript (rpgm-shelf).
-        server = GameServer(games_lib, s.games_port).start()
+        server = GameServer(games_lib, s.games_port, public_url=s.games_url).start()
     except OSError as e:
         games_lib.close()
         raise StartError(
@@ -182,7 +182,7 @@ def _module():
         name=NAME,
         label="Games",
         setting="games",
-        settings=("games", "games_port", "games_db", "games_scan", "games_local_saves"),
+        settings=("games", "games_port", "games_url", "games_db", "games_scan", "games_local_saves"),
         editable=EDITABLE,
         databases=_databases,
         schema=_schema,

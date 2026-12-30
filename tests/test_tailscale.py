@@ -6,6 +6,7 @@ import json
 import unittest
 
 from fake_serve import HOST, FakeServe
+from test_accounts import PW
 from test_debrid import DebridBase
 
 from harbor import accounts as A
@@ -142,6 +143,27 @@ class TailscaleHttpTests(ServeBase):
         for host in (f"evil.example:{self.port}", f"127.0.0.1:{self.port}"):
             _, d = self.via("GET", "/api/state", port=self.port, **{**GOOD, "Host": host})
             self.assertIsNone(d.get("account"), host)
+
+    def test_a_game_on_the_same_name_cant_post_as_you(self):
+        """A game played remotely runs on harbor's own host name, on another port. That is the same
+        site, so SameSite cookies are sent and Serve adds the login: only the Origin check, exact to
+        the port, stands between a game and the account."""
+        self.link("Ann", LOGIN)
+        sid = self.acc.login("Mo", PW)[1]
+        body = {"changes": {"quality": 55}}
+        for login, cookie in ((LOGIN, ""), ("", f"harbor_session={sid}")):
+            self.ts.login = login
+            extra = {"Cookie": cookie} if cookie else {}
+            self.assertIsNotNone(self.who(**extra))
+            for origin in (f"https://{HOST}:8443", f"http://{HOST}", "null"):
+                got = self.via("POST", "/api/account/prefs", body, Origin=origin, **extra)[0]
+                self.assertEqual(got, 403, (login, origin))
+            self.assertEqual(self.via("POST", "/api/account/prefs", body, **extra)[0], 200)
+
+    def test_a_planted_cookie_doesnt_sign_you_out(self):
+        self.link("Ann", LOGIN)
+        self.ts.login = LOGIN
+        self.assertEqual(self.who(Cookie="harbor_session=planted-by-a-game"), "Ann")
 
     def test_another_site_cant_post_with_your_identity(self):
         self.ts.login = LOGIN

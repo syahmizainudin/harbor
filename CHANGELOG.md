@@ -2,6 +2,10 @@
 
 Each release has a `## <version>` section. The release pipeline publishes that section as the GitHub release notes, and refuses to release a version without one.
 
+## Unreleased
+
+- **Play games from other devices** (`HARBOR_GAMES_URL`): give the games port its own HTTPS address, such as `tailscale serve --https=8443`, and Play works from your phone or another computer. Harbor refuses to start if that is its own address. Needs rpgm-shelf 0.7.0. Not yet tried on a real tailnet.
+
 ## 0.10.0
 
 Pins cbz-webp 0.5.1, dl-queue 0.7.0, cbz-shelf 0.7.0, rpgm-shelf 0.6.0 and video-shelf 0.5.0 (all unchanged).
