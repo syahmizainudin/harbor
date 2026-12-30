@@ -310,7 +310,7 @@ HARBOR_GAMES_URL=https://my-pc.tail1234.ts.net:8443
 Any HTTPS proxy on this computer works, as long as it passes the `Host` header on unchanged. Not yet tried on a real tailnet.
 
 - **Never serve games at harbor's own address** (the same name *and* port, or a path under it): a game is someone else's code, and there it could act as you. Harbor refuses to start if the two are the same, and its page won't open a game there.
-- **What still protects you when they share a name:** harbor refuses any change asked for by a page on another port, and a game may load only from the games server. A game can still set cookies for the shared name, which at worst signs you out. Giving games a different host name avoids that.
+- **What still protects you when they share a name:** harbor refuses any change asked for by a page on another port, and a game may load only from the games server. A hostile game can still set cookies for the shared name: that could sign you out, or keep harbor from loading in that browser until you clear the site's cookies. Giving games a different host name avoids that.
 - **Don't type your harbor password into a game's tab.** It has the same name as harbor in the address bar, and some password managers will offer to fill it in.
 - The games port still listens on this computer only. A game's address carries a random code that opens that one game, with your saves, until 12 hours after it was last used: don't share it.
 

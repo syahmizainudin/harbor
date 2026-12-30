@@ -1,8 +1,10 @@
 """Signing in through Tailscale (docs/plan-signin.md, phase 2), behind a stand-in for
 ``tailscale serve`` (``fake_serve``). No tailnet and no real login is used."""
 
+import contextlib
 import http.client
 import json
+import socket
 import unittest
 
 from fake_serve import HOST, FakeServe
@@ -159,6 +161,37 @@ class TailscaleHttpTests(ServeBase):
                 got = self.via("POST", "/api/account/prefs", body, Origin=origin, **extra)[0]
                 self.assertEqual(got, 403, (login, origin))
             self.assertEqual(self.via("POST", "/api/account/prefs", body, **extra)[0], 200)
+
+    def test_a_request_hidden_in_a_body_is_never_answered(self):
+        """Serve cleans a request's headers, not its body, and reuses connections between visitors.
+        If harbor kept a connection open with a body unread, that body would be the next request,
+        with any login its sender wrote. The shared server answers one request per connection."""
+        self.link("Ann", LOGIN)
+        hidden = "GET /api/state HTTP/1.1\r\n" + "".join(f"{k}: {v}\r\n" for k, v in GOOD.items()) + "\r\n"
+        chunked = f"{len(hidden):x}\r\n{hidden}\r\n0\r\n\r\n"
+        by_length, by_chunk = f"Content-Length: {len(hidden)}\r\n", "Transfer-Encoding: chunked\r\n"
+        json_type = "Content-Type: application/json\r\n"
+        for line, headers, body in (
+            ("GET /api/account/status", by_length, hidden),
+            ("GET /api/account/status", by_chunk, chunked),
+            ("PUT /api/account/login", by_length, hidden),
+            ("POST /api/account/login", json_type + by_chunk, chunked),
+            ("POST /api/account/login", "Content-Type: text/plain\r\n" + by_length, hidden),
+            ("POST /api/account/login", json_type + "Origin: https://evil.example\r\n" + by_length, hidden),
+        ):
+            with (
+                self.subTest(line=line, headers=headers),
+                socket.create_connection(("127.0.0.1", self.port), timeout=5) as s,
+            ):
+                start = f"{line} HTTP/1.1\r\nHost: {HOST}\r\nConnection: keep-alive\r\n{headers}\r\n{body}"
+                s.sendall(start.encode())
+                s.shutdown(socket.SHUT_WR)
+                answer = b""
+                with contextlib.suppress(ConnectionResetError):  # closed with the body unread
+                    while chunk := s.recv(65536):
+                        answer += chunk
+                self.assertLessEqual(answer.count(b"HTTP/1."), 1)
+                self.assertNotIn(b"Ann", answer)
 
     def test_a_planted_cookie_doesnt_sign_you_out(self):
         self.link("Ann", LOGIN)
