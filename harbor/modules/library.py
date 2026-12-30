@@ -168,9 +168,7 @@ def _admin(core, library):
     return LibraryAccessAdmin(core.accounts, library)
 
 
-EDITABLE = {
-    "library_scan": ("Accounts and records", "Rescan the library at start-up (true/false)", "restart")
-}
+EDITABLE = {"library_scan": ("Accounts and records", "Rescan the library at start-up", "restart")}
 
 
 def _module():

@@ -46,7 +46,8 @@ The six pages (harbor's, built from `harbor/ui/`, and the pages of cbz-webp, dl-
 | Page heading | `<PageHead title note facts>` | The top of a tab, once. `facts` is a second, smaller line on how it's running |
 | Panel | `section.panel` | Each block of a tab |
 | Panel heading | `.bar-head` with `<strong>` and a `.note` | A panel's title, one line on what it does, and its buttons on the right |
-| Sub-tabs | `nav.subtabs` of `button[role=tab][aria-selected]` | Sections of one place (Admin, Account). Offer only the ones the user may use, hide the bar when there's one, remember the last (`store`), load data when a sub-tab opens |
+| Section list | `nav.sections` and `.pick` in `Admin.svelte` | Admin's sections: a list at the side, or a menu where Admin has less than 900px. Offer only the ones the user may use, neither when there's one, remember the last (`store`) |
+| Sub-tabs | `nav.subtabs` of `button[role=tab][aria-selected]` | Sections of a dialog (Account). Offer only the ones the user may use, hide the bar when there's one, remember the last (`store`), load data when a sub-tab opens |
 | Chips | `.stats` of `span.chip`, `<b>` for the number | Live counts and settings ("2 download(s) at a time", "night 0/1 · waiting"). A chip may hold one `button.link` action |
 | Queue | `<Queue rows empty>` | A tab's jobs: filters with counts (All, Needs you, Running, Waiting, Finished) over a list of rows. What needs you comes first. The rows come from `queuerows.js`, which decides every flag, word, stage and button |
 | Queue row | `<Row row open ontoggle onact>` | One job, in a queue or History: flag, name, state in words, stages when there are several, progress, one button. The name opens it, for the path, the address and the other actions. With `go`, outside a queue, the name opens the row in its own tab instead. It lays itself out by the width of the list, which needs `container-type: inline-size` |
@@ -57,6 +58,8 @@ The six pages (harbor's, built from `harbor/ui/`, and the pages of cbz-webp, dl-
 | Progress | `.prog > i` (width %), `.prog.indet` when size is unknown | Running jobs |
 | Buttons | `button` default, `.primary` (one per form), `.small` (in tables), `.link` (inline text) | Labels are verbs: "Save lane", "Add to queue", "Sign out" |
 | Form, stacked | `label` then input; `.field` (input + button); `.grid` (columns); `.row` (wrapping line); `.check` (tick box + label) | Tab forms such as Convert and Downloads |
+| Form with one Save | `Settings.svelte` | Many values saved together: drafts are kept by name outside the polled state, the save bar stays in view with the number of changes, a refused value keeps its text with the reason under it. Yes or no is a tick box |
+| Table of tick boxes | `.matrix`, `<span class="who">` beside each box | Roles by permission. Saves as you tick, and its note says so. The name beside the box shows only on a phone, where headings are hidden |
 | Form, one line | `form.adm-form` | Admin "add or edit" rows: inputs wrap, the primary button ends the row, extras take a full line below |
 | Add box | `AddBox.svelte` | The Downloads tab's one box for links and magnets: what it holds, a sentence saying what will happen (in `--warn` when something is missing), and the options behind **Change**, which open by themselves when one of them stops an add. Lines leave the box only once they are added |
 | Message | `div.msg`, filled with `say(el, text, err)` | The result of an action, under its form. Errors in `--bad` |

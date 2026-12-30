@@ -7,6 +7,8 @@
   import { api, fmt, say, store } from "./core.js";
   import PageHead from "./PageHead.svelte";
   import { refresh } from "./poll.js";
+  import { rateText } from "./settingrows.js";
+  import Settings from "./Settings.svelte";
 
   const SECTIONS = [
     ["users", "Users"], ["roles", "Roles and permissions"], ["libs", "Library access"], ["video", "Video guests"], ["audit", "Audit log"],
@@ -147,12 +149,6 @@
   }
 
   /* download lanes */
-  // Speeds are bytes a second; the form takes dl-queue's sizes ("500K", "5M").
-  function rateText(n) {
-    if (!n) return "";
-    for (const [u, f] of [["G", 1024 ** 3], ["M", 1024 ** 2], ["K", 1024]]) if (n % f === 0) return n / f + u;
-    return String(n);
-  }
   const lanes = $derived(st?.admin_lanes ?? null);
   const laneRoles = $derived(st?.lane_roles ?? []);
   const live = $derived(Object.fromEntries((st?.download_lanes ?? []).map(x => [x.name, x])));
@@ -188,26 +184,6 @@
   async function pauseLane(n, name) {
     try { await api("/api/download/lane-pause", { name, paused: !n.paused }); refresh(); }
     catch (err) { say(msg.lanes, err.message, true); }
-  }
-
-  /* server settings */
-  const settings = $derived.by(() => {
-    const rows = st?.admin_settings;
-    if (!rows) return [];
-    const shown = (r, v) => (r.name === "download_rate" && /^\d+$/.test(v) ? rateText(+v) || "0" : v);
-    let group = "";
-    return rows.map(r => {
-      const head = r.group !== group ? (group = r.group) : null;
-      return { ...r, head, value: shown(r, r.value), running: shown(r, r.running), default: shown(r, r.default), isBool: r.default === "true" || r.default === "false" };
-    });
-  });
-  const inputs = {};
-  async function saveSetting(name, value) {
-    try {
-      await api("/api/admin/setting-set", { name, value });
-      say(msg.settings, value === "" ? "Back to the default." : "Saved.");
-      refresh();
-    } catch (err) { say(msg.settings, err.message, true); }
   }
 
   /* series */
@@ -250,11 +226,18 @@
 
 <PageHead title="Admin" note="Who can use what, and how harbor runs." />
 
-<div class="subtabs" role="tablist" aria-label="Admin sections" hidden={offered.length < 2}>
+<div class="admin"><div class="cols" class:only={offered.length < 2}>
+<nav class="sections" aria-label="Admin sections">
   {#each offered as [key, label] (key)}
-    <button role="tab" aria-selected={key === tab} onclick={() => showSection(key)}>{label}</button>
+    <button aria-current={key === tab ? "page" : undefined} onclick={() => showSection(key)}>{label}{#if key === "settings" && adm.unsaved}{" "}<span class="badge" title="Changes not saved">{adm.unsaved}</span>{/if}</button>
   {/each}
-</div>
+</nav>
+<label class="pick">Section
+  <select value={tab} onchange={e => showSection(e.target.value)}>
+    {#each offered as [key, label] (key)}<option value={key}>{label}{key === "settings" && adm.unsaved ? ` (${adm.unsaved} not saved)` : ""}</option>{/each}
+  </select>
+</label>
+<div class="part">
 
 <section class="panel" hidden={tab !== "users"}>
   <div class="bar-head"><strong>Users</strong></div>
@@ -295,6 +278,12 @@
 
 <section class="panel" hidden={tab !== "roles"}>
   <div class="bar-head"><strong>Roles and permissions</strong><span class="note">Changes save as you tick. Admin always has everything.</span></div>
+  <ul class="role-list">
+    {#each roles as r (r.id)}
+      <li><span>{r.name} <span class="note">{r.members} member{r.members === 1 ? "" : "s"}</span></span>
+        {#if !r.locked && editable}<span><button class="link" aria-label="Rename {r.name}" onclick={() => renameRole(r)}>Rename</button><button class="link" aria-label="Remove {r.name}" onclick={() => removeRole(r)}>Remove</button></span>{/if}</li>
+    {/each}
+  </ul>
   <div style="overflow-x:auto"><table class="matrix">
     <thead><tr><th>Permission</th>
       {#each roles as r (r.id)}
@@ -308,8 +297,8 @@
       {#each permList as p (p.key)}
         <tr><td>{p.label}<br><span class="note mono">{p.key}</span></td>
           {#each roles as r (r.id)}
-            <td><input type="checkbox" aria-label="{r.name}: {p.label}" checked={r.perms.includes(p.key)}
-              disabled={r.locked || !editable || !can(p.key) || !r.perms.every(can)} onchange={e => togglePerm(r, p.key, e.target)}></td>
+            <td><label><input type="checkbox" aria-label="{r.name}: {p.label}" checked={r.perms.includes(p.key)}
+              disabled={r.locked || !editable || !can(p.key) || !r.perms.every(can)} onchange={e => togglePerm(r, p.key, e.target)}><span class="who">{r.name}</span></label></td>
           {/each}
         </tr>
       {/each}
@@ -323,7 +312,7 @@
 </section>
 
 <section class="panel" hidden={tab !== "libs"}>
-  <div class="bar-head"><strong>Library access</strong><span class="note">Who can see each library. Admin always sees all of them. Libraries are added in the Library tab, under Folders → Libraries…</span></div>
+  <div class="bar-head"><strong>Library access</strong><span class="note">Who can see each library. Changes save as you tick. Admin always sees all of them. Libraries are added in the Library tab, under Folders → Libraries…</span></div>
   <div style="overflow-x:auto"><table class="matrix">
     <thead><tr><th>Library</th><th><span class="rname">Every role</span><span class="note">with Read the library</span></th>
       {#each others as r (r.id)}<th><span class="rname">{r.name}</span></th>{/each}
@@ -331,12 +320,12 @@
     <tbody>
       {#each libs ?? [] as l (l.id)}
         <tr><td>{l.name}</td>
-          <td><input type="checkbox" aria-label="{l.name}: every role" checked={l.roles === null} onchange={e => libChange(l, "all", e.target)}></td>
+          <td><label><input type="checkbox" aria-label="{l.name}: every role" checked={l.roles === null} onchange={e => libChange(l, "all", e.target)}><span class="who">Every role</span></label></td>
           {#each others as r (r.id)}
-            <td><input type="checkbox" aria-label="{l.name}: {r.name}" checked={l.roles === null || l.roles.includes(r.id)}
-              disabled={l.roles === null || !r.perms.every(can)} onchange={e => libChange(l, r.id, e.target)}></td>
+            <td><label><input type="checkbox" aria-label="{l.name}: {r.name}" checked={l.roles === null || l.roles.includes(r.id)}
+              disabled={l.roles === null || !r.perms.every(can)} onchange={e => libChange(l, r.id, e.target)}><span class="who">{r.name}</span></label></td>
           {/each}
-          <td><input type="checkbox" aria-label="{l.name}: guests" checked={l.guests} onchange={e => libChange(l, "guests", e.target)}></td>
+          <td><label><input type="checkbox" aria-label="{l.name}: guests" checked={l.guests} onchange={e => libChange(l, "guests", e.target)}><span class="who">Guests</span></label></td>
         </tr>
       {:else}
         <tr><td class="empty">No libraries.</td></tr>
@@ -347,13 +336,13 @@
 </section>
 
 <section class="panel" hidden={tab !== "video"}>
-  <div class="bar-head"><strong>Video guests</strong><span class="note">Which video folders signed-out visitors can watch. Everyone signed in with Watch videos sees all of them. Folders are added in the Video tab, under Folders.</span></div>
+  <div class="bar-head"><strong>Video guests</strong><span class="note">Which video folders signed-out visitors can watch. Changes save as you tick. Everyone signed in with Watch videos sees all of them. Folders are added in the Video tab, under Folders.</span></div>
   <div style="overflow-x:auto"><table class="matrix">
     <thead><tr><th>Video folder</th><th><span class="rname">Guests</span><span class="note">signed out</span></th></tr></thead>
     <tbody>
       {#each videoFolders ?? [] as f (f.id)}
         <tr><td class="mono" title={f.path ?? ""}>{f.path ?? f.name}</td>
-          <td><input type="checkbox" aria-label="{f.name}: guests" checked={f.guests} onchange={e => videoGuests(f, e.target)}></td></tr>
+          <td><label><input type="checkbox" aria-label="{f.name}: guests" checked={f.guests} onchange={e => videoGuests(f, e.target)}><span class="who">Guests</span></label></td></tr>
       {:else}
         <tr><td class="empty">No video folders.</td></tr>
       {/each}
@@ -365,7 +354,7 @@
 <section class="panel" hidden={tab !== "audit"}>
   <div class="bar-head"><strong>Audit log</strong>
     <span class="actions"><span class="note">Sign-ins, account, role and library changes.</span> <button class="small" onclick={() => loadAudit()}>Refresh</button></span></div>
-  <table>
+  <table class="audit">
     <thead><tr><th>When</th><th>Who</th><th>What</th><th>On</th><th>Details</th><th>From</th></tr></thead>
     <tbody>
       {#each audit as a, i (i)}
@@ -387,10 +376,10 @@
     <tbody>
       {#each lanes ?? [] as l (l.name)}
         {@const n = live[l.name]}
-        <tr><td>{l.name}</td><td>{l.workers}</td>
-          <td>{#if l.rate}{fmt(l.rate)}/s{:else}<span class="note">none of its own</span>{/if}</td>
-          <td>{#if l.hours}{l.hours}{:else}<span class="note">as Download</span>{/if}</td>
-          <td>{#if l.roles === null}<span class="note">every role</span>{:else if l.roles.length}{l.roles.map(roleName).join(", ")}{:else}<span class="note">Admin only</span>{/if}</td>
+        <tr><td>{l.name}</td><td data-label="At once">{l.workers}</td>
+          <td data-label="Speed limit">{#if l.rate}{fmt(l.rate)}/s{:else}<span class="note">none of its own</span>{/if}</td>
+          <td data-label="Hours">{#if l.hours}{l.hours}{:else}<span class="note">as Download</span>{/if}</td>
+          <td data-label="Who can use it">{#if l.roles === null}<span class="note">every role</span>{:else if l.roles.length}{l.roles.map(roleName).join(", ")}{:else}<span class="note">Admin only</span>{/if}</td>
           <td class="note">{#if n}{n.running} running, {n.queued} queued{#if n.paused}{" · "}<b>paused</b>{:else if n.waiting}{" · "}<b>waiting</b>{/if}{/if}</td>
           <td class="actions">
             {#if n}<button class="small" onclick={() => pauseLane(n, l.name)}>{n.paused ? "Resume" : "Pause"}</button>{/if}
@@ -421,39 +410,8 @@
 </section>
 
 <section class="panel" hidden={tab !== "settings"}>
-  <div class="bar-head"><strong>Settings</strong><span class="note">Server settings you can change here. A setting given in .env (or the environment) is locked: remove it there to manage it here. Some apply at once; the others are saved and used after harbor restarts. Start-up, security and path settings, and the API key, stay in .env.</span></div>
-  <div>
-    {#each settings as r (r.name)}
-      {#if r.head !== null}<div class="set-group">{r.head}</div>{/if}
-      <div class="set-row">
-        <div>{r.label}<span class="env mono">{r.env}</span></div>
-        <div>
-          {#if r.isBool}
-            <select aria-label={r.label} disabled={!!r.locked} value={r.value} bind:this={inputs[r.name]}><option>true</option><option>false</option></select>
-          {:else}
-            <input type="text" value={r.value} placeholder={r.default ? "default: " + r.default : "empty"} aria-label={r.label} disabled={!!r.locked}
-              bind:this={inputs[r.name]} onkeydown={e => { if (e.key === "Enter") { e.preventDefault(); saveSetting(r.name, e.target.value.trim()); } }}>
-          {/if}
-        </div>
-        <div>
-          {#if !r.locked}
-            <span class="actions"><button class="small" onclick={() => saveSetting(r.name, inputs[r.name].value.trim())}>Save</button>{#if r.saved !== null}{" "}<button class="small" onclick={() => saveSetting(r.name, "")}>Default</button>{/if}</span>
-          {/if}
-        </div>
-        <div class="set-note">
-          {#if r.locked}
-            {r.applies === "env" ? `Only in .env${r.locked !== ".env only" ? ` (set in ${r.locked})` : ""}.` : `Set in ${r.locked}.`}
-          {:else}
-            {r.saved !== null ? "Saved here." : `Default${r.default ? ": " + r.default : " (empty)"}.`}
-            {#if r.applies === "restart"}
-              {#if r.running !== r.value}<b>Restart harbor to use it</b> (running with {r.running || "empty"}).{:else}Applies after a restart.{/if}
-            {/if}
-          {/if}
-        </div>
-      </div>
-    {/each}
-  </div>
-  <div class="msg" bind:this={msg.settings}></div>
+  <div class="bar-head"><strong>Settings</strong><span class="note">Change what you like, then save it all with Save changes. A setting given in .env (or the environment) is locked: remove it there to manage it here. Some apply at once; the others are used after harbor restarts. Start-up, security and path settings, and the API key, stay in .env.</span></div>
+  <Settings />
 </section>
 
 <section class="panel" hidden={tab !== "series"}>
@@ -473,6 +431,9 @@
   <div class="msg" bind:this={msg.series}></div>
 </section>
 
+</div>
+</div></div>
+
 <dialog class="series-dlg" aria-labelledby="seTitle" bind:this={dlg}>
   <div class="dlg-head"><strong id="seTitle" style="flex:1">Edit series{open ? `: ${open.name}` : ""}</strong><button type="button" class="link" onclick={() => dlg.close()}>Close</button></div>
   <div class="dlg-body">
@@ -487,6 +448,27 @@
 </dialog>
 
 <style>
+  /* The sections beside the open one; a menu above it where the page is too narrow for both. The page's own
+     width decides, so a collapsed sidebar counts. */
+  .admin { container: admin / inline-size; }
+  .cols { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 20px; align-items: start; }
+  .cols.only { grid-template-columns: minmax(0, 1fr); }
+  .cols.only .sections, .cols.only .pick { display: none; }
+  .sections { position: sticky; top: 16px; display: flex; flex-direction: column; gap: 2px; }
+  .sections button { display: flex; justify-content: space-between; align-items: center; border: none; background: none; padding: 8px 10px;
+                     color: var(--muted); text-align: left; font-weight: 600; }
+  .sections button:hover { background: var(--hover); filter: none; }
+  .sections button[aria-current] { color: var(--text); background: var(--chip); box-shadow: inset 3px 0 0 var(--accent); }
+  .pick { display: none; }
+  .audit td:nth-child(4), .audit td:nth-child(5) { overflow-wrap: anywhere; }  /* a long path in the details must not widen the page */
+  @container admin (max-width: 899px) {
+    .cols { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+    .sections { display: none; }
+    .cols:not(.only) .pick { display: flex; align-items: center; gap: 10px; margin: 0; }
+    .pick select { flex: 1; min-width: 0; max-width: 320px; }
+  }
+  .matrix label { display: inline-flex; align-items: center; gap: 6px; margin: 0; font-weight: 400; }
+  .matrix .who, .role-list { display: none; }
   .matrix { border-collapse: collapse; }
   .matrix th, .matrix td { padding: 6px 10px; border-top: 1px solid var(--line); text-align: center; white-space: nowrap; }
   .matrix th:first-child, .matrix td:first-child { text-align: left; white-space: normal; }
@@ -500,12 +482,15 @@
   .lane-roles { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center; flex-basis: 100%; font-size: 13px; }
   .lane-roles label { display: inline-flex; gap: 5px; align-items: center; font-weight: normal; }
   .lane-roles input { width: auto; flex: none; min-width: 0; margin: 0; }
-  .set-group { margin: 18px 0 6px; font-size: 13px; color: var(--muted); text-transform: uppercase; letter-spacing: .03em; }
-  .set-row { display: grid; grid-template-columns: minmax(200px, 1fr) minmax(180px, 280px) 140px; gap: 6px 12px; align-items: center;
-             padding: 8px 0; border-top: 1px solid var(--line); }
-  .set-row .env { display: block; color: var(--muted); font-size: 12px; }
-  .set-row input, .set-row select { width: 100%; }
-  .set-row .set-note { grid-column: 1 / -1; font-size: 12px; color: var(--muted); }
-  .set-row .set-note b { color: var(--warn); font-weight: 600; }
-  @media (max-width: 640px) { .set-row { grid-template-columns: 1fr; } }
+  /* A phone hides table headings, so each box says whose it is, and the roles' buttons move to a list. */
+  @media (max-width: 720px) {
+    .matrix tr { display: flex; flex-wrap: wrap; gap: 4px 18px; }
+    .matrix td { border: none; padding: 4px 0; white-space: normal; }
+    .matrix td:first-child { flex: 0 0 100%; }
+    .matrix .who { display: inline; }
+    .matrix input { width: 18px; height: 18px; margin: 0; }
+    .role-list { display: block; list-style: none; margin: 0 0 12px; padding: 0; }
+    .role-list li { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 0; border-top: 1px solid var(--line); }
+    [data-label]::before { content: attr(data-label) ": "; color: var(--muted); font-size: 12px; }
+  }
 </style>

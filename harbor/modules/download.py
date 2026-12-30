@@ -185,7 +185,7 @@ EDITABLE = {
     "retries": ("Download", "Extra attempts after a temporary failure", "now"),
     "download_rate": ("Download", "Speed limit for all downloads, such as 5M (0: none)", "now"),
     "download_hours": ("Download", "Hours new downloads may start, such as 01:00-07:00", "now"),
-    "download_fair": ("Download", "Take turns between sites (true/false)", "now"),
+    "download_fair": ("Download", "Take turns between sites", "now"),
 }
 LANES = "download.lanes"
 

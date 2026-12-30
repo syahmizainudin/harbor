@@ -1,6 +1,6 @@
 # Plan: a new design for harbor's page
 
-Status: direction chosen 2026-12-30 ("A: Sidebar", from a clickable mock-up of two directions). Steps 1 to 4 are built; steps 5 to 7 are not.
+Status: direction chosen 2026-12-30 ("A: Sidebar", from a clickable mock-up of two directions). Steps 1 to 5 are built; steps 6 and 7 are not.
 
 ## What was asked
 
@@ -87,9 +87,11 @@ Each step is a release of its own. Steps 1 to 5 touch only this repo and keep to
    - Outside the queues, rows don't open: a name, and **Choose files**, open the queue with that row open, so one magnet never has two file choosers.
    - A failed job keeps the strip on every tab until it's retried or cleared, and only someone with `jobs.see_all` can clear.
    - The list closes by itself when nothing is left or you go to another tab. It holds 30 rows.
-5. **Admin.** The section list, tick boxes, and one Save changes.
+5. **Admin** (built). `Settings.svelte` with `settingrows.js`, and the layout in `Admin.svelte`. The section list, tick boxes, and one Save changes.
    - Settings are saved one by one through today's action, so each is checked and audited as now. If one is refused, the others stay saved, and that field keeps its text and shows the server's message.
-   - On a phone, the tick boxes in Roles, Library access and Video guests lose their role names today, because table headings are hidden there. Each box gets its role's name beside it.
+   - On a phone, the tick boxes in Roles, Library access and Video guests lose their role names today, because table headings are hidden there. Each box gets its role's name beside it. The roles' Rename, Remove and member counts were hidden with those headings, so a phone gets a list of roles above the matrix; the lanes' numbers say what they are.
+   - The list is at the side when Admin has 900px or more for itself, so a collapsed sidebar counts; otherwise it's a menu.
+   - **Default** is a change like any other, sent as an empty value when you save. Roles, Library access and Video guests still save as you tick, and say so.
    - Locked settings and "restart harbor to use it" stay as they are.
 6. **The new colours, in every page at once.** Harbor (`shell.html`, `login.html`, `extension/popup.html`) and the pages of cbz-webp, dl-queue, cbz-shelf, rpgm-shelf and video-shelf.
    - The five tools are released first and pinned here in one harbor release.

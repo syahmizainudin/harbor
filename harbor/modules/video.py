@@ -291,7 +291,7 @@ def _admin(core, library):
 
 
 EDITABLE = {
-    "video_scan": ("Video", "Rescan the video folders at start-up (true/false)", "restart"),
+    "video_scan": ("Video", "Rescan the video folders at start-up", "restart"),
     "video_streams": (
         "Video",
         "Files converted at once, for browsers that can't play them (0: never)",

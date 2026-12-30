@@ -7,6 +7,7 @@ class Admin {
   allowed = $state({ users: false, roles: false, audit: false, series: false, lanes: false, settings: false });
   tab = $state(""); // the chosen section; the first one offered when it isn't
   wakes = $state(0);
+  unsaved = $state(0); // settings changed on the page and not saved (Settings.svelte)
 
   wake() { this.wakes++; }
 }

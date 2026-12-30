@@ -151,7 +151,7 @@ def _apply(core, st: State, name: str, value) -> None:
 EDITABLE = {
     "quality": ("Convert", "Quality (1-100)", "now"),
     "method": ("Convert", "Effort (0-6)", "now"),
-    "delete_original": ("Convert", "Delete the original .zip after converting (true/false)", "now"),
+    "delete_original": ("Convert", "Delete the original .zip after converting", "now"),
     "jobs": ("Convert", "Conversions at once", "restart"),
     "threads": ("Convert", "Image threads per conversion", "restart"),
     "watch_dirs": ("Watch folders", "Folders, separated by ;", "restart"),

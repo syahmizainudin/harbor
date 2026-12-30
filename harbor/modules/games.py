@@ -169,7 +169,7 @@ def after_refusal(after: dict, perms: set) -> str | None:
 EDITABLE = {
     "games_local_saves": (
         "Games",
-        "Keep saves in each game's own save/ folder, shared by every user (true/false)",
+        "Keep saves in each game's own save/ folder, shared by every user",
         "restart",
     )
 }
