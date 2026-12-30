@@ -1,6 +1,6 @@
 # Plan: p2p and debrid
 
-Status: decided 2026-12-29 (see "Decisions" at the end), from the planned-features Inbox. Phase 1 (fetching) is built, tested only against a stand-in server written from Real-Debrid's documentation. Phase 0's test on a real account can't happen yet (no account to test with). **Phase 2 (streaming) was built anyway on 2026-12-30** (not released), the user's choice, tested only against the stand-in; its design is under "Phase 2: how streaming works".
+Status: decided 2026-12-29 (see "Decisions" at the end), from the planned-features Inbox. Phase 1 (fetching) is built, tested only against a stand-in server written from Real-Debrid's documentation. Phase 0's test on a real account can't happen yet (no account to test with). **Phase 2 (streaming) was built anyway on 2026-12-30** (harbor 0.13.0), the user's choice, tested only against the stand-in; its design is under "Phase 2: how streaming works".
 
 What phase 1 does differently from the text below: the hook in dl-queue is `url_for`, asked for downloads that carry a reference (`auth_ref`); the key is an ordinary saved site key for `api.real-debrid.com`; a download keeps Real-Debrid's own link (`https://real-debrid.com/d/…`, or the file-host link), which only its owner's account can turn into a file; harbor never removes a torrent there, so the interface has no `remove`; and you see only your own waiting list, even with `jobs.see_all`.
 
