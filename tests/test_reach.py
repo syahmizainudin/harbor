@@ -48,6 +48,29 @@ def make_cert(folder: Path) -> tuple[Path, Path]:
     return cert, key
 
 
+class TailscaleRuleTests(unittest.TestCase):
+    """HARBOR_TAILSCALE_SIGNIN believes a header, so only this machine may connect."""
+
+    def test_rules(self):
+        good = {
+            "tailscale_signin": True,
+            "trust_proxy": True,
+            "allowed_hosts": "my-pc.tail1234.ts.net",
+            "secure_cookie": True,
+        }
+        self.assertEqual(check_reach(Settings(**good)), [])
+        for changed, says in (
+            ({"host": "0.0.0.0"}, "HARBOR_TAILSCALE_SIGNIN needs HARBOR_HOST=127.0.0.1"),
+            ({"trust_proxy": False}, "HARBOR_TAILSCALE_SIGNIN needs HARBOR_TRUST_PROXY=true"),
+            ({"accounts": False}, "HARBOR_TAILSCALE_SIGNIN needs HARBOR_ACCOUNTS=true"),
+            ({"allowed_hosts": "harbor.lan"}, "Tailscale name in HARBOR_ALLOWED_HOSTS"),
+            ({"secure_cookie": False}, "HARBOR_SECURE_COOKIE=true"),
+        ):
+            with self.subTest(changed):
+                self.assertIn(says, " ".join(check_reach(Settings(**{**good, **changed}))))
+        self.assertFalse(Settings().tailscale_signin)
+
+
 class ReachRuleTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()

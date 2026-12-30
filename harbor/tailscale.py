@@ -6,9 +6,12 @@
 Why a header may be believed: harbor listens on 127.0.0.1 only (``config.check_reach`` refuses to
 start otherwise), and Serve removes the header from what a client sends before adding its own
 (``addTailscaleIdentityHeaders`` in Tailscale's ``ipn/ipnlocal/serve.go``). So no other proxy that
-passes client headers on may point at harbor while this is on; the README says so. As a second
-check, the header counts only on a request that came as Serve sends it: HTTPS, for a ``*.ts.net``
-name.
+passes client headers on may point at harbor while this is on; the README says so.
+
+A web page can reach 127.0.0.1 too, from a browser on this computer: one whose own name starts to
+point there (DNS rebinding) is same-origin with harbor and may send any header it likes, except
+``Host``, which the browser sets to the page's name. So the header counts only on a request as Serve
+sends it: HTTPS, for a ``*.ts.net`` name, with that same name in the real ``Host``.
 
 A Funnel request (public internet) never signs anyone in: Serve marks it and sends no login.
 """
@@ -41,7 +44,10 @@ def identity(headers) -> str:
     """Who Serve says sent the request, or ''."""
     if any(k.lower() == FUNNEL.lower() for k in headers.keys()):
         return ""
-    host = _only(headers, "X-Forwarded-Host").lower().rsplit(":", 1)[0].rstrip(".")
+    host = _only(headers, "Host").lower()  # Serve passes it on unchanged; a page can't choose it
+    if host != _only(headers, "X-Forwarded-Host").lower():
+        return ""
+    host = host.rsplit(":", 1)[0].rstrip(".")
     if _only(headers, "X-Forwarded-Proto").lower() != "https" or not host.endswith(".ts.net"):
         return ""
     try:  # a login that isn't ASCII comes "Q"-encoded (RFC 2047)

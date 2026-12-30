@@ -4,29 +4,32 @@
 import http.client
 import json
 import unittest
-from typing import ClassVar
 
 from fake_serve import HOST, FakeServe
 from test_debrid import DebridBase
 
 from harbor import accounts as A
-from harbor.config import Settings, check_reach
 from harbor.tailscale import clean_login, identity
 
 LOGIN = "alice@example.com"
-GOOD = {"X-Forwarded-Host": HOST, "X-Forwarded-Proto": "https", "Tailscale-User-Login": LOGIN}
+GOOD = {"Host": HOST, "X-Forwarded-Host": HOST, "X-Forwarded-Proto": "https", "Tailscale-User-Login": LOGIN}
 
 
 class IdentityTests(unittest.TestCase):
     def test_only_as_serve_sends_it(self):
         self.assertEqual(identity(GOOD), LOGIN)
         self.assertEqual(identity({**GOOD, "Tailscale-User-Login": "Alice@Example.com"}), LOGIN)
-        self.assertEqual(identity({**GOOD, "X-Forwarded-Host": HOST + ":8443"}), LOGIN)
+        self.assertEqual(
+            identity({**GOOD, "Host": HOST + ":8443", "X-Forwarded-Host": HOST + ":8443"}), LOGIN
+        )
         q = "=?utf-8?q?j=C3=BCrgen@example.com?="
         self.assertEqual(identity({**GOOD, "Tailscale-User-Login": q}), "jürgen@example.com")
         for changed in (
-            {"X-Forwarded-Host": "harbor.lan"},
-            {"X-Forwarded-Host": "x.ts.net.evil.example"},
+            {"X-Forwarded-Host": "harbor.lan", "Host": "harbor.lan"},
+            {"X-Forwarded-Host": "x.ts.net.evil.example", "Host": "x.ts.net.evil.example"},
+            {"Host": "evil.example"},
+            {"Host": "127.0.0.1:8765"},
+            {"Host": ""},
             {"X-Forwarded-Host": ""},
             {"X-Forwarded-Proto": "http"},
             {"Tailscale-Funnel-Request": "?1"},
@@ -54,28 +57,6 @@ class IdentityTests(unittest.TestCase):
         for bad in ("a b", "a\x00b", "a\nb", "x" * 255):
             with self.assertRaises(ValueError):
                 clean_login(bad)
-
-
-class ReachTests(unittest.TestCase):
-    OK: ClassVar = {
-        "tailscale_signin": True,
-        "trust_proxy": True,
-        "allowed_hosts": HOST,
-        "secure_cookie": True,
-    }
-
-    def test_rules(self):
-        self.assertEqual(check_reach(Settings(**self.OK)), [])
-        for changed, says in (
-            ({"host": "0.0.0.0"}, "HARBOR_TAILSCALE_SIGNIN needs HARBOR_HOST=127.0.0.1"),
-            ({"trust_proxy": False}, "HARBOR_TAILSCALE_SIGNIN needs HARBOR_TRUST_PROXY=true"),
-            ({"accounts": False}, "HARBOR_TAILSCALE_SIGNIN needs HARBOR_ACCOUNTS=true"),
-            ({"allowed_hosts": "harbor.lan"}, "Tailscale name in HARBOR_ALLOWED_HOSTS"),
-            ({"secure_cookie": False}, "HARBOR_SECURE_COOKIE=true"),
-        ):
-            with self.subTest(changed):
-                self.assertIn(says, " ".join(check_reach(Settings(**{**self.OK, **changed}))))
-        self.assertFalse(Settings().tailscale_signin)
 
 
 class ServeBase(DebridBase):
@@ -153,6 +134,14 @@ class TailscaleHttpTests(ServeBase):
         self.assertIsNone(self.who(**forged))
         st = self.via("GET", "/api/state", port=self.port, Host=f"127.0.0.1:{self.port}", **forged)[1]
         self.assertIsNone(st["account"])  # straight to harbor, without Serve's forwarding
+
+    def test_a_rebound_page_cant_forge_serves_headers(self):
+        """A web page whose name now points at 127.0.0.1 is same-origin with harbor, so it can send any
+        header but Host, which the browser sets to the page's own name."""
+        self.link("Ann", LOGIN)
+        for host in (f"evil.example:{self.port}", f"127.0.0.1:{self.port}"):
+            _, d = self.via("GET", "/api/state", port=self.port, **{**GOOD, "Host": host})
+            self.assertIsNone(d.get("account"), host)
 
     def test_another_site_cant_post_with_your_identity(self):
         self.ts.login = LOGIN
