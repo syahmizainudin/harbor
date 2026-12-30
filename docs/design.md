@@ -50,8 +50,9 @@ The six pages (harbor's, built from `harbor/ui/`, and the pages of cbz-webp, dl-
 | State label | `span.state.s-<state>` | Queued, running, done, skipped, failed, cancelled, uppercase in their colour |
 | Progress | `.prog > i` (width %), `.prog.indet` when size is unknown | Running jobs |
 | Buttons | `button` default, `.primary` (one per form), `.small` (in tables), `.link` (inline text) | Labels are verbs: "Save lane", "Add to queue", "Sign out" |
-| Form, stacked | `label` then input; `.field` (input + button); `.grid` (columns); `.row` (wrapping line); `.check` (tick box + label) | Tab forms such as Convert and Download |
+| Form, stacked | `label` then input; `.field` (input + button); `.grid` (columns); `.row` (wrapping line); `.check` (tick box + label) | Tab forms such as Convert and Downloads |
 | Form, one line | `form.adm-form` | Admin "add or edit" rows: inputs wrap, the primary button ends the row, extras take a full line below |
+| Add box | `AddBox.svelte` | The Downloads tab's one box for links and magnets: what it holds, a sentence saying what will happen (in `--warn` when something is missing), and the options behind **Change**, which open by themselves when one of them stops an add. Lines leave the box only once they are added |
 | Message | `div.msg`, filled with `say(el, text, err)` | The result of an action, under its form. Errors in `--bad` |
 | Dialog | `<dialog>` with `.dlg-head` (title, Close link on the right), `.dlg-body`, `.dlg-foot` (note on the left, main action on the right) | Account, sign-in, folder picker, series edit. Open with `showModal()`; size with `width: min(<px>, calc(100vw - 32px))` |
 | Badge | `.badge` (hidden when empty) | Queued and running counts on a sidebar tab and in the phone's bar; set with `setBadge(tab, n)` |
@@ -64,7 +65,7 @@ The six pages (harbor's, built from `harbor/ui/`, and the pages of cbz-webp, dl-
 - **Remembered in the browser** (`store`, `localStorage`, prefix `cbzwebp.`): the open sub-tabs, a collapsed sidebar, form values that aren't account defaults. Never a secret unless the user ticks a box that says so (the API key).
 - **The open tab** is kept for the visit only (`visit`, `sessionStorage`): reloading keeps it, and a new visit starts on Home.
 - **Saved with the account:** defaults and presets, through `POST /api/account/prefs`; see `AGENTS.md`, "Per-user defaults".
-- **Polling:** one `refresh()` at a time, every second on Convert and Download, and on Home while a job runs, every 5 seconds elsewhere or in a hidden tab, and at once after an action.
+- **Polling:** one `refresh()` at a time, every second on Convert and Downloads, and on Home while a job runs, every 5 seconds elsewhere or in a hidden tab, and at once after an action.
 - **Signed out:** on harbor's page a 401 opens the sign-in dialog without leaving the page. The Library frame (cbz-shelf) sends the window to `/login`, which comes back to the dialog.
 - **Phone width:** panels and forms wrap. A wide table goes in a wrapper with `overflow-x: auto` (as the roles matrix does), so it scrolls inside its panel, never the page.
 

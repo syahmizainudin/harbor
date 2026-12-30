@@ -39,7 +39,7 @@ async function showStatus() {
   }
 }
 
-/* ---------- presets (made in Harbor's Download tab) ---------- */
+/* ---------- presets (made in Harbor's Downloads tab) ---------- */
 async function showPresets(list) {
   const { preset } = await settings();
   const missing = preset && !list.some(p => p.name === preset);

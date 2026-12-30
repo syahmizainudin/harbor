@@ -159,7 +159,7 @@
     </section>
     <section hidden={tab !== "sites"}>
       <h3>Saved site keys</h3>
-      <p class="note">API keys and tokens for the sites you download from. With “Saved site key (automatic)” on the Download tab (or in a preset), harbor sends the key whose site matches each download's address, over https only. Keys are stored encrypted and never shown again; to change one, enter it again.</p>
+      <p class="note">API keys and tokens for the sites you download from. With “Saved site key (automatic)” on the Downloads tab (or in a preset), harbor sends the key whose site matches each download's address, over https only. Keys are stored encrypted and never shown again; to change one, enter it again.</p>
       <ul class="tokens">
         {#each a?.site_keys ?? [] as k (k.id)}
           <li><span>{k.label} <span class="note mono">{k.host + k.path}</span><br>

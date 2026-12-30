@@ -254,7 +254,7 @@ def _presets(v) -> bool:
     return True
 
 
-# A user's own defaults for the Convert and Download tabs: name -> check. Never the API key.
+# A user's own defaults for the Convert and Downloads tabs: name -> check. Never the API key.
 PREFS = {
     "quality": _int_in(1, 100),
     "method": _int_in(0, 6),

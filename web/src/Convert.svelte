@@ -1,5 +1,5 @@
 <!-- The Convert tab (cbz-webp's queue): the form, the queue and its history. Mounted into #convertApp in
-     harbor/ui/convert.html. The Download tab's "Then: Convert" note follows quality, method and
+     harbor/ui/convert.html. The Downloads tab's "Then: Convert" note follows quality, method and
      deleteOriginal by itself. -->
 <script>
   import { convert as cv } from "./convert.svelte.js";

@@ -64,7 +64,7 @@ harbor user add YOUR-NAME --admin     # asks for a password (8 or more character
   | `settings.manage` | The Admin tab's Settings section: change server settings not locked in `.env` |
   | `games.play` | The Games tab: see the games, play, keep your own saves (Member has it) |
   | `games.manage` | The Games tab's Folders: add, remove and rescan game folders, unpack game zips, and Download → Add to Games |
-  | `debrid.use` | Fetch links through your own Real-Debrid account on the Download tab (needs `download` too; only Admin has it at first) |
+  | `debrid.use` | Fetch links through your own Real-Debrid account on the Downloads tab (needs `download` too; only Admin has it at first) |
   | `video.watch` | The Video tab: see the series, watch, keep your own progress, watched marks and favourites (Member and Reader get it the first time Video is turned on) |
   | `video.manage` | The Video tab's Folders: add, remove and rescan video folders; pick online matches |
 
@@ -89,7 +89,7 @@ harbor ui --open        # http://127.0.0.1:8765/
 | `-t`, `--threads` | `HARBOR_THREADS` | CPU count | Image-encoding threads, shared by all conversions |
 | `-d`, `--downloads` | `HARBOR_DOWNLOADS` | 2 | Downloads at the same time |
 | | `HARBOR_DELETE_ORIGINAL` | `true` | Default for "Delete original .zip" |
-| | `HARBOR_DOWNLOAD_DIR` | | Default "Save to folder" on the Download tab |
+| | `HARBOR_DOWNLOAD_DIR` | | Default "Save to folder" on the Downloads tab |
 | | `HARBOR_AUTH_MODE` | `bearer` | Default for "API key sent as": `none`, `bearer`, `header` or `query` |
 | | `HARBOR_AUTH_NAME` | | Header or query parameter name, for `header` and `query` modes |
 | | `HARBOR_API_KEY` | | API key used when the page's key field is left empty |
@@ -166,7 +166,7 @@ To start pm2 itself when WSL starts, run the command `pm2 startup` prints (it ne
 The **Games** tab is [rpgm-shelf](https://github.com/syahmizainudin/rpgm-shelf): RPG Maker MV and MZ games played in the browser, with saves kept per account on this computer, so they follow you to any browser.
 
 - Someone with `games.manage` adds folders of games under **Folders**. Each game is a folder with `index.html` and `data/System.json` (or a `www/` folder holding them).
-- **Game zips:** in **Folders**, *Unpack a zip* puts a game `.zip` into a new folder named after it. On the Download tab, **Then: Add to Games** does the same for a downloaded `.zip` once it's saved (with `games.manage`; presets and the Chrome extension can use it too). The zip is always kept, and a zip that isn't a game is left where it is, with the reason on its row.
+- **Game zips:** in **Folders**, *Unpack a zip* puts a game `.zip` into a new folder named after it. On the Downloads tab, **Then: Add to Games** does the same for a downloaded `.zip` once it's saved (with `games.manage`; presets and the Chrome extension can use it too). The zip is always kept, and a zip that isn't a game is left where it is, with the reason on its row.
 - **Play** opens the game in a new tab. Games run on their own port (`HARBOR_GAMES_PORT`, default 8768, on 127.0.0.1), never on harbor's: a game is someone else's JavaScript, and this keeps it away from your harbor sign-in. To play from your phone or another computer, see [Playing games from other devices](#playing-games-from-other-devices).
 - **Local saves** (`HARBOR_GAMES_LOCAL_SAVES=true`, or Admin → Settings → Games, applied at the next restart; off by default): saves go to each game's own `save/` folder, as the files the engine writes when you play it on the desktop, so browser and desktop play share them. Every account then shares one set of saves per game, and rpgm-shelf writes into game folders (only `save/`). Saves already kept per account stay in `games.db`, hidden while it's on. `harbor backup` copies `games.db` only, so saves in game folders aren't in its backups.
 - Turn it off with `HARBOR_GAMES=false`. Settings: `HARBOR_GAMES_PORT`, `HARBOR_GAMES_URL`, `HARBOR_GAMES_DB` (default `~/.local/share/harbor/games.db`), `HARBOR_GAMES_SCAN` (rescan at start-up), `HARBOR_GAMES_LOCAL_SAVES`.
@@ -187,15 +187,15 @@ The **Video** tab is [video-shelf](https://github.com/syahmizainudin/video-shelf
 
 ## Real-Debrid
 
-With `HARBOR_DEBRID=true`, the Download tab gets a second box for **magnet and file-host links**, fetched by your own [Real-Debrid](https://real-debrid.com/) account. This computer never joins a torrent: Real-Debrid fetches it, and harbor downloads the files from there over HTTPS.
+With `HARBOR_DEBRID=true`, the box on the Downloads tab also takes **magnet and file-host links**, fetched by your own [Real-Debrid](https://real-debrid.com/) account. This computer never joins a torrent: Real-Debrid fetches it, and harbor downloads the files from there over HTTPS.
 
-1. Paste your private API token from your Real-Debrid account page once. It's kept encrypted with your other site keys (**Your account → Sites**).
-2. Paste links, one per line, and press **Fetch**. The folder, lane and **Then** of the form above apply.
+1. Paste a magnet. The first time, harbor asks for the private API token from your Real-Debrid account page, and keeps it encrypted with your other site keys (**Your account → Sites**).
+2. Press **Add to queue**. Magnets always go to Real-Debrid. Other links go there only when you tick **Fetch links with Real-Debrid** under **Change**, because a file-host link looks like any other. The folder, lane and **Then** are the same as for other downloads.
 3. A magnet with several files waits for you to choose which ones you want. Real-Debrid then fetches them, which can take seconds or hours, and they join the download queue when they're ready. The list survives a restart.
 
-**Watch while it arrives** (off by default): with Video on too and `HARBOR_VIDEO_REMOTE` set to a number of GB, a **Watch** button plays the file in the Video tab as it comes in, jumping ahead included.
+**Watch while it arrives** (off by default): with Video on too and `HARBOR_VIDEO_REMOTE` set to a number of GB, **Watch without saving** plays the file in the Video tab as it comes in, jumping ahead included.
 
-- Watched files go in a cache of that size (`~/.cache/harbor/video/`), not in your folders. The longest unused go first, and a restart of harbor empties it, your place in a video included. To keep a file, fetch it.
+- Watched files go in a cache of that size (`~/.cache/harbor/video/`), not in your folders. The longest unused go first, and a restart of harbor empties it, your place in a video included. To keep a file, add it to the queue instead.
 - Subtitles inside the file, and converting what the browser can't play, wait until all of it has arrived. Fetching pauses when nobody has watched for five minutes.
 - Only the account that started a video can see it. It needs `video.watch` as well.
 - The download speed limit and quiet hours don't apply.
@@ -212,7 +212,7 @@ Good to know:
 
 With accounts, each person can save API keys and tokens for the sites they download from: **Your account → Sites**. A key has a name, a site (`api.example.com`, or `*.example.com` for its subdomains), an optional path (`/files/`), and how it's sent (Bearer, a custom header, or a query parameter).
 
-On the Download tab (or in a preset, so the Chrome extension uses it too), choose **API key sent as: Saved site key (automatic)**. Each download then uses your key whose site matches its address, most specific first, or the `.env` key when none matches.
+On the Downloads tab (or in a preset, so the Chrome extension uses it too), choose **API key sent as: Saved site key (automatic)**. Each download then uses your key whose site matches its address, most specific first, or the `.env` key when none matches.
 
 - Keys are sent over **https only** (and to this computer). A plain-http download runs without the key, and the page says so.
 - Keys are stored **encrypted**; the encryption key is `secret.key` next to harbor's accounts database (`~/.local/share/harbor/`). They're never shown again: to change one, enter it again. Your keys are used only for downloads you queue.
@@ -353,13 +353,13 @@ The file is plain `KEY=value` lines. `#` starts a comment, values may be quoted,
 - The key is never shown, never added to the queue state, and never stored in the browser.
 - `.env` files are git-ignored here. Keep it that way, and keep the file private (`chmod 600 .env`).
 
-With accounts, each user's own defaults win over these values. Without accounts, values in the file fill the Download tab's fields only when this browser hasn't remembered its own value. To go back to the file's values, clear the site's data in the browser.
+With accounts, each user's own defaults win over these values. Without accounts, values in the file fill the Downloads tab's fields only when this browser hasn't remembered its own value. To go back to the file's values, clear the site's data in the browser.
 
 ### Turning parts of harbor off
 
 Each part of harbor is a module you can turn off in `.env`: `HARBOR_CONVERT`, `HARBOR_DOWNLOAD`, `HARBOR_LIBRARY` and `HARBOR_GAMES` (all `true` by default), and `HARBOR_VIDEO` and `HARBOR_DEBRID` (`false` by default). With `HARBOR_CONVERT=false HARBOR_DOWNLOAD=false HARBOR_GAMES=false`, for example, harbor is only a library reader.
 
-- A part that is off has no tab, and nothing offers it: with Convert off, the Download tab's **Then** choice is only *Keep the file*, and the Chrome extension hides its convert box.
+- A part that is off has no tab, and nothing offers it: with Convert off, the Downloads tab's **Then** choice is only *Keep the file*, and the Chrome extension hides its convert box.
 - Nothing is deleted. Its unfinished jobs wait in the saved-jobs file (harbor says how many at start-up), its database stays, and roles keep its permissions, though the Admin page doesn't show them while it's off. Turned back on, it carries on where it was.
 - Harbor won't start with every part off.
 
@@ -377,25 +377,25 @@ With accounts, someone with the `settings.manage` permission (Admin has it) can 
 
 ## The page
 
-The tabs are in a sidebar on the left; **« Collapse** shrinks it to icons, and **Add links** opens the Download tab ready to paste. On a phone, a bar at the bottom holds the first four tabs, and **More** has the rest and your account. While a book is open, both step aside and the reader fills the window.
+The tabs are in a sidebar on the left; **« Collapse** shrinks it to icons, and **Add links** opens the Downloads tab ready to paste. On a phone, a bar at the bottom holds the first four tabs, and **More** has the rest and your account. While a book is open, both step aside and the reader fills the window.
 
 **Watch folders:** with `HARBOR_WATCH_DIRS`, every `.zip` or `.cbz` that appears in those folders (or their subfolders) is converted with harbor's Convert defaults, once it has stopped changing (checked every `HARBOR_WATCH_POLL` seconds). Each file is converted once, and one that fails is tried again only after it changes. Originals are **kept** unless `HARBOR_WATCH_DELETE_ORIGINAL=true`, whatever `HARBOR_DELETE_ORIGINAL` says, because nobody looks at a watched file first. With accounts, these conversions belong to nobody, so only people with `jobs.see_all` see them. The Convert tab shows how many folders are watched.
 
 **Convert tab:** add folders or archives, or click **Open folder…** to browse WSL's folders, with shortcuts to home and each Windows drive. Set the quality and whether to delete each original `.zip` once its `.cbz` has been checked. See [cbz-webp's README](https://github.com/syahmizainudin/cbz-webp#what-happens-to-each-archive) for exactly what happens to each archive.
 
-**Download tab:**
+**Downloads tab:**
 
-1. Paste file URLs and choose a folder to save to.
-2. Choose how the API key is sent: Bearer, a named header, a named query parameter, or none.
-3. Leave **Convert .zip / .cbz downloads** ticked to send each downloaded archive to the Convert queue, with the Convert tab's quality and delete settings. Each download then shows its convert job's progress. A file that isn't converted (an `.epub`, or with this unticked) that lands in a library folder joins the library right away.
+1. Paste links, one per line, and press **Add to queue**. The line under the box says what will happen to them: where they're saved, what happens then, and whether an API key is sent. Links that couldn't be added stay in the box.
+2. **Change** opens the options: a preset, the folder, how the API key is sent (Bearer, a named header, a named query parameter, a saved key, or none), the lane, and what happens then.
+3. **Then: Convert .zip / .cbz to WebP .cbz** sends each downloaded archive to the Convert queue, with the Convert tab's quality and delete settings. Each download then shows its convert job's progress. A file that isn't converted (an `.epub`, or with **Keep the file**) that lands in a library folder joins the library right away.
 
-**Presets:** **Save as preset…** keeps the folder, the API key mode and name, and the convert settings (convert or not, quality, effort, delete) under a name, such as *Manga* or *Books*. Picking a preset from the **Preset** menu fills in the form for the next downloads; your defaults don't change, and the folder you used isn't remembered as the new default. The API key is never saved in a preset. With accounts, presets belong to your account (up to 20) and the Chrome extension can use them. Without accounts, this browser keeps them.
+**Presets:** **Save as preset…** keeps the folder, the API key mode and name, and the convert settings (convert or not, quality, effort, delete) under a name, such as *Manga* or *Books*. Picking one from the **Preset** menu, under **Change**, fills in the options for the next downloads; your defaults don't change, and the folder you used isn't remembered as the new default. The API key is never saved in a preset. With accounts, presets belong to your account (up to 20) and the Chrome extension can use them. Without accounts, this browser keeps them.
 
 `{1..20}` in a URL stands for 20 URLs, one per number, and `{01..20}` keeps the zero padding. One range per URL, at most 500 URLs per add. This works from the Chrome extension too.
 
 With `HARBOR_DOWNLOAD_RATE`, all downloads together stay under that speed. With `HARBOR_DOWNLOAD_HOURS`, new downloads start only in those hours, and the tab shows "waiting until …" outside them. A download that is already running finishes.
 
-**Download lanes** (with accounts): on the Admin page's **Download lanes** tab, someone with `download.lanes` adds lanes such as *manga* or *night*, each with how many downloads run at once, an optional speed limit and optional hours. A lane's limit caps that lane, and the overall limit above still covers all downloads; a lane without hours follows `HARBOR_DOWNLOAD_HOURS`. The Download tab then has a **Lane** menu (presets remember it, so the Chrome extension uses it too), and the queue shows each lane's running and waiting downloads. Changes apply at once. A lane can be kept to some roles (**Who can use it**; Admin always can): others don't see it in the Lane menu and can't add to it. Someone with `download.lanes` can **Pause** one lane from its chip on the Download tab or its row on the Admin page; its queued downloads wait, running ones finish, and other lanes carry on. Removing a lane lets its queued downloads run in the default lane, which keeps `HARBOR_DOWNLOADS`, `HARBOR_DOWNLOAD_HOURS` and the overall limit. Without accounts there are no lanes.
+**Download lanes** (with accounts): on the Admin page's **Download lanes** tab, someone with `download.lanes` adds lanes such as *manga* or *night*, each with how many downloads run at once, an optional speed limit and optional hours. A lane's limit caps that lane, and the overall limit above still covers all downloads; a lane without hours follows `HARBOR_DOWNLOAD_HOURS`. The Downloads tab then has a **Lane** menu (presets remember it, so the Chrome extension uses it too), and the queue shows each lane's running and waiting downloads. Changes apply at once. A lane can be kept to some roles (**Who can use it**; Admin always can): others don't see it in the Lane menu and can't add to it. Someone with `download.lanes` can **Pause** one lane from its chip on the Downloads tab or its row on the Admin page; its queued downloads wait, running ones finish, and other lanes carry on. Removing a lane lets its queued downloads run in the default lane, which keeps `HARBOR_DOWNLOADS`, `HARBOR_DOWNLOAD_HOURS` and the overall limit. Without accounts there are no lanes.
 
 **Taking turns between sites:** with `HARBOR_DOWNLOAD_FAIR=true`, the next download to start is the one from the site with the fewest downloads running in its lane, so a long list from one site doesn't hold up a short one from another. Off by default: first queued, first started.
 
@@ -425,7 +425,7 @@ The `extension/` folder is a Chrome extension that sends links to harbor:
   - lists the links on the page (archives by default, or all links), so you can tick some and send them together.
 - **The toolbar badge** counts active jobs, and reads `off` when harbor isn't running.
 
-Downloads sent this way use harbor's defaults: the `.env` key, folder and auth settings, and the Convert quality, effort and delete settings. The popup's Settings can change the harbor address, the save-to folder and whether archives are converted. If you have presets (made in the Download tab), the popup shows a **Preset** menu: the chosen preset's folder and convert settings are used for the popup's sends and the right-click menu. If the chosen preset is deleted in harbor, sending stops with a message until you pick another.
+Downloads sent this way use harbor's defaults: the `.env` key, folder and auth settings, and the Convert quality, effort and delete settings. The popup's Settings can change the harbor address, the save-to folder and whether archives are converted. If you have presets (made in the Downloads tab), the popup shows a **Preset** menu: the chosen preset's folder and convert settings are used for the popup's sends and the right-click menu. If the chosen preset is deleted in harbor, sending stops with a message until you pick another.
 
 **Install (Chrome on Windows):**
 

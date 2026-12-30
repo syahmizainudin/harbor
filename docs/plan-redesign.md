@@ -1,6 +1,6 @@
 # Plan: a new design for harbor's page
 
-Status: direction chosen 2026-12-30 ("A: Sidebar", from a clickable mock-up of two directions). Step 1 is built; steps 2 to 7 are not.
+Status: direction chosen 2026-12-30 ("A: Sidebar", from a clickable mock-up of two directions). Steps 1 and 2 are built; steps 3 to 7 are not.
 
 ## What was asked
 
@@ -66,12 +66,12 @@ Each step is a release of its own. Steps 1 to 5 touch only this repo and keep to
 1. **The shell and the phone bar** (built). The grouped sidebar, the page headers, the bottom bar with More, and Add links.
    - Files: `harbor/ui/shell.html` and the tab files, `tabs.js`, `SideAccount.svelte`, and a new component for the bottom bar.
    - Keep the `tab-<name>`, `pane-<name>` and `badge-<name>` ids: `tabs.js`, the queues and `tests/test_page.py` use them.
-   - The tab is still called Download, as in the README and the Chrome extension. It becomes Downloads with step 2.
+   - The tab is still called Download, as in the README and the Chrome extension. Step 2 renames it Downloads.
    - Add links is in Home's header on a phone, where there is no sidebar.
    - The open reader still takes the whole window (`body.reading`), on a phone too.
    - Tests: which four tabs a phone shows for an admin, a Reader and a guest, and with modules off, in `web/test/`.
-2. **One add box on Downloads.** `Download.svelte` and `Debrid.svelte` share one box.
-   - Magnets go to `/api/debrid/add` and links to `/api/download/add`, as today. A line that isn't a magnet goes to Real-Debrid only when you pick "Fetch links with Real-Debrid" in the options, because a file-host link looks like any other.
+2. **One add box on Downloads** (built). `AddBox.svelte` takes both kinds of link (its logic is `addbox.js`); `Debrid.svelte` keeps the list of what Real-Debrid is fetching until step 3.
+   - Magnets go to `/api/debrid/add` and links to `/api/download/add`, as today. A line that isn't a magnet goes to Real-Debrid only when you pick "Fetch links with Real-Debrid" in the options, because a file-host link looks like any other. That choice lasts until the page reloads, and isn't in presets.
    - **Watch without saving** shows under today's rule (`debrid.watch`), for magnets and for links you send to Real-Debrid. Ordinary links in the box stay there, with a message.
    - When one of the two requests fails, its lines stay in the box and the message says which were added.
    - Without `debrid.use`, or with Debrid off, a magnet gets a message and is not sent as a download.

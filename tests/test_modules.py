@@ -140,7 +140,7 @@ class ModuleTests(unittest.TestCase):
                 self.assertLessEqual(set(m.settings), fields & set(config.VARS))
                 if m.setting:
                     self.assertIn(m.setting, m.settings)
-                if m.name != "debrid":  # a section of the Download tab
+                if m.name != "debrid":  # a section of the Downloads tab
                     self.assertIn(m.part, page.PARTS)
         self.assertEqual(perms.DIR_PERMS, {p for m in mods for p in m.dir_perms})
 

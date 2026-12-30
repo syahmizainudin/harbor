@@ -96,7 +96,8 @@
   .mono { font: 13px ui-monospace, Menlo, Consolas, monospace; }
   .field { display: flex; gap: 8px; }
   .field input { flex: 1; min-width: 0; }
-  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px 16px; margin-top: 12px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 12px 16px; margin-top: 12px; }
+  .grid > *, .field > select { min-width: 0; }
   .row { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; margin-top: 12px; }
   .check { display: flex; align-items: center; gap: 6px; font-weight: 400; margin: 0; }
   button { border: 1px solid var(--line); background: var(--panel); color: var(--text); padding: 6px 12px;

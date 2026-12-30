@@ -55,7 +55,10 @@
                       font-size: 12px; font-weight: 600; }
   .phone-bar button[aria-current] { color: var(--text); background: var(--chip); box-shadow: inset 0 3px 0 0 var(--accent); }
   .phone-bar .txt { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .phone-bar .badge { position: absolute; top: 3px; left: calc(50% + 9px); margin: 0; }
+  /* Beside the icon; a long number grows over it rather than out of a narrow bar. */
+  .phone-bar .badge { position: absolute; top: 3px; right: max(0px, calc(50% - 32px)); margin: 0; }
+  /* Narrow: each place as wide as its name needs, so "Downloads" fits. */
+  @media (max-width: 359px) { .phone-bar { grid-auto-columns: minmax(0, auto); } .phone-bar button { font-size: 11px; } }
   .phone-bar :global(svg), .items :global(svg) { width: 21px; height: 21px; flex: none; }
   .sheet { width: 100%; max-width: none; margin: auto 0 0; border-width: 1px 0 0; border-radius: 12px 12px 0 0; }
   .dlg-head { justify-content: space-between; }

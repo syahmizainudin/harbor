@@ -1,5 +1,5 @@
 // Polling /api/state and handing it to every part of the page. One timer, one request at a time:
-// every second while the Convert or Download tab is in view, or Home with a job running, every 5 seconds on the other tabs (their
+// every second while the Convert or Downloads tab is in view, or Home with a job running, every 5 seconds on the other tabs (their
 // actions refresh at once) or in a hidden browser tab. refresh() during a request (an action handler)
 // asks for one more poll right after it, and its promise settles once that poll is drawn, so
 // "await refresh()" sees the action's result.

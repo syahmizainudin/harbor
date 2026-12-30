@@ -10,7 +10,7 @@
   import { can, shell } from "./shell.svelte.js";
   import { addLinks, mayOpen, openAt, showTab } from "./tabs.js";
 
-  const LABEL = { convert: "Convert", download: "Download", library: "Library", games: "Games", video: "Video" };
+  const LABEL = { convert: "Convert", download: "Downloads", library: "Library", games: "Games", video: "Video" };
   let reading = $state.raw([]), watching = $state.raw([]), fresh = $state.raw([]), finished = $state.raw([]);
   let problems = $state.raw([]);
   let loaded = $state(false);
@@ -139,7 +139,7 @@
         <li><span class="state s-{j.state}">{j.state}</span>
           <span class="h-name">{j.name}{#if j.state !== "done" && j.message}<span class="note">{j.message}</span>{/if}</span>
           <span class="note">{ago(j.finished_at, clock)}</span>
-          {#if mayOpen(j.kind)}<button class="link" onclick={() => openHistory(j)}>{LABEL[j.kind]} history</button>{/if}</li>
+          {#if mayOpen(j.kind)}<button class="link" onclick={() => openHistory(j)}>{j.kind === "download" ? "Download" : "Convert"} history</button>{/if}</li>
       {/each}
     </ul>
   </section>

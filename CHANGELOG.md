@@ -4,8 +4,9 @@ Each release has a `## <version>` section. The release pipeline publishes that s
 
 ## Unreleased
 
-- **The page has a new layout** (`docs/plan-redesign.md`, step 1 of 7; the colours stay for now). The sidebar's tabs are in groups: Home, Library, Video and Games first, then Download and Convert, then Admin. **Add links** above them opens the Download tab ready to paste, and each of harbor's own tabs starts with its name and what it does.
+- **The page has a new layout** (`docs/plan-redesign.md`, steps 1 and 2 of 7; the colours stay for now). The sidebar's tabs are in groups: Home, Library, Video and Games first, then Downloads and Convert, then Admin. **Add links** above them opens the Downloads tab ready to paste, and each of harbor's own tabs starts with its name and what it does.
 - **On a phone**, a bar at the bottom replaces the one along the top, which hid most tabs off-screen. It has the first four tabs you can use, and **More** holds the rest and your account. Signed out, **Sign in** is in the bar. Tried in Chrome on Linux at phone sizes, not on a phone.
+- **Downloads** (the Download tab, renamed) has one box for links and magnets. A sentence under it says what will happen to them, and **Change** opens the folder, preset, key, lane and Then. With Real-Debrid, magnets go to your account there; tick **Fetch links with Real-Debrid** for file-host links. Links that couldn't be added stay in the box. The Chrome extension (0.3.5) only says the tab's new name; reload it from `chrome://extensions`.
 - Fixed: the Convert form and the queues were wider than a very narrow phone's screen.
 
 ## 0.13.0

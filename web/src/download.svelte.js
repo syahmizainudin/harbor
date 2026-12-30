@@ -1,4 +1,4 @@
-// The Download tab's state, shared with the hand-written script as harborApp.download (`dl` there).
+// The Downloads tab's state, shared with the hand-written script as harborApp.download (`dl` there).
 // The shell writes `st` on every poll, fills the fields from this browser or the account's defaults,
 // sets the access flags, the presets and the games folders; the folder picker sets `dest`. Writes from
 // either side update the tab, because these are Svelte state, not the inputs' DOM values.

@@ -44,7 +44,7 @@ export const state = () => call("/api/state");
  * from before modules sends no list: everything is on. */
 export const moduleOn = (st, name) => !Array.isArray(st.harbor?.modules) || st.harbor.modules.includes(name);
 
-/** Queue URLs in Harbor's download queue, with the chosen preset (made in Harbor's Download tab)
+/** Queue URLs in Harbor's download queue, with the chosen preset (made in Harbor's Downloads tab)
  * or Harbor's own defaults. Returns {added, duplicates}. */
 export async function send(urls) {
   urls = [...new Set(urls.filter(u => /^https?:\/\//i.test(u)))];
@@ -72,7 +72,7 @@ export async function send(urls) {
   });
 }
 
-/** What happens after each download, the same shape as the Download tab's downloadAfter(): the
+/** What happens after each download, the same shape as the Downloads tab's downloadAfter(): the
  * preset's settings, else the popup's convert box and Harbor's defaults. A preset made with "Add to
  * Games" carries a games folder id: the .zip is unpacked there instead (never converted). */
 export function afterFor(p, s, st) {
