@@ -2,7 +2,7 @@
 
 Each release has a `## <version>` section. The release pipeline publishes that section as the GitHub release notes, and refuses to release a version without one.
 
-## Unreleased
+## 0.13.0
 
 Pins cbz-webp 0.5.2 (was 0.5.1), dl-queue 0.7.1 (was 0.7.0), video-shelf 0.8.0 (was 0.7.0), and cbz-shelf 0.7.1 and rpgm-shelf 0.7.1 (both were 0.7.0; only their cbz-webp pin changed).
 
