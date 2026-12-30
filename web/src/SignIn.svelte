@@ -50,7 +50,7 @@
     {#if unlinked}<p class="note" id="siTailscale">Tailscale says you are <b>{unlinked}</b>, which isn't linked to an account here that can sign in. Ask an admin to link it, or use your password.</p>{/if}
     <form hidden={!accounts} onsubmit={submit}>
       <label for="siName">Name</label>
-      <input id="siName" name="username" autocomplete="username" required bind:value={name} bind:this={nameEl}>
+      <input id="siName" type="text" name="username" autocomplete="username" required bind:value={name} bind:this={nameEl}>
       <label for="siPassword">Password</label>
       <input id="siPassword" name="password" type="password" autocomplete="current-password" required bind:value={password} bind:this={passEl}>
       <button class="primary" id="siGo" disabled={busy}>Sign in</button>

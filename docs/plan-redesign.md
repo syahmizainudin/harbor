@@ -1,6 +1,6 @@
 # Plan: a new design for harbor's page
 
-Status: direction chosen 2026-12-30 ("A: Sidebar", from a clickable mock-up of two directions). Steps 1 to 5 are built; steps 6 and 7 are not.
+Status: direction chosen 2026-12-30 ("A: Sidebar", from a clickable mock-up of two directions). Steps 1 to 6 are built; step 7 is not.
 
 ## What was asked
 
@@ -93,10 +93,13 @@ Each step is a release of its own. Steps 1 to 5 touch only this repo and keep to
    - The list is at the side when Admin has 900px or more for itself, so a collapsed sidebar counts; otherwise it's a menu.
    - **Default** is a change like any other, sent as an empty value when you save. Roles, Library access and Video guests still save as you tick, and say so.
    - Locked settings and "restart harbor to use it" stay as they are.
-6. **The new colours, in every page at once.** Harbor (`shell.html`, `login.html`, `extension/popup.html`) and the pages of cbz-webp, dl-queue, cbz-shelf, rpgm-shelf and video-shelf.
+6. **The new colours, in every page at once** (built). Harbor (`shell.html`, `login.html`, `extension/popup.html`) and the pages of cbz-webp, dl-queue, cbz-shelf, rpgm-shelf and video-shelf.
    - The five tools are released first and pinned here in one harbor release.
    - Text contrast is at least 4.5:1 in both themes.
    - The extension's `version` goes up, and users reload it.
+   - The shared block holds colours only. Buttons, inputs and headings differ in size from page to page, so sharing those moves things about: that belongs with the headers in step 7.
+   - The sidebar and the phone's bar are navy in both themes, and yellow is kept for **Add links** and what is open there.
+   - Contrast was measured on the pages as drawn, not only from the table. That found the browser's own grey for hint text, which was too faint in every page and is now in the block.
 7. **The same header in Library, Games and Video.** Title, count, search, sort, favourites and folders in one order and size. One release each in cbz-shelf, rpgm-shelf and video-shelf, in any order.
 
 If only the measured problems matter, stop after step 3: the phone bar, the single box and the queue are done by then.
@@ -105,9 +108,9 @@ If only the measured problems matter, stop after step 3: the phone bar, the sing
 
 Each tool is installed on its own and serves one file, so the pages can't load a shared stylesheet.
 
-- The colours and the basic pieces (buttons, inputs, header, flags) are one block of CSS between two marker comments, the same text in every page.
+- The colours are one block of CSS between two marker comments, the same text in every page.
 - The copy in harbor's `shell.html` is the original. A tool's own colours (`--cover`, `--player`) stay outside the block.
-- A test here compares the block in harbor's page with the one in each installed tool, as `SharedCodeInStepTests` does for the shared Python code.
+- A test here compares the block in harbor's page with the one in its sign-in page, the extension's popup and each installed tool, as `SharedCodeInStepTests` does for the shared Python code.
 
 ## Left out
 

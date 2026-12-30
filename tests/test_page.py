@@ -5,6 +5,12 @@ import tempfile
 import unittest
 from pathlib import Path
 
+import cbzshelf
+import cbzwebp
+import dlqueue
+import rpgmshelf
+import videoshelf
+
 from harbor import page
 
 GOOD_PART = """<!-- a note -->
@@ -34,6 +40,71 @@ SHELL = """<style>
 """
 
 APP = "var harborApp=(function(e){return e})({});\n"
+
+
+ROOT = Path(page.__file__).parent.parent
+ORIGINAL = ROOT / "harbor/ui/shell.html"
+COPIES = [ROOT / "harbor/login.html", ROOT / "extension/popup.html"] + [
+    Path(tool.__file__).parent / "ui.html" for tool in (cbzwebp, dlqueue, cbzshelf, rpgmshelf, videoshelf)
+]
+
+
+def colour_block(path):
+    text = path.read_text(encoding="utf-8")
+    start, end = "/* harbor colours: start", "/* harbor colours: end */"
+    if text.count(start) != 1 or text.count(end) != 1:
+        raise AssertionError(f"{path} needs one block of harbor's colours, between its two comments")
+    return text[text.index(start) : text.index(end)]
+
+
+def contrast(a, b):
+    def light(colour):
+        parts = [int(colour[i : i + 2], 16) / 255 for i in (1, 3, 5)]
+        r, g, b = (c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in parts)
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+    low, high = sorted((light(a), light(b)))
+    return (high + 0.05) / (low + 0.05)
+
+
+class SharedColoursTests(unittest.TestCase):
+    """Every page carries the same colours by copy (docs/design.md); a drift fails here."""
+
+    def test_every_page_has_the_same_block(self):
+        original = colour_block(ORIGINAL)
+        for path in COPIES:
+            with self.subTest(page=str(path)):
+                self.assertEqual(colour_block(path), original)
+
+    def test_text_can_be_read_in_both_themes(self):
+        light, dark = colour_block(ORIGINAL).split("@media (prefers-color-scheme: dark)")
+        light = dict(re.findall(r"--([\w-]+): (#[0-9a-f]{6});", light))
+        dark = {**light, **dict(re.findall(r"--([\w-]+): (#[0-9a-f]{6});", dark))}
+        pairs = [
+            (text, back)
+            for text in ("text", "muted", "accent", "ok", "warn", "bad", "run")
+            for back in ("bg", "panel", "field", "chip", "hover")
+        ]
+        pairs += [
+            ("accent-text", "accent"),
+            ("signal-text", "signal"),
+            ("signal", "hull"),
+            ("signal", "hull-on"),
+        ]
+        pairs += [
+            ("hull-text", "hull"),
+            ("hull-text", "hull-on"),
+            ("hull-bright", "hull"),
+            ("hull-bright", "hull-on"),
+        ]
+        for name, theme in (("light", light), ("dark", dark)):
+            for text, back in pairs:
+                with self.subTest(theme=name, text=text, back=back):
+                    self.assertGreaterEqual(contrast(theme[text], theme[back]), 4.5)
+
+    def test_the_extensions_badge_is_the_accent(self):
+        accent = re.search(r"--accent: (#[0-9a-f]{6});", colour_block(ORIGINAL))[1]
+        self.assertIn(f'color: "{accent}"', (ROOT / "extension/background.js").read_text(encoding="utf-8"))
 
 
 class BuiltPageTests(unittest.TestCase):

@@ -41,7 +41,7 @@ async function updateBadge() {
   try {
     const c = activeCounts(await state());
     const n = c.downloads + c.conversions;
-    await chrome.action.setBadgeBackgroundColor({ color: "#2f6fed" });
+    await chrome.action.setBadgeBackgroundColor({ color: "#1d56c9" });
     await chrome.action.setBadgeText({ text: n ? String(n) : "" });
     await chrome.action.setTitle({ title: `Harbor: ${c.downloads} download(s), ${c.conversions} conversion(s) active` });
   } catch {

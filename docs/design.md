@@ -2,7 +2,7 @@
 
 How harbor looks and how a request flows. New features, and later modules, follow it. The rules that keep files and secrets safe live in `AGENTS.md`; this file links to them rather than repeating them.
 
-The six pages (harbor's, built from `harbor/ui/`, and the pages of cbz-webp, dl-queue, cbz-shelf, rpgm-shelf and video-shelf) share these colours and pieces. A change here is made in all six; each tool's `AGENTS.md` notes where its page differs.
+The six pages (harbor's, built from `harbor/ui/`, and the pages of cbz-webp, dl-queue, cbz-shelf, rpgm-shelf and video-shelf) share these colours and pieces, and so do the sign-in page and the extension's popup. A change here is made in all of them; each tool's `AGENTS.md` notes where its page differs.
 
 ## Front end
 
@@ -18,17 +18,26 @@ The six pages (harbor's, built from `harbor/ui/`, and the pages of cbz-webp, dl-
 
 | Token | Light | Dark | Used for |
 |---|---|---|---|
-| `--bg` | `#f6f7f9` | `#12151b` | Page background, inputs |
-| `--panel` | `#ffffff` | `#1a1f27` | Panels, sidebar, dialogs, buttons |
-| `--text` | `#1d2330` | `#e6e9ef` | Body text |
-| `--muted` | `#667085` | `#98a2b3` | Notes, table headings, inactive tabs |
-| `--line` | `#e3e6eb` | `#2a313c` | Borders and row lines |
-| `--accent` | `#2f6fed` | `#5b8cff` | Primary buttons, links, selected tab, badges |
-| `--accent-text` | `#fff` | `#0b1020` | Text on accent |
-| `--ok` / `--warn` / `--bad` | `#16794c` / `#a15c00` / `#c0362c` | `#4cc38a` / `#f0a742` / `#ff6b5e` | Done, skipped, failed and errors |
-| `--run` | `#2f6fed` | `#5b8cff` | Running state, progress bars |
-| `--chip` / `--hover` / `--bar` | `#eef1f5` / `#f1f4f9` / `#e8edf7` | `#232a35` / `#222833` / `#252c38` | Chips, hover, progress track |
-| `--flag-*` | `#1f57b8`, `#c8322b`, `#f2be22`, `#fff`, edge `#7c8da0` | `#3f7be0`, same, same, `#f3f6f9`, edge `#5b6f85` | The signal flags only (blue, red, yellow, white, edge). Harbor's page only, for now |
+| `--bg` | `#edf1f4` | `#0d1926` | Page background |
+| `--panel` | `#ffffff` | `#152536` | Panels, dialogs, buttons |
+| `--field` | `#f6f8fa` | `#0f1e2d` | Inputs |
+| `--text` | `#10263d` | `#e3ecf4` | Body text |
+| `--muted` | `#4d6076` | `#9db0c3` | Notes, table headings, hint text in inputs |
+| `--line` | `#d3dce4` | `#2a3d51` | Borders and row lines |
+| `--accent` | `#1d56c9` | `#8ab4ff` | Primary buttons, links, badges |
+| `--accent-text` | `#ffffff` | `#0a1b33` | Text on accent |
+| `--ok` / `--warn` / `--bad` | `#14704a` / `#8f5200` / `#b32a24` | `#5fd09b` / `#f0b04e` / `#ff8d84` | Done, skipped, failed and errors |
+| `--run` | `#1d56c9` | `#8ab4ff` | Running state, progress bars |
+| `--chip` / `--hover` / `--bar` | `#e3ebf6` / `#eef3f9` / `#dbe4ee` | `#1e3550` / `#1b2f45` / `#263a50` | Chips, hover, progress track |
+| `--hull` / `--hull-text` / `--hull-on` | `#12305a` / `#d6e4f5` / `#24497d` | `#0a1420` / `#b9cbe0` / `#1c3554` | The sidebar and the phone's bar: background, text, hover and the open tab |
+| `--hull-bright` | `#ffffff` | same | The open tab's name and the logo's, on the hull |
+| `--signal` / `--signal-text` | `#f2be22` / `#10263d` | same | On the hull only: **Add links**, the open tab's edge, badges over icons |
+| `--flag-*` | `#1f57b8`, `#c8322b`, `#f2be22`, `#ffffff`, edge `#7c8da0` | `#3f7be0`, same, same, `#f3f6f9`, edge `#5b6f85` | The signal flags only (blue, red, yellow, white, edge) |
+
+- **One block, the same text in every page:** between the comments `harbor colours: start` and `harbor colours: end` in `harbor/ui/shell.html` (the original), `harbor/login.html`, `extension/popup.html` and the five tools' `ui.html`. Each page is served on its own, so they can't load a shared file. `SharedColoursTests` compares the copies, and checks that text has a contrast of at least 4.5:1 on every background it is used on. A page's own colours (`--cover`, `--player`) stay outside the block.
+- **To change a colour:** change `shell.html`, copy the block, release the tools, then pin them here. Until then the test fails.
+- **On the hull**, `nav.side, .phone-bar` in `shell.html` gives the usual tokens other values (`--text` is `--hull-bright`, `--accent` the signal yellow, and so on). Write rules there with the usual tokens, never with a colour for light backgrounds.
+- The extension's badge colour is `--accent`'s light value, written in `background.js`.
 
 ### Layout
 

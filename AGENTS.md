@@ -36,11 +36,11 @@ Both are dependencies in `pyproject.toml`, pinned by git tag.
 | `harbor/livesettings.py` | The Settings tab: which settings the page may change (`EDITABLE`, `READ_ONLY`), `apply_saved` at start-up, `LiveSettings` (rows, `set`, applying "now" settings to the running queues) |
 | `docs/plan-users.md` | The plan for accounts, permissions and per-user settings, phase by phase |
 | `docs/planned-features.md` | Points to the planned-features list, a Claude Doc (https://claude.ai/artifact/GK7bah81qG4Ae8yDAzXV6x) edited without commits; read it through the Claude Docs tools. Detailed plans stay in `docs/plan-*.md` |
-| `docs/design.md` | How harbor looks (colours, layout, the shared pieces, words) and how a request flows; follow it for new features |
+| `docs/design.md` | How harbor looks (colours, one block copied into every page and the five tools' pages, compared by `SharedColoursTests`; layout, the shared pieces, words) and how a request flows; follow it for new features |
 | `docs/plan-site-credentials.md` | The design for saved sign-in details per site (agreed, not built) |
 | `docs/plan-games.md` | The plan for the RPG Maker MV/MZ library and player (`rpgm-shelf`, a separate public tool; phases 1, 2 and MZ built), phase by phase |
 | `docs/plan-video.md` | The plan for a video series library and player (`video-shelf`, a public tool, plus the built-in `video` module), phase by phase; phases 0 to 3 and 5 built |
-| `docs/plan-redesign.md` | The plan for a new design of the page (grouped sidebar, phone bar, one add box, one kind of queue row, activity strip), in seven steps; steps 1 (sidebar, headers, phone bar), 2 (one add box), 3 (queue rows), 4 (activity strip, Needs you on Home) and 5 (Admin) built |
+| `docs/plan-redesign.md` | The plan for a new design of the page (grouped sidebar, phone bar, one add box, one kind of queue row, activity strip), in seven steps; steps 1 (sidebar, headers, phone bar), 2 (one add box), 3 (queue rows), 4 (activity strip, Needs you on Home), 5 (Admin) and 6 (colours) built |
 | `docs/plan-home.md` | The plan for a Home tab: continue, new, running and finished jobs (both phases built) |
 | `docs/plan-p2p-debrid.md` | The plan for fetching, then maybe streaming, through a debrid service, and p2p after that (Real-Debrid; phase 1, fetching, and phase 2, streaming, built; neither tried on a real account) |
 | `docs/plan-modules.md` | The plan for turning harbor into a core with modules (Convert, Download, Library, Games, third-party ones), events between modules, phase by phase; all three phases built |
