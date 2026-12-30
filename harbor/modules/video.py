@@ -103,6 +103,7 @@ def _open(core):
             streams=s.video_streams,
             guest_streams=s.video_guest_streams,
             cache_bytes=s.video_cache * GB,
+            picture_height=s.video_picture,
             lookup=s.video_lookup,
             tmdb_key=s.video_tmdb_key,
         )
@@ -222,6 +223,8 @@ def _apply(core, library, name: str, value) -> None:
         library.converter.guest_streams = value
     elif name == "video_cache":
         library.converter.cache_bytes = value * GB
+    elif name == "video_picture":
+        library.converter.picture_height = value
 
 
 class VideoGuestsAdmin:
@@ -278,6 +281,11 @@ EDITABLE = {
     ),
     "video_guest_streams": ("Video", "Of those, the most for signed-out visitors (0: none)", "now"),
     "video_cache": ("Video", "Space for converted files, in GB", "now"),
+    "video_picture": (
+        "Video",
+        "Tallest picture made for devices that can't play a video's own: 480, 720, 1080 (0: never)",
+        "now",
+    ),
     "video_lookup": (
         "Video",
         "Look series up online: off, anilist, tmdb or both (sends their titles)",
@@ -300,6 +308,7 @@ def _module():
             "video_streams",
             "video_guest_streams",
             "video_cache",
+            "video_picture",
             "video_lookup",
             "video_tmdb_key",
             "video_ffmpeg",

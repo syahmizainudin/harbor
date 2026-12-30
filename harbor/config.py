@@ -133,6 +133,8 @@ class Settings:
     video_streams: int = 1  # most files converted at once; 0 = never convert
     video_guest_streams: int = 1  # of those, the most for signed-out visitors alone; 0 = none
     video_cache: int = 20  # GB the converted copies may take
+    # Tallest picture made for a device that can't decode a video's own (HEVC): 480, 720, 1080; 0 = never.
+    video_picture: int = 720
     # Series details looked up online: "off", "anilist", "tmdb" or "both". Sends the series' titles.
     video_lookup: str = "off"
     video_tmdb_key: str = field(default="", repr=False)  # TMDB's API Read Access Token; .env only
@@ -274,6 +276,16 @@ def _lookup(v: str, name: str) -> str:
     return v
 
 
+PICTURES = (0, 480, 720, 1080)
+
+
+def _picture(v: str, name: str) -> int:
+    v = str(v).strip()
+    if v not in map(str, PICTURES):
+        raise ConfigError(f"{name} must be one of {', '.join(map(str, PICTURES))}, got {v!r}")
+    return int(v)
+
+
 def _tmdb_key(v: str, name: str) -> str:
     """Never repeats the value: it is secret."""
     v = v.strip()
@@ -356,6 +368,7 @@ VARS = {
     "video_streams": ("HARBOR_VIDEO_STREAMS", _int(0, 16)),
     "video_guest_streams": ("HARBOR_VIDEO_GUEST_STREAMS", _int(0, 16)),
     "video_cache": ("HARBOR_VIDEO_CACHE", _int(1, 100000)),
+    "video_picture": ("HARBOR_VIDEO_PICTURE", _picture),
     "video_lookup": ("HARBOR_VIDEO_LOOKUP", _lookup),
     "video_tmdb_key": ("HARBOR_VIDEO_TMDB_KEY", _tmdb_key),
     "video_ffmpeg": ("HARBOR_VIDEO_FFMPEG", _text),

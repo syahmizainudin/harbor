@@ -136,6 +136,7 @@ class VideoTabTests(HttpBase):
         fake.write_text('#!/bin/sh\nfor out; do :; done\nprintf converted > "$out"\n')
         fake.chmod(0o755)
         self.video.converter.ffmpeg = str(fake)
+        self.video.converter.ffprobe = str(self.dir / "no-ffprobe")
         return self.video.converter
 
     def until_ready(self, ask, body):
@@ -169,6 +170,21 @@ class VideoTabTests(HttpBase):
         self.acc.set_video_guests(root["id"], False)  # a hidden folder's copies are hidden too
         self.assertEqual(self.guest("POST", "/api/video/convert", body)[0], 404)
         self.assertEqual(self.guest("GET", f"/api/video/converted?id={body['id']}&audio=aac")[0], 404)
+
+    def test_a_picture_is_converted_only_for_someone_signed_in(self):
+        root = self.add_folder()
+        self.converter()
+        body = {"id": self.episode_id(), "audio": "aac", "video": "h264"}
+        url = f"/api/video/converted?id={body['id']}&audio=aac&video=h264"
+        got = self.guest("POST", "/api/video/convert", body)[1]
+        self.assertEqual(got["state"], "off")
+        self.assertIn("sign in", got["error"])
+        self.assertEqual(self.guest("GET", url)[0], 404)
+        self.until_ready(lambda *a: self.req("Rea", *a), body)
+        self.assertEqual(self.guest("POST", "/api/video/convert", body)[1]["state"], "ready")
+        self.assertEqual(self.guest("GET", url)[0], 200)
+        self.acc.set_video_guests(root["id"], False)
+        self.assertEqual(self.guest("GET", url)[0], 404)
 
     def test_a_folder_hidden_from_guests(self):
         root = self.add_folder()
@@ -329,13 +345,16 @@ class ModuleTests(unittest.TestCase):
 
     @unittest.skipUnless(shutil.which("ffprobe"), "needs ffprobe")
     def test_converting_limits_at_start_and_live(self):
-        s = self.settings(video_streams=3, video_guest_streams=2, video_cache=5)
+        s = self.settings(video_streams=3, video_guest_streams=2, video_cache=5, video_picture=480)
         core = Core(s, Events(), None)
         with mock.patch("harbor.modules.video.default_video_data", return_value=self.dir / "data"):
             lib = V.MODULE.open(core)
         self.addCleanup(lib.close)
         c = lib.converter
         self.assertEqual((c.streams, c.guest_streams, c.cache_bytes), (3, 2, 5 * V.GB))
+        self.assertEqual(c.picture_height, 480)
+        V.MODULE.apply(core, lib, "video_picture", 0)
+        self.assertEqual(c.picture_height, 0)
         for name in ("video_streams", "video_guest_streams"):
             V.MODULE.apply(core, lib, name, 0)
         V.MODULE.apply(core, lib, "video_cache", 7)

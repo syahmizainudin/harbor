@@ -178,6 +178,14 @@ class LoadSettingsTests(unittest.TestCase):
         with self.assertRaisesRegex(ConfigError, "off, anilist, tmdb, both"):
             load_settings(environ={})
 
+    def test_video_picture(self):
+        self.assertEqual(load_settings(environ={}).video_picture, 720)
+        self.write("HARBOR_VIDEO_PICTURE=1080\n")
+        self.assertEqual(load_settings(environ={}).video_picture, 1080)
+        self.write("HARBOR_VIDEO_PICTURE=900\n")
+        with self.assertRaisesRegex(ConfigError, "HARBOR_VIDEO_PICTURE .*0, 480, 720, 1080"):
+            load_settings(environ={})
+
     def test_key_not_in_repr_or_page_defaults(self):
         self.write("HARBOR_API_KEY=super-secret\n")
         s = load_settings(environ={})

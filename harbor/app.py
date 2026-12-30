@@ -62,6 +62,13 @@ def missing_dependencies() -> list[str]:
                 missing.append(f"rpgm-shelf GameServer({param}=...)")
     except ImportError:
         missing.append("rpgm-shelf (the Games tab)")
+    try:
+        from videoshelf.library import Library as VideoLibrary
+
+        if "picture_height" not in inspect.signature(VideoLibrary).parameters:
+            missing.append("video-shelf Library(picture_height=...)")
+    except ImportError:
+        missing.append("video-shelf (the Video tab)")
     for name in ("give_user_data", "scan_file", "libraries", "book_file"):
         if not hasattr(Library, name):
             missing.append(f"cbz-shelf Library.{name}")

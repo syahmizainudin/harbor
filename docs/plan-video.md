@@ -325,12 +325,16 @@ Off by default. When it is on, the **server** asks an outside service about a se
 - At most `HARBOR_VIDEO_STREAMS` ffmpeg jobs at once. A job stops when nobody has asked for a segment for 60 seconds.
 - Embedded text subtitles are pulled out.
 
-### Phase 4: full transcode (decided after phase 0, Q4)
+### Phase 4: full transcode (decided after phase 0, Q4; built, video-shelf 0.6.0)
 
 - Needed for PGS subtitles, and for HEVC on devices without hardware decoding. The user's Windows Chrome plays HEVC 10-bit and 10-bit H.264 directly (phase 0), so this phase can wait until a device needs it.
 - If it goes ahead: **make a web copy ahead of time**. A background job, one at a time, writes an H.264/AAC MP4 into the tool's data folder (never next to the original), with PGS burned in when asked, and that copy then direct-plays.
 - Not chosen: transcoding live while you watch on this CPU, which stutters and blocks other streams.
 - Revisit the Go sidecar here, if measurements call for it.
+- **Built:** a copy starts when somebody signed in clicks **Convert it**, and goes on when they leave. H.264 High, 8-bit, `veryfast`, CRF 22 with a bit rate cap, up to `HARBOR_VIDEO_PICTURE` (720), at low priority; HDR is tone mapped. PGS isn't burned in: phase 3's subtitles are drawn over the copy. No Go sidecar.
+- **Measured** on 4 cores without a usable graphics card, with a generated, grainy 1080p HEVC 10-bit clip, per 24 minutes: 480p 5 min and 171 MB, 720p 6 min and 428 MB, 1080p 11 min and 1.4 GB. Phase 0's test pattern was slower (720p about 10 min), and a real episode hasn't been measured. A generated 4K HEVC clip to 720p ran at 0.8 to 1.2 times real time, and with HDR at 0.3 to 0.8 (the computer was busy, so only roughly): hours for a film.
+- **Not built:** preparing a whole season with one button (only the next episode is made ahead, while a converted one plays); a copy that gives way to another starts over.
+- **Not checked:** a real phone or TV, and real HDR footage.
 
 **PGS no longer needs this phase** (released 2026-12-29 in video-shelf 0.5.0 and harbor 0.7.0). The page draws the pictures over the video, as it does styled subtitles, so nothing is burned in and tracks can be switched while watching. What's left of phase 4 is HEVC on devices that can't decode it.
 
