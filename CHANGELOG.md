@@ -2,7 +2,9 @@
 
 Each release has a `## <version>` section. The release pipeline publishes that section as the GitHub release notes, and refuses to release a version without one.
 
-## Unreleased
+## 0.11.0
+
+Pins cbz-webp 0.5.1, dl-queue 0.7.0, cbz-shelf 0.7.0, rpgm-shelf 0.7.0 (was 0.6.0) and video-shelf 0.6.0 (was 0.5.0).
 
 - **Play games from other devices** (`HARBOR_GAMES_URL`): give the games port its own HTTPS address, such as `tailscale serve --https=8443`, and Play works from your phone or another computer. Harbor refuses to start if that is its own address. Needs rpgm-shelf 0.7.0. Not yet tried on a real tailnet.
 - **Video: the picture can be converted** for a device that can't play it, such as HEVC on many phones and TVs. **Convert it** in the player makes an H.264 copy, up to `HARBOR_VIDEO_PICTURE` tall (720; also on the Settings tab). It takes minutes for a 1080p episode and can take hours for a film in 4K, one at a time and at low priority, and carries on when you leave the page. Signed-out visitors can play a finished copy but not start one. Tried in Chrome on Linux only, not on a phone or TV. Needs video-shelf 0.6.0.
