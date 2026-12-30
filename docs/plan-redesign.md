@@ -1,6 +1,6 @@
 # Plan: a new design for harbor's page
 
-Status: direction chosen 2026-12-30 ("A: Sidebar", from a clickable mock-up of two directions). Steps 1 to 3 are built; steps 4 to 7 are not.
+Status: direction chosen 2026-12-30 ("A: Sidebar", from a clickable mock-up of two directions). Steps 1 to 4 are built; steps 5 to 7 are not.
 
 ## What was asked
 
@@ -80,10 +80,13 @@ Each step is a release of its own. Steps 1 to 5 touch only this repo and keep to
    - "Stage" comes from `linked_id` and the convert job. Rows are keyed by kind and id, because the lists have ids of their own. A download that converts takes on its conversion's state and button, so Retry never downloads a file again that is already here.
    - Cancelled has a flag of its own (N, blue and white checks) and counts as Finished.
    - Tests: the stage, the filters and "needs you" for each state, in `web/test/`.
-4. **The activity strip, and Needs you on Home.** Both read the state `poll.js` already hands out, and use the row logic of step 3.
+4. **The activity strip, and Needs you on Home** (built). `Activity.svelte`, and `activity()` in `queuerows.js`. Both read the state `poll.js` already hands out, and use the row logic of step 3.
    - Hidden for guests, while reading, and when nothing is queued, running or needs you. Outside Downloads, Convert and Home it follows the 5-second poll.
    - Whose jobs: the ones Downloads and Convert show you.
    - A download whose conversion failed needs you in both queues: count and list it once here.
+   - Outside the queues, rows don't open: a name, and **Choose files**, open the queue with that row open, so one magnet never has two file choosers.
+   - A failed job keeps the strip on every tab until it's retried or cleared, and only someone with `jobs.see_all` can clear.
+   - The list closes by itself when nothing is left or you go to another tab. It holds 30 rows.
 5. **Admin.** The section list, tick boxes, and one Save changes.
    - Settings are saved one by one through today's action, so each is checked and audited as now. If one is refused, the others stay saved, and that field keeps its text and shows the server's message.
    - On a phone, the tick boxes in Roles, Library access and Video guests lose their role names today, because table headings are hidden there. Each box gets its role's name beside it.

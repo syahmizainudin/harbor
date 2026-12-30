@@ -100,7 +100,7 @@
   <div class="msg" id="msg" bind:this={msg}></div>
 </section>
 
-<Queue {rows} empty="Queue is empty.">
+<Queue tab="convert" {rows} empty="Queue is empty.">
   <div class="bar-head">
     <div class="stats">
       {#if paused}<span class="chip"><b>paused</b></span>{/if}

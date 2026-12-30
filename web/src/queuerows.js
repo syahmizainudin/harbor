@@ -38,8 +38,9 @@ function jobActs(api, j) {
 const images = j => (j.total ? `${j.done} of ${j.total} images` : "");
 const settings = (q, method, del, what) => `WebP at ${q}%, effort ${method ?? 4}, ${what} ${del ? "deleted once the .cbz is checked" : "kept"}`;
 
-// convert: the conversion that followed this download, when it's still in the Convert queue.
-export function downloadRow(j, convert) {
+// convert: the conversion that followed this download, when it's still in the Convert queue. mayConvert: this
+// user has the Convert tab.
+export function downloadRow(j, convert, mayConvert = true) {
   const [flag, word, group] = known(JOB, j.state), after = j.after || {};
   const row = {
     key: "d" + j.id, name: j.name, flag, word, group, tone: toneOf(flag), text: said(j), at: j.finished_at || 0,
@@ -67,7 +68,7 @@ export function downloadRow(j, convert) {
       if (active(convert.state)) row.size = c.size;
       row.word = { queued: "Waiting to convert", running: "Converting", failed: "Conversion failed", cancelled: "Conversion cancelled" }[convert.state] ?? c.word;
     }
-    if (convert) row.links.push({ label: "Show in Convert", tab: "convert" });
+    if (convert && mayConvert) row.links.push({ label: "Show in Convert", tab: "convert" });
   }
   row.facts = [
     ["From", j.url], ["Folder", j.dest_dir], ["Saved as", j.output], ["Lane", j.lane],
@@ -136,11 +137,11 @@ export function historyRow(j) {
   };
 }
 
-export function downloadRows(st) {
+export function downloadRows(st, mayConvert = true) {
   const convert = new Map((st?.jobs ?? []).map(j => [j.id, j]));
   return arrange([
     ...(st?.debrid?.items ?? []).map(debridRow), ...(st?.debrid?.videos ?? []).map(videoRow),
-    ...(st?.downloads ?? []).map(j => downloadRow(j, convert.get(j.linked_id))),
+    ...(st?.downloads ?? []).map(j => downloadRow(j, convert.get(j.linked_id), mayConvert)),
   ]);
 }
 export const convertRows = st => arrange((st?.jobs ?? []).map(convertRow));
@@ -150,6 +151,32 @@ function arrange(rows) {
   const by = Object.fromEntries(ORDER.map(g => [g, rows.filter(r => r.group === g)]));
   for (const g of ["need", "finished"]) by[g].sort((a, b) => !!a.at - !!b.at || b.at - a.at);
   return ORDER.flatMap(g => by[g]);
+}
+
+// What is going on in both queues, for the activity strip and Home: everything that needs you, runs or waits,
+// each with its tab. A conversion that follows a listed download is that download's row, so it counts once.
+// may: which of the two tabs this user has.
+export function activity(st, may) {
+  const linked = new Set(may.download ? (st?.downloads ?? []).map(j => j.linked_id).filter(Boolean) : []);
+  const rows = [
+    ...(may.download ? downloadRows(st, !!may.convert) : []).map(r => ({ ...r, tab: "download" })),
+    ...(may.convert ? convertRows({ jobs: (st?.jobs ?? []).filter(j => !linked.has(j.id)) }) : []).map(r => ({ ...r, tab: "convert" })),
+  ];
+  return arrange(rows).filter(r => r.group !== "finished");
+}
+// The queues that are paused while something waits in them.
+export const pausedQueues = (st, rows) =>
+  [["download", st?.downloads_paused, "downloads paused"], ["convert", st?.paused, "conversions paused"]]
+    .filter(([tab, paused]) => paused && rows.some(r => r.tab === tab && r.group === "waiting")).map(([, , words]) => words);
+
+// The strip's one line: {flag, name, pct, rest, need}. Null when there is nothing to say.
+export function stripLine(rows, paused = []) {
+  if (!rows.length) return null;
+  const n = counts(rows), [run] = rows.filter(r => r.group === "running"), first = rows[0];
+  const rest = [n.running > 1 && `${n.running - 1} more running`, n.waiting && `${n.waiting} waiting`, ...paused].filter(Boolean).join(", ");
+  const need = n.need ? `${n.need} need${n.need === 1 ? "s" : ""} you` : "";
+  if (run) return { flag: run.flag, name: run.name, pct: run.pct, rest, need };
+  return { flag: n.waiting ? "wait" : first.flag, name: n.waiting ? "" : first.name, pct: undefined, rest: rest || (n.need === 1 ? first.word : ""), need };
 }
 
 export function counts(rows) {

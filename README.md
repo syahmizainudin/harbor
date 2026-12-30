@@ -8,7 +8,7 @@ Harbor puts three tools on one local web page:
 
 - **Convert** ([cbz-webp](https://github.com/syahmizainudin/cbz-webp)) recompresses the images inside `.zip` and `.cbz` archives to WebP and saves them as `.cbz`.
 - **Download** ([dl-queue](https://github.com/syahmizainudin/dl-queue)) downloads files from direct URLs, optionally with an API key.
-- **Home** shows what you were reading, watching and playing, what is running, what was added lately and what finished.
+- **Home** shows what needs you (a failed job, or a magnet waiting for you to choose files), what you were reading, watching and playing, what is running, what was added lately and what finished.
 - **Library** ([cbz-shelf](https://github.com/syahmizainudin/cbz-shelf)) scans your folders of comics and EPUB books into a searchable library with editable metadata, and has a comic reader and a text reader.
 
 Downloaded archives can go straight into the Convert queue. A converted file that lands in a library folder joins the library right away. So a list of URLs becomes compressed `.cbz` books, ready to read.
@@ -390,6 +390,8 @@ The tabs are in a sidebar on the left; **« Collapse** shrinks it to icons, and 
 3. **Then: Convert .zip / .cbz to WebP .cbz** sends each downloaded archive to the Convert queue, with the Convert tab's quality and delete settings. Each download then shows its conversion's progress, and **Retry** on one whose conversion failed converts it again without downloading it. A file that isn't converted (an `.epub`, or with **Keep the file**) that lands in a library folder joins the library right away.
 
 **The queue** lists downloads, conversions and what Real-Debrid is fetching the same way: a flag, the state in words, the progress and one button. Anything that failed or waits for you to choose files comes first, and **Needs you**, **Running**, **Waiting** and **Finished** show only those. Click a name for its full path, address and settings. **More** beside **Pause** has **Clear finished** and **Cancel all**.
+
+**The strip at the bottom** of every tab shows what is running, what waits and how many jobs need you, and opens a list of them. Click a name there, or on Home, to open it in its queue. It isn't there when nothing is going on, while a book is open, or signed out.
 
 **Presets:** **Save as preset…** keeps the folder, the API key mode and name, and the convert settings (convert or not, quality, effort, delete) under a name, such as *Manga* or *Books*. Picking one from the **Preset** menu, under **Change**, fills in the options for the next downloads; your defaults don't change, and the folder you used isn't remembered as the new default. The API key is never saved in a preset. With accounts, presets belong to your account (up to 20) and the Chrome extension can use them. Without accounts, this browser keeps them.
 

@@ -4,11 +4,13 @@ Each release has a `## <version>` section. The release pipeline publishes that s
 
 ## Unreleased
 
-- **The page has a new layout** (`docs/plan-redesign.md`, steps 1 to 3 of 7; the colours stay for now). The sidebar's tabs are in groups: Home, Library, Video and Games first, then Downloads and Convert, then Admin. **Add links** above them opens the Downloads tab ready to paste, and each of harbor's own tabs starts with its name and what it does.
+- **The page has a new layout** (`docs/plan-redesign.md`, steps 1 to 4 of 7; the colours stay for now). The sidebar's tabs are in groups: Home, Library, Video and Games first, then Downloads and Convert, then Admin. **Add links** above them opens the Downloads tab ready to paste, and each of harbor's own tabs starts with its name and what it does.
 - **On a phone**, a bar at the bottom replaces the one along the top, which hid most tabs off-screen. It has the first four tabs you can use, and **More** holds the rest and your account. Signed out, **Sign in** is in the bar. Tried in Chrome on Linux at phone sizes, not on a phone.
 - **Downloads** (the Download tab, renamed) has one box for links and magnets. A sentence under it says what will happen to them, and **Change** opens the folder, preset, key, lane and Then. With Real-Debrid, magnets go to your account there; tick **Fetch links with Real-Debrid** for file-host links. Links that couldn't be added stay in the box. The Chrome extension (0.3.5) only says the tab's new name; reload it from `chrome://extensions`.
 - **The queues** on Downloads and Convert, and their History, show every job the same way: a signal flag with the state in words, the stages (Real-Debrid, Download, Convert), the progress and one button. What failed or waits for you comes first, with filters for Needs you, Running, Waiting and Finished. Click a name for the full path, address and settings. What Real-Debrid is fetching is in the same list. **Clear finished** and **Cancel all** are under **More**.
 - A download whose conversion failed now says so, and its **Retry** converts it again without downloading it.
+- **A strip along the bottom of every tab** shows what is running, what waits and how many jobs need you, and opens a list of them with their buttons. It's hidden while a book is open and when nothing is going on.
+- **Home starts with Needs you:** failed jobs, and magnets waiting for you to choose files. Click a job's name to open it in its queue.
 - Fixed: the Convert form and the queues were wider than a very narrow phone's screen.
 
 ## 0.13.0

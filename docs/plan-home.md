@@ -33,6 +33,8 @@ Home
 - Continue has a group per module (side by side while they fit) instead of one mixed row: books, episodes and games have different shapes, and the library's answer has no time to sort by.
 - Finished jobs that failed in the last three days come first, because those need you. A failure whose file worked later is left out, and so are cancelled jobs.
 
+**Changed with the new layout** (`docs/plan-redesign.md`, step 4): **Needs you** comes first, with what failed or waits for you in either queue. Failures it lists aren't repeated under Recently finished, which keeps the ones already cleared from a queue. All jobs are drawn as queue rows.
+
 ## Almost everything exists already
 
 | Part | Where it comes from today |
@@ -43,7 +45,7 @@ Home
 | Newly added books | `GET /api/library/series` with `sort=added` |
 | Newly added videos | `GET /api/video/series`, by `last_added` |
 | Newly added games | Nothing: games have no "added" time in the answer. Left out at first |
-| Running now | `/api/state` `jobs` and `downloads` |
+| Needs you, Running now | `/api/state` `jobs`, `downloads` and `debrid` |
 | Recently finished | `GET /api/history/list` |
 
 So phase 1 needs **no new API, no database and no new permission**. Each request already answers only what that user may see: hidden libraries, video folders hidden from guests, own jobs only without `jobs.see_all`. Home asks the same questions the tabs ask and adds no way round those rules. A single `/api/home` was considered and left out: it would repeat every one of those checks in a second place.
@@ -61,7 +63,7 @@ Games must still start from the games page. It opens them on their own port with
 
 ## How it behaves
 
-- **Loads when opened, not every second.** Continue, Newly added and Recently finished are asked for when Home opens, when you come back to the browser tab, and two seconds after a job finishes. Only "Running now" follows the normal poll.
+- **Loads when opened, not every second.** Continue, Newly added and Recently finished are asked for when Home opens, when you come back to the browser tab, and two seconds after a job finishes. Only "Needs you" and "Running now" follow the normal poll.
 - **The poll:** every 5 seconds, as on the other tabs, and every second only while a job is running.
 - One part failing shows a line at the top. The rest of the page still loads.
 - Pictures come from the thumbnails the tools already make. No outside requests.

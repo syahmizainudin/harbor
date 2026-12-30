@@ -1,14 +1,17 @@
 <!-- One row of a queue or its history (queuerows.js says what it holds): the flag, the name and state, the
-     stages, the progress, and its buttons. The name opens it, for the full path and address. -->
+     stages, the progress, and its buttons. The name opens it, for the full path and address.
+     Outside a queue (`go`) a row has no details: its name opens it in its own tab. It lays itself out by the
+     width of the list around it, which is a container. -->
 <script>
-  const { row, open, ontoggle, onact = () => {}, children = null } = $props();
+  const { row, open = false, ontoggle, go = null,  onact = () => {}, children = null } = $props();
   const quiet = a => !a.primary && a.label !== "Retry";
 </script>
 
-<li class="qrow" class:open>
+<li class="qrow" class:open data-key={row.key}>
   <span class="flag f-{row.flag}" aria-hidden="true"></span>
   <div class="what">
-    <button class="name" aria-expanded={open} title={open ? "Close the details" : row.name} onclick={ontoggle}>{row.name}</button>
+    {#if go || ontoggle}<button class="name" aria-expanded={go ? undefined : open} title={open ? "Close the details" : row.name} onclick={go ?? ontoggle}>{row.name}</button>
+    {:else}<span class="name">{row.name}</span>{/if}
     <div class="say {row.tone}">{row.word}{#if row.text}: {row.text}{/if}</div>
   </div>
   <ol class="stages">
@@ -55,7 +58,7 @@
   dd { margin: 0; overflow-wrap: anywhere; }
   .actions { margin-top: 6px; }
   .actions .link { padding-left: 0; }
-  @media (max-width: 720px) {
+  @container (max-width: 640px) {
     .qrow { grid-template-columns: 20px minmax(0, 1fr) auto; gap: 4px 12px; }
     .act { grid-column: 3; grid-row: 1; }
     .stages, .far { grid-column: 2 / -1; }

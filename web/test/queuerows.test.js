@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { convertRow, convertRows, counts, debridRow, downloadRow, downloadRows, FILTERS, historyRow, shown, videoRow } from "../src/queuerows.js";
+import { activity, convertRow, convertRows, counts, debridRow, downloadRow, downloadRows, FILTERS, historyRow, pausedQueues, shown, stripLine, videoRow } from "../src/queuerows.js";
 
 const dl = o => ({ id: 1, name: "a.zip", url: "https://x.test/a.zip", dest_dir: "/d", after: {}, lane: "", auth_ref: "", auth_mode: "none", state: "queued", done: 0, total: 0, message: "", output: null, linked_id: null, finished_at: null, ...o });
 const cv = o => ({ id: 1, name: "a.zip", path: "/d/a.zip", quality: 80, method: 4, delete_original: false, state: "queued", done: 0, total: 0, bytes_in: 0, bytes_out: 0, message: "", kept: [], finished_at: null, ...o });
@@ -108,4 +108,30 @@ test("a finished job from the history", () => {
   assert.deepEqual([r.word, r.size, r.facts], ["Done", "2.0 KB → 1.0 KB", [["From", "/d/a.zip"], ["Saved as", "/d/a.cbz"]]]);
   assert.equal(r.acts.length, 0);
   assert.equal(historyRow({ id: 6, kind: "download", name: "a", state: "done", message: "saved; queued for conversion" }).text, "sent to Convert");
+});
+
+const BOTH = { download: true, convert: true };
+test("activity: a chain counts once, finished jobs not at all", () => {
+  const st = {
+    downloads: [dl({ id: 1, state: "done", linked_id: 1 }), dl({ id: 2, state: "done", linked_id: 2 }), dl({ id: 3, state: "done" }), dl({ id: 4 })],
+    jobs: [cv({ id: 1, state: "failed" }), cv({ id: 2, state: "running" }), cv({ id: 3, state: "failed" }), cv({ id: 4, state: "done" })],
+    debrid: { items: [rd({ id: 1, state: "choose" })], videos: [] },
+  };
+  assert.deepEqual(activity(st, BOTH).map(r => [r.key, r.tab]), [["r1", "download"], ["d1", "download"], ["c3", "convert"], ["d2", "download"], ["d4", "download"]]);
+  assert.deepEqual(activity(st, { convert: true }).map(r => r.key), ["c1", "c3", "c2"]); // no Downloads tab: the conversions themselves
+  const only = activity(st, { download: true });
+  assert.deepEqual(only.map(r => r.key), ["r1", "d1", "d2", "d4"]);
+  assert.ok(only.every(r => !r.links.length)); // nothing offers a tab this user doesn't have
+  assert.deepEqual([activity(st, {}), activity(null, BOTH), activity({ jobs: [] }, BOTH)], [[], [], []]);
+});
+
+test("the strip's line", () => {
+  const line = (downloads, st = {}) => { const s = { downloads, ...st }, rows = activity(s, BOTH); return stripLine(rows, pausedQueues(s, rows)); };
+  assert.equal(line([]), null);
+  assert.equal(line([dl({ state: "done" })]), null);
+  assert.deepEqual(line([dl({ state: "running", done: 1, total: 4 }), dl({ id: 2, state: "running" }), dl({ id: 3 }), dl({ id: 4, state: "failed" })]),
+    { flag: "run", name: "a.zip", pct: 25, rest: "1 more running, 1 waiting", need: "1 needs you" });
+  assert.deepEqual(line([dl({}), dl({ id: 2 })], { downloads_paused: true, paused: true }), { flag: "wait", name: "", pct: undefined, rest: "2 waiting, downloads paused", need: "" });
+  assert.deepEqual(line([dl({ state: "failed" })]), { flag: "fail", name: "a.zip", pct: undefined, rest: "Failed", need: "1 needs you" });
+  assert.deepEqual([line([dl({ state: "failed" }), dl({ id: 2, state: "failed" })])].map(l => [l.need, l.rest]), [["2 need you", ""]]);
 });

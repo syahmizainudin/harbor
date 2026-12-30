@@ -21,13 +21,7 @@
   .h-pic .prog { position: absolute; left: 0; right: 0; bottom: 0; width: auto; height: 4px; margin: 0; border-radius: 0; }
   .h-t, .h-s { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .h-t { font-weight: 600; margin-top: 6px; }
-  .h-jobs { list-style: none; margin: 0; padding: 0; }
-  .h-jobs li { display: flex; flex-wrap: wrap; gap: 2px 12px; align-items: baseline; padding: 7px 0; border-top: 1px solid var(--line); }
-  .h-jobs li:first-child { border-top: none; }
-  .h-jobs .state { flex: 0 0 76px; }
-  .h-jobs .h-name { flex: 1 1 240px; min-width: 0; overflow-wrap: anywhere; }
-  .h-jobs .note { overflow-wrap: anywhere; }
-  .h-jobs .h-name .note { display: block; }
+  .h-jobs { list-style: none; margin: 0; padding: 0; container-type: inline-size; }
 </style>
 <!-- @tab -->
     <button class="tab" role="tab" id="tab-home" aria-controls="pane-home" data-tab="home" title="Home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5M5.5 9.5V20h13V9.5M10 20v-6h4v6"/></svg><span class="txt">Home</span></button>

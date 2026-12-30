@@ -25,11 +25,12 @@
   body { margin: 0; background: var(--bg); color: var(--text);
          font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
   /* Layout: a sidebar with the tabs, and the open tab filling the rest of the window. */
-  body { display: grid; grid-template-columns: auto 1fr; height: 100vh; overflow: hidden; }
+  body { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; height: 100vh; overflow: hidden; }
   body { height: 100dvh; }  /* a phone browser's own toolbars must not cover the bottom bar */
   nav.side { display: flex; flex-direction: column; gap: 4px; width: 200px; padding: 14px 10px; background: var(--panel);
-             border-right: 1px solid var(--line); overflow: auto; }
+             border-right: 1px solid var(--line); overflow: auto; grid-row: 1 / -1; }
   main { min-width: 0; overflow: auto; }
+  #activityApp { grid-column: 2; min-width: 0; }  /* Activity.svelte: a line under the open tab, no height when empty */
   /* The dialogs' mount point is not a grid row: without this it wraps under the sidebar and main
      and takes part of the window's height. Closed dialogs show nothing; open ones are in the top layer. */
   #dialogsApp { display: contents; }
@@ -80,14 +81,14 @@
   body.narrow .tab { position: relative; justify-content: center; }
   /* While a book is open, the reader gets the whole window. */
   body.reading { grid-template-columns: 1fr; }
-  body.reading nav.side, body.reading #phoneBarApp { display: none; }
+  body.reading nav.side, body.reading #activityApp, body.reading #phoneBarApp { display: none; }
   .badge { display: inline-block; min-width: 18px; padding: 0 6px; margin-left: 6px; border-radius: 999px;
            background: var(--accent); color: var(--accent-text); font-size: 11px; line-height: 18px; text-align: center; }
   .badge:empty { display: none; }
   [hidden] { display: none !important; }
   /* Until the first /api/state says what this visitor may use, show no tabs and no pane, so a
      signed-out visitor never sees Convert or Download for a moment. render() removes the class. */
-  body.loading .tabs, body.loading main, body.loading #phoneBarApp { visibility: hidden; }
+  body.loading .tabs, body.loading main, body.loading #activityApp, body.loading #phoneBarApp { visibility: hidden; }
   .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px; margin-bottom: 16px; }
   label, .label { display: block; font-weight: 600; margin-bottom: 6px; }
   .label-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
@@ -177,7 +178,8 @@
   /* @parts:style */
   @media (max-width: 720px) {
     /* Small screens: a bar along the bottom (PhoneBar.svelte) in place of the sidebar. */
-    body { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
+    body { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto auto; }
+    #activityApp { grid-column: 1; }
     nav.side { display: none; }
     body:not(.reading) #phoneBarApp { display: block; }
     .phone-only { display: block; flex: none; }
@@ -223,6 +225,7 @@
 <main>
   <!-- @parts:pane -->
 </main>
+<div id="activityApp"></div>
 <div id="phoneBarApp"></div>
 
 <!-- @parts:dialog -->

@@ -34,6 +34,7 @@ The six pages (harbor's, built from `harbor/ui/`, and the pages of cbz-webp, dl-
 
 - **Sidebar** (`nav.side`, 200px, collapses to 58px icons): the logo, **Add links** (for those with `download`), one `.tab` per section with an icon and an optional `.badge` count, and the account or **Sign in** button at the bottom. The tabs are in groups with a gap between them: what you read, watch and play; the queues; then third-party tabs and Admin (`web/src/nav.js`). A group with no tab leaves no gap.
 - **Phone** (720px and narrower): a bar at the bottom (`PhoneBar.svelte`) takes the sidebar's place, with the first four tabs you may use and **More** for the rest and your account. Signed out, the last place is **Sign in**. More's badge counts the jobs in the tabs behind it. The bar's buttons are not `.tab`s; they open the same tabs.
+- **Activity strip** (`Activity.svelte`): one 44px line under the open tab, above the phone's bar, with what is running, what waits and how many need you. It opens a list at the right (the whole width on a phone). Not there for guests, while a book is open, or when nothing is going on, so a page must not count on its height.
 - **The open tab** fills the rest. Its content sits in `.pane-inner` (at most 1100px wide, centred), as a stack of `.panel`s.
 - **Every tab of harbor's own starts with `PageHead`:** its name, one line about it, and any buttons on the right. The framed pages have their own headers.
 - The Library tab frames cbz-shelf's page (`/library`). While a book is open the reader takes the whole window (`body.reading`).
@@ -48,11 +49,11 @@ The six pages (harbor's, built from `harbor/ui/`, and the pages of cbz-webp, dl-
 | Sub-tabs | `nav.subtabs` of `button[role=tab][aria-selected]` | Sections of one place (Admin, Account). Offer only the ones the user may use, hide the bar when there's one, remember the last (`store`), load data when a sub-tab opens |
 | Chips | `.stats` of `span.chip`, `<b>` for the number | Live counts and settings ("2 download(s) at a time", "night 0/1 · waiting"). A chip may hold one `button.link` action |
 | Queue | `<Queue rows empty>` | A tab's jobs: filters with counts (All, Needs you, Running, Waiting, Finished) over a list of rows. What needs you comes first. The rows come from `queuerows.js`, which decides every flag, word, stage and button |
-| Queue row | `<Row row open ontoggle onact>` | One job, in a queue or History: flag, name, state in words, stages when there are several, progress, one button. The name opens it, for the path, the address and the other actions |
+| Queue row | `<Row row open ontoggle onact>` | One job, in a queue or History: flag, name, state in words, stages when there are several, progress, one button. The name opens it, for the path, the address and the other actions. With `go`, outside a queue, the name opens the row in its own tab instead. It lays itself out by the width of the list, which needs `container-type: inline-size` |
 | Signal flag | `span.flag.f-<flag>`, `aria-hidden` | A job's state, always with its word beside it: `wait` (Q), `run` (P), `done` (C), `skip` (S), `fail` (U), `you` (K), `cancel` (N). They differ by shape as well as colour |
 | Menu | `<Menu items>` | Wide or rare actions beside a panel's main button |
 | Table | `table`, `th` (muted, 12px), `td` | Lists of users, lanes, keys. Actions go in the last cell as `.actions` of small buttons. An empty table shows one `td.empty` row saying what will appear |
-| State label | `span.state.s-<state>` | Home's and Admin's older state labels, uppercase in their colour. New lists of jobs use the flag |
+| State label | `span.state.s-<state>` | An account's state on the Admin page, uppercase in its colour. Jobs use the flag |
 | Progress | `.prog > i` (width %), `.prog.indet` when size is unknown | Running jobs |
 | Buttons | `button` default, `.primary` (one per form), `.small` (in tables), `.link` (inline text) | Labels are verbs: "Save lane", "Add to queue", "Sign out" |
 | Form, stacked | `label` then input; `.field` (input + button); `.grid` (columns); `.row` (wrapping line); `.check` (tick box + label) | Tab forms such as Convert and Downloads |

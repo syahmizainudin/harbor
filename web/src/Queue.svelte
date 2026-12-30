@@ -1,15 +1,14 @@
-<!-- A queue's list: the filters with their counts, and a Row for everything in it. Which rows are open is kept
-     here by key, so it survives polls and filters. The host gives the rows (queuerows.js) and what stands above. -->
+<!-- A queue's list: the filters with their counts, and a Row for everything in it. Which rows are open is
+     kept by key in queue.svelte.js, so it survives polls and filters. The host gives the rows (queuerows.js) and what stands above. -->
 <script>
-  import { api } from "./core.js";
   import Files from "./Files.svelte";
   import { counts, FILTERS, shown } from "./queuerows.js";
-  import { refresh } from "./poll.js";
   import Row from "./Row.svelte";
-  import { openAt, showTab } from "./tabs.js";
+  import { act, views } from "./queue.svelte.js";
 
-  const { rows, empty, children } = $props(); // empty: what an empty queue says
-  let filter = $state("all"), open = $state.raw(new Set()), err = $state("");
+  const { tab, rows, empty, children } = $props(); // empty: what an empty queue says
+  const view = $derived(views[tab]), filter = $derived(view.filter), open = $derived(view.open);
+  let err = $state("");
   let stay = $state.raw(new Set()); // rows opened under this filter: they stay in it when their state changes
   const n = $derived(counts(rows));
   const list = $derived(shown(rows, filter, stay));
@@ -17,19 +16,16 @@
   function toggle(key, on = !open.has(key)) {
     const next = new Set(open);
     if (on) next.add(key); else next.delete(key);
-    open = next;
+    view.open = next;
     stay = new Set([...next].filter(k => stay.has(k) || k === key));
   }
   function choose(key) {
-    filter = key;
+    view.filter = key;
     stay = new Set(shown(rows, key, new Set()).map(r => r.key).filter(k => open.has(k)));
   }
-  async function act(row, a) {
-    if (a.do === "open") return toggle(row.key);
-    if (a.do === "play") return openAt(a.tab, a.hash);
-    if (a.tab) return showTab(a.tab);
-    if (a.ask && !confirm(a.ask)) return;
-    try { await api(a.path, a.body); err = ""; refresh(); } catch (e) { err = `${row.name}: ${e.message}`; }
+  async function press(row, a) {
+    if (a.do === "open") toggle(row.key);
+    else err = await act(row, a);
   }
 </script>
 
@@ -43,7 +39,7 @@
   {#if err}<div class="msg err" role="alert">{err}</div>{/if}
   <ul>
     {#each list as r (r.key)}
-      <Row row={r} open={open.has(r.key)} ontoggle={() => toggle(r.key)} onact={act}>
+      <Row row={r} open={open.has(r.key)} ontoggle={() => toggle(r.key)} onact={press}>
         {#if r.files}<Files item={r.files} done={() => toggle(r.key, false)} />{/if}
       </Row>
     {:else}
@@ -59,5 +55,5 @@
   .filters button[aria-pressed="true"] { background: var(--chip); color: var(--text); font-weight: 600; }
   .filters .need b { color: var(--bad); }
   .msg { margin: 6px 0 0; }
-  ul { list-style: none; margin: 8px 0 0; padding: 0; }
+  ul { list-style: none; margin: 8px 0 0; padding: 0; container-type: inline-size; }
 </style>

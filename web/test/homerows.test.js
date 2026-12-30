@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ago, epNumber, FINISHED, finishedJobs, finishedKey, NEW, newCards, nowJobs, playingCards, readingCards, watchingCards } from "../src/homerows.js";
+import { ago, epNumber, FINISHED, finishedJobs, finishedKey, liveFailures, NEW, newCards, playingCards, readingCards, watchingCards } from "../src/homerows.js";
 
 const NOW = 1_800_000_000, HOUR = 3600, DAY = 86400;
 const job = (id, state, age, source = "f" + id, kind = "download") => ({ id, state, kind, source, finished_at: NOW - age });
@@ -56,11 +56,11 @@ test("playing: only games that were played, the last one first", () => {
   assert.deepEqual(got.map(c => [c.title, c.sub, c.pic, c.hash]), [["G3", "played 2 hours ago", "", "#game/3"], ["G1", "played 1 day ago", "/api/games/cover?id=1&v=5", "#game/1"]]);
 });
 
-test("now: counts, names and progress from both queues", () => {
-  const n = nowJobs([{ id: 1, state: "running", path: "/a/b.zip", done: 3, total: 4 }, { id: 2, state: "queued", path: "/c" }],
-    [{ id: 1, state: "running", url: "https://x/y", filename: "", done: 5, total: 0 }, { id: 3, state: "done", url: "u" }]);
-  assert.deepEqual([n.downloading, n.converting, n.waiting], [1, 1, 1]);
-  assert.deepEqual(n.running.map(j => [j.key, j.name, j.pct]), [["download1", "https://x/y", null], ["convert1", "b.zip", 75]]);
+test("a failure still in a queue is Needs you's, not listed twice; the other queue's isn't touched", () => {
+  const live = liveFailures({ downloads: [{ url: "a", state: "failed" }, { url: "b", state: "done" }], jobs: [{ path: "/z", state: "failed" }] });
+  const got = finishedJobs([job(4, "failed", 60, "a"), job(3, "failed", 70, "b"), job(2, "failed", 80, "a", "convert"), job(1, "failed", 90, "/z", "convert")], NOW, live);
+  assert.deepEqual(ids(got), [3, 2]);
+  assert.equal(liveFailures(null).size, 0);
 });
 
 test("the finished key changes only when a job finishes", () => {

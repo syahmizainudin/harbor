@@ -1,7 +1,7 @@
 // What the Home tab shows, worked out from the answers of the tabs' own APIs. No Svelte and no page here,
 // so web/test/homerows.test.js can run it.
 const DAY = 86400;
-export const CONTINUE = 12, NEW = 12, RUNNING = 5, FINISHED = 8;
+export const CONTINUE = 12, NEW = 12, NEED = 6, RUNNING = 5, FINISHED = 8;
 
 const s = n => (n === 1 ? "" : "s");
 
@@ -53,33 +53,25 @@ export function newCards(librarySeries, videoSeries) {
   return [...books, ...videos].sort((a, b) => (b.at || 0) - (a.at || 0)).slice(0, NEW);
 }
 
+const file = (kind, source) => kind + "\n" + source;
+// The failures that are still in a queue: Needs you shows those.
+export const liveFailures = st => new Set([
+  ...(st?.downloads ?? []).filter(j => j.state === "failed").map(j => file("download", j.url)),
+  ...(st?.jobs ?? []).filter(j => j.state === "failed").map(j => file("convert", j.path)),
+]);
+
 // Finished jobs, newest first, with the last three days' failures on top: those need someone. A failure
-// whose file worked later, and jobs that were cancelled, are left out.
-export function finishedJobs(items, now) {
+// whose file worked later, one that Needs you shows (`live`), and jobs that were cancelled, are left out.
+export function finishedJobs(items, now, live = new Set()) {
   const fixed = new Set(), out = [];
   for (const j of items) { // newest first
-    const file = j.kind + "\n" + j.source;
-    if (j.state === "done") fixed.add(file);
-    if (j.state === "cancelled" || (j.state === "failed" && fixed.has(file))) continue;
+    const key = file(j.kind, j.source);
+    if (j.state === "done") fixed.add(key);
+    if (j.state === "cancelled" || (j.state === "failed" && (fixed.has(key) || live.has(key)))) continue;
     out.push(j);
   }
   const urgent = j => j.state === "failed" && now - j.finished_at < 3 * DAY;
   return [...out.filter(urgent), ...out.filter(j => !urgent(j))].slice(0, FINISHED);
-}
-
-// Both queues' jobs: how many run and wait, and the first few running.
-export function nowJobs(converts, downloads) {
-  const all = [
-    ...downloads.map(j => ({ ...j, tab: "download", name: j.filename || j.url })),
-    ...converts.map(j => ({ ...j, tab: "convert", name: String(j.path || "").split("/").pop() })),
-  ];
-  const n = (tab, state) => all.filter(j => j.tab === tab && j.state === state).length;
-  return {
-    downloading: n("download", "running"), converting: n("convert", "running"),
-    waiting: n("download", "queued") + n("convert", "queued"),
-    running: all.filter(j => j.state === "running").slice(0, RUNNING)
-      .map(j => ({ key: j.tab + j.id, tab: j.tab, name: j.name, pct: j.total ? Math.round((100 * j.done) / j.total) : null })),
-  };
 }
 
 // Which jobs have finished, as text that changes when another one does.

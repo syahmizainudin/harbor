@@ -2,6 +2,7 @@
 // panes, mount points), so everything it mounts into is there. See docs/plan-frontend.md.
 import { flushSync, mount } from "svelte";
 import Account from "./Account.svelte";
+import Activity from "./Activity.svelte";
 import Admin from "./Admin.svelte";
 import { admin } from "./admin.svelte.js";
 import Convert from "./Convert.svelte";
@@ -18,6 +19,7 @@ import SignIn from "./SignIn.svelte";
 import { startTabs } from "./tabs.js";
 
 mount(SideAccount, { target: $("sideAcctApp") });
+mount(Activity, { target: $("activityApp") });
 mount(PhoneBar, { target: $("phoneBarApp") });
 mount(Home, { target: $("homeApp") });
 mount(Convert, { target: $("convertApp") });

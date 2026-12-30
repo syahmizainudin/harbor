@@ -11,7 +11,7 @@
   import { refresh } from "./poll.js";
   import Queue from "./Queue.svelte";
   import { downloadRows } from "./queuerows.js";
-  import { setBadge } from "./tabs.js";
+  import { mayOpen, setBadge } from "./tabs.js";
 
   let err = $state("");
 
@@ -19,7 +19,7 @@
   const jobs = $derived(st?.downloads ?? []);
   const lanes = $derived(st?.download_lanes ?? []);
   const paused = $derived(!!st?.downloads_paused);
-  const rows = $derived(downloadRows(st));
+  const rows = $derived(downloadRows(st, mayOpen("convert")));
   const got = $derived(jobs.filter(j => j.state === "done").reduce((s, j) => s + j.done, 0));
 
   $effect(() => setBadge("download", jobs.filter(j => j.state === "queued" || j.state === "running").length));
@@ -37,7 +37,7 @@
 
 <AddBox />
 
-<Queue {rows} empty="No downloads yet.">
+<Queue tab="download" {rows} empty="No downloads yet.">
   <div class="bar-head">
     <div class="stats">
       {#if st}
