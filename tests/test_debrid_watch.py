@@ -183,6 +183,13 @@ class WatchTests(WatchBase):
         )
 
 
+class WiringTests(WatchBase):
+    def test_event_priorities(self):
+        have = self.core.events.priorities()
+        for event in ("video.remote", "video.remotes", "video.remote_remove"):
+            self.assertEqual(have[event], [(10, "video")])
+
+
 class OffTests(WatchBase):
     REMOTE = 0
 

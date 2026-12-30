@@ -160,7 +160,7 @@ Tests use a stand-in server written from the docs, as the online lookup does, an
 The user has Real-Debrid, and took the recommendation on the rest.
 
 1. **Fetch first.** Streaming is decided after the prototype's numbers. Not chosen: straight to streaming. **Changed 2026-12-30:** with no account to measure with, the user chose to build streaming ahead of time.
-2. **Video stays your own files.** What arrives becomes a file of yours. No catalog, no search.
+2. **Video stays your own files.** What arrives becomes a file of yours. No catalog, no search. **Changed 2026-12-30:** a video you watch while it arrives stays in a cache; only a fetched one becomes yours.
 3. **The service is Real-Debrid.** Only its client is built. The small interface stays, so another could be added.
 4. **Each account's own key**, encrypted like the saved site keys. Not chosen: one key in `.env`.
 5. **P2P is decided after debrid works.** Still to ask then: a VPN on this computer, and whether harbor may upload.
