@@ -150,8 +150,8 @@ class AccountsTests(unittest.TestCase):
             self.assertIn(part, c)
         self.assertNotIn("Secure", c)
         self.assertIn("Max-Age=0", self.acc.cookie(None))
-        self.assertEqual(A.session_id({"Cookie": "x=1; harbor_session=abc"}), "abc")
-        self.assertEqual(A.session_id({"Cookie": "bad\x00cookie"}), "")
+        self.assertEqual(A.session_ids({"Cookie": "x=1; harbor_session=abc"}), ["abc"])
+        self.assertEqual(A.session_ids({"Cookie": "bad\x00cookie"}), [])
 
 
 class ProviderTests(unittest.TestCase):

@@ -75,15 +75,14 @@ def missing_dependencies() -> list[str]:
     return missing
 
 
-def wire_after(events: Events, games_of: Callable[[], object] | None = None, convert: bool = True) -> None:
+def wire_after(events: Events, games_of: Callable[[], object] | None = None) -> None:
     """Subscribe the modules' checks of a download's ``after`` (Games, then Convert)."""
     from .modules import AFTER_CONVERT, AFTER_GAMES
     from .modules import convert as convert_mod
     from .modules import games as games_mod
 
     events.on("download.check_after", AFTER_GAMES, games_mod.check_after(games_of), games_mod.NAME)
-    if convert:
-        events.on("download.check_after", AFTER_CONVERT, convert_mod.check_after, convert_mod.NAME)
+    events.on("download.check_after", AFTER_CONVERT, convert_mod.check_after, convert_mod.NAME)
 
 
 def wire_saved(

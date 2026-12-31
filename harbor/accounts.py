@@ -1028,12 +1028,6 @@ def session_ids(headers) -> list[str]:
     return out[:SESSION_COOKIES_MAX]
 
 
-def session_id(headers) -> str:
-    """The first ``harbor_session`` value ('' if none). Use ``session_ids`` to sign in."""
-    ids = session_ids(headers)
-    return ids[0] if ids else ""
-
-
 def basic_credentials(header: str) -> tuple[str, str] | None:
     """(name, secret) from an ``Authorization: Basic`` header, or None."""
     scheme, _, value = header.strip().partition(" ")

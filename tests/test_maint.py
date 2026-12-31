@@ -91,9 +91,6 @@ class BackupTests(Base):
 
 
 class DoctorTests(Base):
-    def levels(self):
-        return {msg: level for level, msg in maint.doctor(self.settings)}
-
     def test_healthy(self):
         self.make_files()
         os.chmod(self.dir / "library.db", 0o600)
