@@ -312,6 +312,8 @@ class Waiting:
                 self._to(item, FAIL, message)
 
     def _heard(self, item: Item, state: str, info: dict) -> None:
+        """What the service says about an item: it failed, its files wait to be chosen, it needs
+        more time, or it is ready and its files are handed on."""
         status = info["status"]
         if status in FAILED:
             return self._fail(item, FAILED[status])
@@ -323,21 +325,30 @@ class Waiting:
             if info["name"] and info["name"] != item.name:
                 item.name = info["name"][:300]
             if status == CHOOSE:
-                item.files = info["files"]
-                ids = {f["id"] for f in item.files}
-                if not ids:
-                    return self._to(item, FAIL, "there are no files in it")
-                if len(ids) == 1:
-                    item.picked = list(ids)
-                item.picked = [f for f in item.picked if f in ids]
-                return self._to(item, PICKED if item.picked else CHOOSING)
+                return self._offer(item, info["files"])
             if status != READY:
                 old = time.time() - item.created_at > 600
                 new = PREPARING if status == CONVERTING else FETCHING
                 return self._to(item, new, wait=20 if old else 5)
+        self._hand_on(item, state, info["links"])
+
+    def _offer(self, item: Item, files: list) -> None:
+        """The files of a magnet are known: a single one is picked by itself, and so is what the
+        user picked before; otherwise the user chooses. Call with the lock held."""
+        item.files = files
+        ids = {f["id"] for f in item.files}
+        if not ids:
+            return self._to(item, FAIL, "there are no files in it")
+        if len(ids) == 1:
+            item.picked = list(ids)
+        item.picked = [f for f in item.picked if f in ids]
+        self._to(item, PICKED if item.picked else CHOOSING)
+
+    def _hand_on(self, item: Item, state: str, links: list[str]) -> None:
+        """A ready item's files go to the download queue, or to Video for one to watch."""
         if self._stopping.is_set():
             return
-        if not info["links"]:
+        if not links:
             return self._fail(item, f"{SERVICE} gave no files for this")
         # Off the list first, so it can't be queued twice; back on it if the queue refuses.
         with self._lock:
@@ -346,11 +357,11 @@ class Waiting:
             self._items.pop(item.id)
         try:
             if item.watch:
-                self.show(item.user_id, info["links"])
+                self.show(item.user_id, links)
             else:
                 self.events.collect(
                     "download.queue",
-                    {"urls": info["links"], "dest": item.dest, "lane": item.lane, "after": item.after,
+                    {"urls": links, "dest": item.dest, "lane": item.lane, "after": item.after,
                      "auth_ref": REF, "owner": item.user_id},
                 )  # fmt: skip
         except Exception as e:  # noqa: BLE001 - whatever it was, the item goes back on the list
