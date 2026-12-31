@@ -1170,76 +1170,98 @@ class AccountAPI:
         return out(404, {"error": "not found"})
 
     def post(self, action: str, body: dict):
-        me, acc = self._me(), self.accounts
         if action == "login":
-            name = str(body.get("name", ""))
-            try:
-                user, sid = acc.login(name, str(body.get("password", "")), request_agent())
-            except LockedOut as e:
-                known = acc._row(name) is not None
-                acc.audit(
-                    "sign-in refused", name.strip()[:80] if known else "", "locked after repeated wrong tries"
-                )
-                return 429, {"error": str(e)}
-            except ValueError as e:
-                # Only a real account's name: text typed into the name field may be a password.
-                if acc._row(name) is not None:
-                    acc.audit("sign-in failed", name.strip()[:80])
-                else:
-                    acc.audit("sign-in failed", "", "unknown name")
-                return 401, {"error": str(e)}
-            acc.audit("sign-in", user["name"], request_agent(), actor=user)
-            return 200, {"name": user["name"]}, {"Set-Cookie": acc.cookie(sid)}
+            return self._login(body)
+        me = self._me()
         if not me:
             return 401, SIGN_IN
         if not in_browser(me):  # an extension token can't manage the account
             return 403, {"error": "sign in from the browser to change your account"}
-        if action == "logout":
-            if not me.get("_sid"):
-                return 400, {"error": "you are signed in through Tailscale: there is no session to end"}
-            acc.logout(me["_sid"])
-            acc.audit("sign-out", me["name"], actor=me)
-            return 200, {"ok": True}, {"Set-Cookie": acc.cookie(None)}
-        if action == "password":
-            if not acc.check_password(me["id"], str(body.get("current", ""))):
-                acc.audit("password change refused", me["name"], "wrong current password", actor=me)
-                return 400, {"error": "your current password is wrong"}
-            acc.set_password(me["name"], str(body.get("new", "")), keep_session=me.get("_sid"))
-            acc.audit("password changed", me["name"], "other sessions signed out", actor=me)
-            return 200, {"ok": True}
-        if action == "prefs":
-            return 200, acc.set_prefs(me["id"], body.get("changes") or {})
-        if action == "token-create":
-            info, token = acc.create_token(
-                me["id"], str(body.get("label", "")), str(body.get("scope", "extension"))
-            )
+        if action in ("site-key-set", "site-key-remove") and not self._sites(me):
+            return 403, {"error": "you don't have permission to download"}
+        own = {
+            "logout": self._logout,
+            "password": self._password,
+            "prefs": self._prefs,
+            "token-create": self._token_create,
+            "token-revoke": self._token_revoke,
+            "site-key-set": self._site_key_set,
+            "site-key-remove": self._site_key_remove,
+            "session-revoke": self._session_revoke,
+        }
+        return own[action](me, body) if action in own else (404, {"error": "not found"})
+
+    def _login(self, body: dict):
+        acc = self.accounts
+        name = str(body.get("name", ""))
+        try:
+            user, sid = acc.login(name, str(body.get("password", "")), request_agent())
+        except LockedOut as e:
+            known = acc._row(name) is not None
             acc.audit(
-                "token created", me["name"], f"{TOKEN_SCOPES[info['scope']]}: {info['label']}", actor=me
+                "sign-in refused", name.strip()[:80] if known else "", "locked after repeated wrong tries"
             )
-            return 200, {**info, "token": token}
-        if action == "token-revoke":
-            ok = acc.revoke_token(me["id"], int(body["id"]))
-            if ok:
-                acc.audit("token revoked", me["name"], f"token {int(body['id'])}", actor=me)
-            return 200, {"ok": ok}
-        if action in ("site-key-set", "site-key-remove"):
-            if not self._sites(me):
-                return 403, {"error": "you don't have permission to download"}
-            if action == "site-key-set":
-                saved = self.site_keys.set(me["id"], body)
-                where = saved["host"] + saved["path"]
-                acc.audit("site key saved", me["name"], f"{saved['label']}: {where}", actor=me)
-                return 200, {"site_keys": self.site_keys.list(me["id"])}
-            gone = self.site_keys.remove(me["id"], int(body["id"]))
-            if gone is None:
-                return 404, {"error": "no such saved key"}
-            acc.audit(
-                "site key removed", me["name"], f"{gone['label']}: {gone['host']}{gone['path']}", actor=me
-            )
-            return 200, {"site_keys": self.site_keys.list(me["id"])}
-        if action == "session-revoke":
-            ok = acc.revoke_session(me["id"], str(body.get("id", "")))
-            if ok:
-                acc.audit("session signed out", me["name"], actor=me)
-            return 200, {"ok": ok}
-        return 404, {"error": "not found"}
+            return 429, {"error": str(e)}
+        except ValueError as e:
+            # Only a real account's name: text typed into the name field may be a password.
+            if acc._row(name) is not None:
+                acc.audit("sign-in failed", name.strip()[:80])
+            else:
+                acc.audit("sign-in failed", "", "unknown name")
+            return 401, {"error": str(e)}
+        acc.audit("sign-in", user["name"], request_agent(), actor=user)
+        return 200, {"name": user["name"]}, {"Set-Cookie": acc.cookie(sid)}
+
+    # The signed-in user's own account: ``post`` has checked that ``me`` is a person at a browser.
+    def _logout(self, me: dict, body: dict):
+        if not me.get("_sid"):
+            return 400, {"error": "you are signed in through Tailscale: there is no session to end"}
+        self.accounts.logout(me["_sid"])
+        self.accounts.audit("sign-out", me["name"], actor=me)
+        return 200, {"ok": True}, {"Set-Cookie": self.accounts.cookie(None)}
+
+    def _password(self, me: dict, body: dict):
+        acc = self.accounts
+        if not acc.check_password(me["id"], str(body.get("current", ""))):
+            acc.audit("password change refused", me["name"], "wrong current password", actor=me)
+            return 400, {"error": "your current password is wrong"}
+        acc.set_password(me["name"], str(body.get("new", "")), keep_session=me.get("_sid"))
+        acc.audit("password changed", me["name"], "other sessions signed out", actor=me)
+        return 200, {"ok": True}
+
+    def _prefs(self, me: dict, body: dict):
+        return 200, self.accounts.set_prefs(me["id"], body.get("changes") or {})
+
+    def _token_create(self, me: dict, body: dict):
+        info, token = self.accounts.create_token(
+            me["id"], str(body.get("label", "")), str(body.get("scope", "extension"))
+        )
+        detail = f"{TOKEN_SCOPES[info['scope']]}: {info['label']}"
+        self.accounts.audit("token created", me["name"], detail, actor=me)
+        return 200, {**info, "token": token}
+
+    def _token_revoke(self, me: dict, body: dict):
+        ok = self.accounts.revoke_token(me["id"], int(body["id"]))
+        if ok:
+            self.accounts.audit("token revoked", me["name"], f"token {int(body['id'])}", actor=me)
+        return 200, {"ok": ok}
+
+    def _site_key_set(self, me: dict, body: dict):
+        saved = self.site_keys.set(me["id"], body)
+        where = saved["host"] + saved["path"]
+        self.accounts.audit("site key saved", me["name"], f"{saved['label']}: {where}", actor=me)
+        return 200, {"site_keys": self.site_keys.list(me["id"])}
+
+    def _site_key_remove(self, me: dict, body: dict):
+        gone = self.site_keys.remove(me["id"], int(body["id"]))
+        if gone is None:
+            return 404, {"error": "no such saved key"}
+        where = gone["host"] + gone["path"]
+        self.accounts.audit("site key removed", me["name"], f"{gone['label']}: {where}", actor=me)
+        return 200, {"site_keys": self.site_keys.list(me["id"])}
+
+    def _session_revoke(self, me: dict, body: dict):
+        ok = self.accounts.revoke_session(me["id"], str(body.get("id", "")))
+        if ok:
+            self.accounts.audit("session signed out", me["name"], actor=me)
+        return 200, {"ok": ok}
