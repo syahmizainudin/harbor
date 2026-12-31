@@ -19,7 +19,7 @@ from cbzshelf.library import Library
 from cbzshelf.web import LibraryAPI
 from cbzwebp.core import ARCHIVE_EXTS
 from cbzwebp.jobqueue import JobQueue
-from cbzwebp.web import serve
+from cbzwebp.web import current_user, serve
 from dlqueue.download import Download, DownloadQueue, Lane, parse_hours
 from dlqueue.web import DownloadAPI
 
@@ -265,8 +265,6 @@ class EnvKeyDownloadAPI(DownloadAPI):
 
     def _insecure_note(self, urls) -> dict:
         """A note when a saved key matches a plain-HTTP URL: it isn't sent there."""
-        from cbzwebp.web import current_user
-
         me = current_user()
         if not me or not isinstance(urls, list):
             return {}
@@ -343,8 +341,6 @@ class HarborAPI:
         self.guests = guests  # accounts are on: no current user is a signed-out visitor
 
     def state(self) -> dict:
-        from cbzwebp.web import current_user
-
         user = current_user()
         if self.guests and user is None:  # no folders, key names or notes for guests
             return {"harbor": {"version": __version__}}
@@ -420,8 +416,6 @@ class AuditedLibraryAPI:
         return self.inner.get(action, query)
 
     def post(self, action: str, body: dict):
-        from cbzwebp.web import current_user
-
         event = self.EVENTS.get(action)
         if event is None:
             return self.inner.post(action, body)
@@ -472,8 +466,6 @@ class AuditedGamesAPI:
         return self.inner.get(action, query)
 
     def post(self, action: str, body: dict):
-        from cbzwebp.web import current_user
-
         event = self.EVENTS.get(action)
         if event is None:
             return self.inner.post(action, body)
@@ -511,8 +503,6 @@ def _int_or(v):
 
 def _user_id() -> int:
     """The signed-in user's id for the library (0 without accounts)."""
-    from cbzwebp.web import current_user
-
     user = current_user()
     return int(user["id"]) if user else 0
 

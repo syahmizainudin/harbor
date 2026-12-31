@@ -79,9 +79,9 @@ def requests_from(events, api, queue, owners) -> None:
     request's user asked for (``dest``, ``lane``, ``after``) as an add does, and
     ``download.queue(request)`` adds it for ``owner``, now or much later. What was allowed when it
     was asked for stays allowed, as with restored jobs."""
+    from cbzwebp.web import current_user
     from dlqueue.paths import normalize_path
 
-    from ..perms import current_user
     from . import CHECK_DOWNLOAD, QUEUE_DOWNLOAD
 
     def check(body: dict) -> dict:

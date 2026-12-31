@@ -7,6 +7,8 @@ from typing import ClassVar
 
 from cbzwebp.jobqueue import DONE
 
+from ..config import path_setting
+
 NAME = "library"
 
 
@@ -43,7 +45,6 @@ def subscribe(events, library) -> None:
 
 def _databases(settings) -> dict[str, Path]:
     from ..app import default_library_db
-    from ..config import path_setting
 
     return {"library": path_setting(settings.library_db, default_library_db())}
 

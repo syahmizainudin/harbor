@@ -12,6 +12,10 @@ import threading
 from pathlib import Path
 from typing import ClassVar
 
+from cbzwebp.web import current_user
+
+from ..config import path_setting, xdg_path
+
 NAME = "video"
 GB = 1024**3
 
@@ -54,22 +58,16 @@ def subscribe(events, library) -> None:
 
 
 def default_video_db() -> Path:
-    from ..app import xdg_path
-
     return xdg_path("XDG_DATA_HOME", "harbor", "video.db")
 
 
 def default_video_data() -> Path:
     """Thumbnails, subtitles and their fonts, converted copies, posters looked up: made or fetched
     again when lost."""
-    from ..app import xdg_path
-
     return xdg_path("XDG_CACHE_HOME", "harbor", "video")
 
 
 def _databases(settings) -> dict[str, Path]:
-    from ..config import path_setting
-
     return {"video": path_setting(settings.video_db, default_video_db())}
 
 
@@ -134,7 +132,6 @@ def _open(core):
 def make_visible(accounts, library):
     """video-shelf's ``VideoAPI(visible=)``: the folders a guest may see, or None (all of them)
     for a signed-in user and whenever no folder is hidden from guests."""
-    from cbzwebp.web import current_user
 
     def visible():
         hidden = accounts.video_guest_hidden()
@@ -147,8 +144,6 @@ def make_visible(accounts, library):
 
 def video_user():
     """The harbor user progress belongs to: the user id, None for a guest, 0 without accounts."""
-    from cbzwebp.web import current_user
-
     user = current_user()
     return int(user["id"]) if user else None
 
@@ -171,8 +166,6 @@ class AuditedVideoAPI:
         return self.inner.get(action, query)
 
     def post(self, action: str, body: dict):
-        from cbzwebp.web import current_user
-
         if action in ("lookup-set", "lookup-clear"):
             status, result = self.inner.post(action, body)
             if status == 200:

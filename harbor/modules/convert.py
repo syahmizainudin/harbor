@@ -7,7 +7,7 @@ from pathlib import Path
 
 from cbzwebp.core import ARCHIVE_EXTS
 
-from . import AFTER_CONVERT
+from . import AFTER_CONVERT, SAVED_CONVERT
 
 NAME = "convert"
 
@@ -68,8 +68,6 @@ def make_queue(events, jobs: int, image_threads: int | None, on_change=None):
 
 
 def subscribe(events, queue, owners=None) -> None:
-    from . import AFTER_CONVERT, SAVED_CONVERT
-
     events.on("download.check_after", AFTER_CONVERT, check_after, NAME)
     events.on("download.saved", SAVED_CONVERT, hand_off(queue, owners), NAME)
 

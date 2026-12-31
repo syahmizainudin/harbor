@@ -5,7 +5,10 @@ from __future__ import annotations
 from collections.abc import Callable
 from pathlib import Path
 
-from . import AFTER_GAMES
+from cbzwebp.web import current_user
+
+from ..config import path_setting
+from . import AFTER_GAMES, SAVED_GAMES
 
 NAME = "games"
 
@@ -61,15 +64,12 @@ def unpack_download(games_of: Callable[[], object] | None, events=None):
 
 
 def subscribe(events, games_of) -> None:
-    from . import AFTER_GAMES, SAVED_GAMES
-
     events.on("download.check_after", AFTER_GAMES, check_after(games_of), NAME)
     events.on("download.saved", SAVED_GAMES, unpack_download(games_of, events), NAME)
 
 
 def _databases(settings) -> dict[str, Path]:
     from ..app import default_games_db
-    from ..config import path_setting
 
     return {"games": path_setting(settings.games_db, default_games_db())}
 
@@ -121,8 +121,6 @@ def apis_for(games_lib, game_server, accounts=None) -> dict:
 
     def games_user():
         """The harbor user a play token and saves belong to (0 without accounts)."""
-        from cbzwebp.web import current_user
-
         user = current_user()
         return int(user["id"]) if user else (None if guests else 0)
 
