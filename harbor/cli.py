@@ -6,19 +6,33 @@ from __future__ import annotations
 import argparse
 import getpass
 import os
-import sqlite3
-from pathlib import Path
 import signal
+import sqlite3
 import sys
 import threading
 import webbrowser
+from pathlib import Path
 
 from . import __version__
-from .accounts import Accounts, default_accounts_db
+from .accounts import Accounts, default_accounts_db, register_modules
+from .app import missing_dependencies, serve_modules
 from .config import ConfigError, check_reach, host_list, load_settings, path_setting, watch_list
-from .app import missing_dependencies
+from .events import Events
 from .history import History, default_history_db
+from .module import (
+    ORIGINS,
+    Core,
+    StartError,
+    builtin,
+    load_extra,
+    loaded,
+    off_after_keys,
+    open_all,
+    start_all,
+    stop_all,
+)
 from .perms import JobOwners
+from .sitekeys import SiteKeys, Vault, key_file
 from .state import QueueStore, default_state_file
 
 
@@ -201,15 +215,9 @@ def cmd_user(args) -> int:
     return 0
 
 
-def cmd_ui(args) -> int:
-    missing = missing_dependencies()
-    if missing:
-        print(
-            f"harbor: the installed dependencies are too old (missing {', '.join(missing)}). "
-            "Reinstall them (pip install --target .deps .) and start again.",
-            file=sys.stderr,
-        )
-        return 2
+def _ui_settings(args):
+    """The settings ``harbor ui`` starts with and the third-party modules they name, or None once
+    it has said why harbor can't start with them."""
     flags = {k: getattr(args, k) for k in ("port", "quality", "jobs", "threads", "downloads")}
     try:
         for k in ("jobs", "threads", "downloads"):
@@ -218,18 +226,13 @@ def cmd_ui(args) -> int:
         settings = load_settings(flags, args.env_file)
     except (ConfigError, OSError) as e:
         print(f"harbor: {e}", file=sys.stderr)
-        return 2
-    from .module import load_extra
-
+        return None
     try:
         extras = load_extra(settings)  # HARBOR_MODULES_EXTRA: imported only when named there
     except ConfigError as e:
         print(f"harbor: {e}", file=sys.stderr)
-        return 2
+        return None
     if extras:
-        from .accounts import register_modules
-        from .module import ORIGINS
-
         register_modules(extras)
         for m in extras:
             print(
@@ -242,10 +245,45 @@ def cmd_ui(args) -> int:
         for problem in problems:
             print(f"harbor: {problem}", file=sys.stderr)
         print('harbor: not started; see README, "Reading from other devices".', file=sys.stderr)
-        return 2
+        return None
+    return settings, extras
 
-    from .events import Events
-    from .module import Core, StartError, builtin, loaded, off_after_keys, open_all, start_all, stop_all
+
+def _apply_saved_settings(settings, accounts: Accounts) -> None:
+    """Before anything uses them: settings saved on the Admin page (not those set in .env)."""
+    from .livesettings import apply_saved
+
+    if used := apply_saved(settings, accounts.saved_settings()):
+        accounts.session_seconds = settings.session_days * 86400
+        accounts.audit_days = settings.audit_days
+        print(f"harbor: settings from the Admin page: {', '.join(used)}", flush=True)
+
+
+def _audit_unpacked(accounts: Accounts, owners: JobOwners):
+    """``games.unpacked``: a download unpacked into Games is audited like an unpack from the Games
+    page, with the download's owner as the actor."""
+
+    def games_unpacked(job, zip_path, game) -> None:
+        uid = owners.get_settled("download", job.id)
+        actor = next((u for u in accounts.users() if u["id"] == uid), None)
+        accounts.audit("games unpacked", game.get("folder", ""), f"from {zip_path} (a download)", actor=actor)
+
+    return games_unpacked
+
+
+def cmd_ui(args) -> int:
+    missing = missing_dependencies()
+    if missing:
+        print(
+            f"harbor: the installed dependencies are too old (missing {', '.join(missing)}). "
+            "Reinstall them (pip install --target .deps .) and start again.",
+            file=sys.stderr,
+        )
+        return 2
+    given = _ui_settings(args)
+    if given is None:
+        return 2
+    settings, extras = given
 
     notes: list[str] = []  # restore notes, shown on the page
     accounts = site_keys = None
@@ -260,15 +298,7 @@ def cmd_ui(args) -> int:
         except (OSError, sqlite3.Error) as e:
             print(f"harbor: cannot open the accounts database: {e}", file=sys.stderr)
             return 2
-        from .livesettings import apply_saved
-
-        # Before anything uses them: settings saved on the Admin page (not those set in .env).
-        if used := apply_saved(settings, accounts.saved_settings()):
-            accounts.session_seconds = settings.session_days * 86400
-            accounts.audit_days = settings.audit_days
-            print(f"harbor: settings from the Admin page: {', '.join(used)}", flush=True)
-        from .sitekeys import SiteKeys, Vault, key_file
-
+        _apply_saved_settings(settings, accounts)
         site_keys = SiteKeys(
             accounts, Vault(key_file(path_setting(settings.accounts_db, default_accounts_db())))
         )
@@ -290,16 +320,7 @@ def cmd_ui(args) -> int:
 
     core = Core(settings, Events(), owners, accounts, history, site_keys, store, notes, on_change=changed)
     if accounts is not None:
-
-        def games_unpacked(job, zip_path, game) -> None:
-            """A download unpacked into Games: audited like an unpack from the Games page."""
-            uid = owners.get_settled("download", job.id)
-            actor = next((u for u in accounts.users() if u["id"] == uid), None)
-            accounts.audit(
-                "games unpacked", game.get("folder", ""), f"from {zip_path} (a download)", actor=actor
-            )
-
-        core.events.on("games.unpacked", 0, games_unpacked, "harbor")
+        core.events.on("games.unpacked", 0, _audit_unpacked(accounts, owners), "harbor")
         if accounts.first_admin() is None:
             print("harbor: no admin account yet. Run: harbor user add NAME --admin", flush=True)
     modules = loaded(settings) + extras
@@ -335,8 +356,6 @@ def cmd_ui(args) -> int:
     def close_all(save: bool) -> None:
         """Stop everything in order (``module.stop_all``). ``save=False`` keeps the last run's saved jobs."""
         stop_all(core, opened, save)
-
-    from .app import serve_modules
 
     try:
         server = serve_modules(settings.port, core, opened)
