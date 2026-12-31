@@ -18,6 +18,8 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from .extension import EXTENSION_ORIGIN
+
 AUTH_MODES = ("none", "bearer", "header", "query")
 LINE_RE = re.compile(r"^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*?)\s*$")
 
@@ -173,8 +175,6 @@ class Settings:
 
     def allowed_origins(self) -> set[str]:
         """Origins (besides the page) allowed to send requests: harbor's Chrome extension by default."""
-        from .extension import EXTENSION_ORIGIN
-
         value = self.extension_origins.strip()
         if value.lower() == "off":
             return set()
@@ -183,7 +183,8 @@ class Settings:
         return {o.strip() for o in value.split(",") if o.strip()}
 
 
-# setting name -> (environment variable, converter)
+# The converters of ``VARS``: each takes a setting's text and what to call it in a message, and
+# raises ConfigError for a value it won't take.
 def _int(lo: int, hi: int | None = None):
     def conv(v: str, name: str) -> int:
         try:
@@ -320,6 +321,7 @@ def extra_entries(s: Settings) -> list[str]:
     return [e for e in s.modules_extra.split(",") if e]
 
 
+# setting name -> (environment variable, converter)
 VARS = {
     "port": ("HARBOR_PORT", _int(1, 65535)),
     "quality": ("HARBOR_QUALITY", _int(1, 100)),

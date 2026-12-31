@@ -14,12 +14,14 @@ jobs); phase 1 of the plan keeps those as they were.
 
 from __future__ import annotations
 
+import importlib
+import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import ClassVar
 
-from .config import Settings
+from .config import ConfigError, Settings, extra_entries
 from .events import Events
 
 INTERFACE = 1  # the version of what a module may declare and use; a breaking change bumps it
@@ -28,6 +30,8 @@ INTERFACE = 1  # the version of what a module may declare and use; a breaking ch
 STOP_SAVE = 20  # save unfinished jobs: shutting a queue down marks its running jobs cancelled
 STOP_DISABLE = 25  # no saves or history records from here on
 STOP_HISTORY = 70  # close the history database, after both queues
+
+ORIGINS: dict[str, str] = {}  # third-party module name -> the file it was imported from (``load_extra``)
 
 
 class StartError(Exception):
@@ -139,10 +143,6 @@ def load_extra(settings: Settings) -> tuple[Module, ...]:
     read their settings from ``settings.pending`` into ``settings.extra``. Raises ConfigError, with
     the module named, for anything wrong; a ``HARBOR_`` name in the .env file that no module took
     is still an unknown setting. Where each came from goes in ``ORIGINS``."""
-    import importlib
-
-    from .config import ConfigError, extra_entries
-
     extras: list[Module] = []
     taken = {m.name for m in builtin()} | {
         "api",
@@ -195,14 +195,9 @@ def _guarded_stop(m: Module, stop, core: Core, state) -> None:
         print(f"harbor: module {m.name!r} failed to stop: {e}", flush=True)
 
 
-ORIGINS: dict[str, str] = {}  # third-party module name -> the file it was imported from
-
-
 def _extra_problems(m: Module, taken: set[str]) -> list[str]:
     """Why a third-party module can't be loaded: it must not reuse or reach into what harbor or
     another module owns (``docs/modules.md``)."""
-    import re
-
     out = []
     if m.interface != INTERFACE:
         out.append(f"written for module interface {m.interface}, this harbor has {INTERFACE}")
@@ -251,9 +246,7 @@ class GuestHiddenAPI:
 
 
 def check_served(m: Module, apis: dict, pages: dict) -> None:
-    """A third-party module serves only under its own name (raises ValueError)."""
-    from .config import ConfigError
-
+    """A third-party module serves only under its own name (raises ConfigError, a ValueError)."""
     bad = [p for p in apis if not p.startswith(f"/api/{m.name}/")] + [
         p for p in pages if not (p == "/" + m.name or p.startswith(f"/{m.name}/"))
     ]
