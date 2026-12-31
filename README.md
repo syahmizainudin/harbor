@@ -4,12 +4,14 @@
 
 [![CI](https://github.com/syahmizainudin/harbor/actions/workflows/ci.yml/badge.svg)](https://github.com/syahmizainudin/harbor/actions/workflows/ci.yml)
 
-Harbor puts three tools on one local web page:
+Harbor puts five tools on one local web page. Its tabs:
 
-- **Convert** ([cbz-webp](https://github.com/syahmizainudin/cbz-webp)) recompresses the images inside `.zip` and `.cbz` archives to WebP and saves them as `.cbz`.
-- **Download** ([dl-queue](https://github.com/syahmizainudin/dl-queue)) downloads files from direct URLs, optionally with an API key.
 - **Home** shows what needs you (a failed job, or a magnet waiting for you to choose files), what you were reading, watching and playing, what is running, what was added lately and what finished.
 - **Library** ([cbz-shelf](https://github.com/syahmizainudin/cbz-shelf)) scans your folders of comics and EPUB books into a searchable library with editable metadata, and has a comic reader and a text reader.
+- **Video** ([video-shelf](https://github.com/syahmizainudin/video-shelf)) plays your own series in the browser and keeps your place. Off by default: see [Video](#video).
+- **Games** ([rpgm-shelf](https://github.com/syahmizainudin/rpgm-shelf)) plays RPG Maker MV and MZ games in the browser, with saves kept per account: see [Games](#games).
+- **Downloads** ([dl-queue](https://github.com/syahmizainudin/dl-queue)) downloads files from direct URLs, optionally with an API key, and magnets through your own Real-Debrid account when that is on: see [Real-Debrid](#real-debrid).
+- **Convert** ([cbz-webp](https://github.com/syahmizainudin/cbz-webp)) recompresses the images inside `.zip` and `.cbz` archives to WebP and saves them as `.cbz`.
 
 Downloaded archives can go straight into the Convert queue. A converted file that lands in a library folder joins the library right away. So a list of URLs becomes compressed `.cbz` books, ready to read.
 
@@ -21,11 +23,11 @@ Needs Python 3.10 or later:
 pipx install git+https://github.com/syahmizainudin/harbor
 ```
 
-That also installs cbz-webp and dl-queue at the versions pinned in `pyproject.toml`, and Pillow. Each [release](https://github.com/syahmizainudin/harbor/releases) also has a wheel.
+That also installs the five tools at the versions pinned in `pyproject.toml`, with Pillow and `cryptography`. Each [release](https://github.com/syahmizainudin/harbor/releases) also has a wheel.
 
 ## Accounts
 
-Anyone can browse and read the library without signing in. Converting, downloading, favourites and everything else need an account, and signed out, reading progress isn't saved. Make the first account, an admin, before starting it:
+Anyone can browse and read the library without signing in, and watch videos when Video is on. Converting, downloading, favourites and everything else need an account, and signed out, reading progress isn't saved. Make the first account, an admin, before starting it:
 
 ```bash
 harbor user add YOUR-NAME --admin     # asks for a password (8 or more characters)
@@ -38,7 +40,6 @@ harbor user add YOUR-NAME --admin     # asks for a password (8 or more character
 | `harbor user list` | Lists accounts |
 | `harbor user disable NAME` / `enable NAME` | Stops or allows signing in. Disabling ends the account's sessions and extension tokens |
 | `harbor user remove NAME` | Deletes the account |
-
 | `harbor user role NAME ROLE` | Gives an account another role |
 | `harbor user roles` | Lists roles and their permissions |
 
@@ -46,7 +47,7 @@ harbor user add YOUR-NAME --admin     # asks for a password (8 or more character
 
 - **Signing in:** a signed-out visit shows Home (what was added lately), the Library tab, the Video tab when it is on, and a **Sign in** button. A session lasts `HARBOR_SESSION_DAYS` (30) days after it was last used. After 5 wrong passwords for a name, that name is locked for 15 minutes.
 - **Signing in** happens in a dialog over the page (**Sign in**, bottom of the sidebar, or in the bar at the bottom on a phone). Signing out takes you back to the home page as a guest.
-- **Your account** (bottom of the sidebar, or under **More** on a phone), in sub-tabs: **Password** (changing it signs out your other browsers), **Defaults**, **Sessions** (every browser signed in to your account; sign any of them out) and **Tokens** (for the Chrome extension and reader apps). Sign out is at the bottom.
+- **Your account** (bottom of the sidebar, or under **More** on a phone), in sub-tabs: **Password** (changing it signs out your other browsers), **Defaults**, **Sites** (your [saved site keys](#saved-site-keys)), **Sessions** (every browser signed in to your account; sign any of them out) and **Tokens** (for the Chrome extension and reader apps). Sign out is at the bottom.
 - **Roles:** every account has one. Admin has every permission and can't be changed. Member (convert, download, delete originals, read the library) and Reader (read the library) come built in, and admins can add more. Tabs and buttons you can't use are hidden, and harbor refuses them anyway.
 
   | Permission | Lets you |
@@ -69,8 +70,8 @@ harbor user add YOUR-NAME --admin     # asks for a password (8 or more character
   | `video.manage` | The Video tab's Folders: add, remove and rescan video folders; pick online matches |
 
   The folder browser needs `convert`, `download` or `library.manage`. Someone who manages users or roles but isn't an admin can only hand out permissions they have themselves, so they can't make anyone (or themselves) an admin.
-- **Your defaults:** the Convert and Download fields (quality, effort, deleting originals, download folder, how the API key is sent, converting downloads) are saved with your account as you change them, so they follow you to any browser and the Chrome extension uses them. **Account → Go back to harbor's defaults** returns to the `.env` values. The text reader's size, width and colours are saved with your account too. The API key itself is never saved per user.
-- **Admin tab:** a list of sections at the side (a menu on a phone): Users (add, change role, reset password, disable, remove), Roles and permissions (the roles × permissions matrix), Library access, Video guests (with Video on), Audit log, and Series (rename and edit the shared details of any series). You see only the sections you may use, and the page remembers the one you had open.
+- **Your defaults:** the Convert and Downloads fields (quality, effort, deleting originals, download folder, how the API key is sent, converting downloads) are saved with your account as you change them, so they follow you to any browser and the Chrome extension uses them. **Account → Go back to harbor's defaults** returns to the `.env` values. The text reader's size, width and colours are saved with your account too. The API key itself is never saved per user.
+- **Admin tab:** a list of sections at the side (a menu on a phone): Users (add, change role, reset password, disable, remove), Roles and permissions (the roles × permissions matrix), Library access, Video guests (with Video on), Audit log, Series (rename and edit the shared details of any series), Download lanes and Settings. You see only the sections you may use, and the page remembers the one you had open.
 - **Libraries and who sees them:** in the Library tab, **Folders → Libraries…** splits the library into named libraries (Manga, Novels…), each with one or more folders. They show as tabs under the filters, next to **All**. By default everyone who can read the library sees every library, signed-out visitors included. In **Admin → Library access**, untick **Every role** to pick the roles that see a library, and untick **Guests** to hide it from signed-out visitors. Admin always sees everything. Hidden books don't appear anywhere: not in lists, search, counts or Continue reading, and opening one by its address answers "not found". Someone who manages roles but isn't an admin can only change libraries they can see, and only for roles within their own permissions.
 - **What's stored:** passwords as salted scrypt hashes, and only hashes of session ids and tokens, in `HARBOR_ACCOUNTS_DB` (`~/.local/share/harbor/harbor.db`, readable only by you).
 - **What it protects:** harbor still listens only on `127.0.0.1`. Accounts keep people who share this computer's browser apart. They don't protect against someone who can read your files in WSL.
@@ -100,7 +101,7 @@ harbor ui --open        # http://127.0.0.1:8765/
 | | `HARBOR_EXTENSION_ORIGINS` | the Harbor extension | Origins allowed besides the page: exact origins, comma-separated, or `off` |
 | | `HARBOR_LIBRARY_DB` | `~/.local/share/harbor/library.db` | The Library tab's database (folders, metadata edits, reading progress) |
 | | `HARBOR_LIBRARY_SCAN` | `true` | Rescan library folders when harbor starts |
-| | `HARBOR_ACCOUNTS` | `true` | Require signing in for everything but reading the library. `false` turns accounts off: anyone who can reach the page can use it |
+| | `HARBOR_ACCOUNTS` | `true` | Require signing in for everything but reading the library and, with Video on, watching. `false` turns accounts off: anyone who can reach the page can use it |
 | | `HARBOR_ACCOUNTS_DB` | `~/.local/share/harbor/harbor.db` | Accounts, sessions and extension tokens |
 | | `HARBOR_SESSION_DAYS` | 30 | How long a sign-in lasts after it was last used |
 | | `HARBOR_SECURE_COOKIE` | `false` | Mark the session cookie `Secure`. Only when harbor is served over HTTPS |
@@ -135,7 +136,7 @@ Each finished conversion and download is recorded in `HARBOR_HISTORY_DB`, with i
 
 ### Audit log
 
-**Admin → Audit log** (`users.manage`) lists sign-ins and failed sign-ins, password changes and resets, users and roles added, changed or removed, library access changes, extension tokens, and library folders and libraries added, moved or removed. Each entry names who did it (or "command line" for `harbor user`) and when. Passwords, session ids and tokens are never recorded. Entries older than `HARBOR_AUDIT_DAYS` are deleted.
+**Admin → Audit log** (`users.manage`) lists sign-ins and failed sign-ins, password changes and resets, users and roles added, changed or removed, library access changes, tokens, changed settings and download lanes, library folders and libraries added, moved or removed, and games and video folders added or removed. Each entry names who did it (or "command line" for `harbor user`) and when. Passwords, session ids and tokens are never recorded. Entries older than `HARBOR_AUDIT_DAYS` are deleted.
 
 ### Back up and check
 
@@ -243,7 +244,7 @@ By default harbor is reachable only from this computer. To read on a phone or ta
 - Signed-out visitors can read every library unless you untick **Guests** for it in **Admin → Library access**. Anyone on your network can then see those books.
 - With Video on, signed-out visitors can also watch every video folder unless you untick it in **Admin → Video guests**.
 - Accounts work from other devices exactly as they do here. Someone with `convert`, `download` or `library.manage` can browse the names of every folder on this computer in the folder picker. With `convert` or `download`, they can also queue conversions of any folder and downloads into any folder, and with `delete_original` the originals get deleted. Give those permissions only to people you would let use this computer.
-- A series page shows its folder on this computer to everyone who can read it, and `library.manage` sees every library folder. A coming release hides these paths. Until then, open harbor only to people you'd show your folder names to.
+- A series page shows its folder on this computer only to people with `library.manage`, who also see every library folder.
 
 ### Option 1: harbor serves HTTPS
 
@@ -400,7 +401,7 @@ The tabs are in a sidebar on the left; **« Collapse** shrinks it to icons, and 
 
 With `HARBOR_DOWNLOAD_RATE`, all downloads together stay under that speed. With `HARBOR_DOWNLOAD_HOURS`, new downloads start only in those hours, and the tab shows "waiting until …" outside them. A download that is already running finishes.
 
-**Download lanes** (with accounts): on the Admin page's **Download lanes** tab, someone with `download.lanes` adds lanes such as *manga* or *night*, each with how many downloads run at once, an optional speed limit and optional hours. A lane's limit caps that lane, and the overall limit above still covers all downloads; a lane without hours follows `HARBOR_DOWNLOAD_HOURS`. The Downloads tab then has a **Lane** menu (presets remember it, so the Chrome extension uses it too), and the queue shows each lane's running and waiting downloads. Changes apply at once. A lane can be kept to some roles (**Who can use it**; Admin always can): others don't see it in the Lane menu and can't add to it. Someone with `download.lanes` can **Pause** one lane from its chip on the Downloads tab or its row on the Admin page; its queued downloads wait, running ones finish, and other lanes carry on. Removing a lane lets its queued downloads run in the default lane, which keeps `HARBOR_DOWNLOADS`, `HARBOR_DOWNLOAD_HOURS` and the overall limit. Without accounts there are no lanes.
+**Download lanes** (with accounts): in the Admin page's **Download lanes** section, someone with `download.lanes` adds lanes such as *manga* or *night*, each with how many downloads run at once, an optional speed limit and optional hours. A lane's limit caps that lane, and the overall limit above still covers all downloads; a lane without hours follows `HARBOR_DOWNLOAD_HOURS`. The Downloads tab then has a **Lane** menu (presets remember it, so the Chrome extension uses it too), and the queue shows each lane's running and waiting downloads. Changes apply at once. A lane can be kept to some roles (**Who can use it**; Admin always can): others don't see it in the Lane menu and can't add to it. Someone with `download.lanes` can **Pause** one lane from its chip on the Downloads tab or its row on the Admin page; its queued downloads wait, running ones finish, and other lanes carry on. Removing a lane lets its queued downloads run in the default lane, which keeps `HARBOR_DOWNLOADS`, `HARBOR_DOWNLOAD_HOURS` and the overall limit. Without accounts there are no lanes.
 
 **Taking turns between sites:** with `HARBOR_DOWNLOAD_FAIR=true`, the next download to start is the one from the site with the fewest downloads running in its lane, so a long list from one site doesn't hold up a short one from another. Off by default: first queued, first started.
 
@@ -417,7 +418,7 @@ The key is never shown in the queue or sent on redirects. See [dl-queue's README
 
 [cbz-shelf's README](https://github.com/syahmizainudin/cbz-shelf#readme) covers the details. The tab uses its own database (`HARBOR_LIBRARY_DB`), separate from a standalone `cbz-shelf`'s.
 
-For each tool on its own, use `cbz-webp`, `dl-queue` and `cbz-shelf` directly; each has its own CLI and page.
+For each tool on its own, use `cbz-webp`, `dl-queue`, `cbz-shelf`, `rpgm-shelf` and `video-shelf` directly; each has its own CLI and page.
 
 ## Chrome extension
 
@@ -444,7 +445,7 @@ The extension always gets the ID `pioghlmpnbcbgiemaphgpnendofahggb`, because its
 ## Development
 
 ```bash
-pip install --target .deps .                         # the pinned cbz-webp and dl-queue (+ Pillow)
+pip install --target .deps .                         # the five pinned tools (+ Pillow, cryptography)
 PYTHONPATH=.deps python3 -m unittest discover -s tests
 ruff check . && ruff format --check .
 ```
@@ -452,7 +453,7 @@ ruff check . && ruff format --check .
 The page's code is written in Svelte under `web/` and built with Node into `harbor/ui/app.js`, which is committed, so running harbor never needs Node. `harbor/ui/` holds only the static HTML and CSS. After changing anything in `web/`:
 
 ```bash
-cd web && npm ci && npm run build                    # Node 24; writes harbor/ui/app.js
+cd web && npm ci && npm run build && npm test        # Node 24; writes harbor/ui/app.js
 ```
 
 GitHub Actions runs lint, the tests on Python 3.10 to 3.14 against the pinned versions, and a check that the committed `harbor/ui/app.js` matches `web/`, and a package smoke test on every push to `main` and every pull request. Pushing a `v<version>` tag publishes a GitHub release. [AGENTS.md](AGENTS.md) has the release steps and the rules for changing the code.

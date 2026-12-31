@@ -1,6 +1,6 @@
 # Plan: an RPG Maker MV/MZ library and player
 
-Status: phase 1 released 2026-11-23 (`rpgm-shelf` 0.1.0, public). Phase 2 (harbor's Games tab) released 2026-11-23 in harbor 0.2.9 with rpgm-shelf 0.1.1. MZ released 2026-11-25 (`rpgm-shelf` 0.2.0, harbor 0.2.11). Phase 3 planned and decided 2026-12-02; phase 3 released 2026-12-02: 3a in `rpgm-shelf` 0.3.0 (harbor 0.2.12), 3b in `rpgm-shelf` 0.4.0 and 3c in harbor 0.2.13. Option A (a separate games server) was chosen in phase 0.
+Status: phase 1 released 2026-11-23 (`rpgm-shelf` 0.1.0, public). Phase 2 (harbor's Games tab) released 2026-11-23 in harbor 0.2.9 with rpgm-shelf 0.1.1. MZ released 2026-11-25 (`rpgm-shelf` 0.2.0, harbor 0.2.11). Phase 3 planned and decided 2026-12-02; phase 3 released 2026-12-02: 3a in `rpgm-shelf` 0.3.0 (harbor 0.2.12), 3b in `rpgm-shelf` 0.4.0 and 3c in harbor 0.2.13. Local saves released 2026-12-23 (`rpgm-shelf` 0.5.0, harbor 0.3.1). Remote play released 2026-12-30 (`rpgm-shelf` 0.7.0, harbor 0.11.0), not yet tried on a real tailnet or with MZ. Option A (a separate games server) was chosen in phase 0.
 
 ## What was asked
 
@@ -83,7 +83,7 @@ No real game was available, so the prototype used a generated MV game: the MIT-l
 
 **Phase 2 built 2026-11-23:** the Games tab framing `/games`, `GamesAPI(user_of=, can=)` with harbor's users and permissions (`games.play` given to Member by migration 11, `games.manage`), audit lines for folder changes, the games server started and stopped by `cli.cmd_ui` on `HARBOR_GAMES_PORT` (127.0.0.1 only), `HARBOR_GAMES`/`_DB`/`_SCAN`, doctor and backup covering `games.db`, and decision 4's cookie rule: harbor tries every `harbor_session` value, so a planted cookie can't hide the real one. Not done then: remote play.
 
-**Remote play built 2026-12-30** (on a branch, needs rpgm-shelf 0.7.0): `HARBOR_GAMES_URL` is the games server's own HTTPS address, passed to `GameServer(public_url=)`, which still listens on 127.0.0.1. `check_reach` refuses harbor's own address, and the page refuses to open a game at its own origin. On a shared host name the game is same-site with harbor (SameSite cookies are sent, and Serve adds the login), so harbor's Origin check, exact to the port, is what stops a game acting as the user: `test_a_game_on_the_same_name_cant_post_as_you`. Checked with the real MV engine through two HTTPS stand-ins for `tailscale serve`; not on a real tailnet, and not with MZ.
+**Remote play built 2026-12-30** (released the same day in harbor 0.11.0, with rpgm-shelf 0.7.0): `HARBOR_GAMES_URL` is the games server's own HTTPS address, passed to `GameServer(public_url=)`, which still listens on 127.0.0.1. `check_reach` refuses harbor's own address, and the page refuses to open a game at its own origin. On a shared host name the game is same-site with harbor (SameSite cookies are sent, and Serve adds the login), so harbor's Origin check, exact to the port, is what stops a game acting as the user: `test_a_game_on_the_same_name_cant_post_as_you`. Checked with the real MV engine through two HTTPS stand-ins for `tailscale serve`; not on a real tailnet, and not with MZ.
 
 ### MZ (done 2026-11-25, rpgm-shelf 0.2.0)
 

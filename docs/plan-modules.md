@@ -1,6 +1,6 @@
 # Plan: harbor as a core with modules
 
-Status: plan written and decisions settled 2026-12-03 (see "Decisions"). Phases 1, 2 and 3 built on main 2026-12-03 (not released). The module interface is `docs/modules.md`.
+Status: plan written and decisions settled 2026-12-03 (see "Decisions"). Phases 1, 2 and 3 built 2026-12-03 and released the same day in harbor 0.3.0. The module interface is `docs/modules.md`.
 
 ## What was asked
 

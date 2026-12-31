@@ -1,6 +1,6 @@
 # Plan: library tabs, LAN access, OPDS, job history and smaller additions
 
-Status: decisions settled 2026-11-19. Phase 1 released (cbz-shelf 0.5.0, harbor main). Phase 2 on harbor main (pushed, not released). Phase 3 released in the tools (cbz-webp 0.5.0, dl-queue 0.5.0, cbz-shelf 0.5.1) and on harbor main. Phase 4 released (cbz-shelf 0.5.2) and on harbor main. Phase 5 released (dl-queue 0.5.1, cbz-webp 0.5.1, cbz-shelf 0.5.3) and on harbor main. All phases done.
+Status: decisions settled 2026-11-19. All five phases were released 2026-11-19 in harbor 0.2.0, with the tools' parts in cbz-shelf 0.5.0 (phase 1), cbz-webp 0.5.0, dl-queue 0.5.0 and cbz-shelf 0.5.1 (phase 3), cbz-shelf 0.5.2 (phase 4), and dl-queue 0.5.1, cbz-webp 0.5.1 and cbz-shelf 0.5.3 (phase 5). Phase 2 was harbor only.
 
 ## What was asked
 

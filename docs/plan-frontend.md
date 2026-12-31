@@ -1,7 +1,7 @@
 # Plan: the front end built with Node (Svelte)
 
 Status: decided 2026-11-23 (planned-features list: "Front end in Node.js, back end in Python"); framework and
-the committed build settled 2026-12-23. Steps 1 to 3 released in harbor 0.3.3; steps 4 and 5 built on main 2026-12-23, so every step is built.
+the committed build settled 2026-12-23. Steps 1 to 3 released in harbor 0.3.3; steps 4 and 5 released the same day in harbor 0.3.4, so every step is released.
 
 ## What was asked
 

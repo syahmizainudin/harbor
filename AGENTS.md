@@ -4,7 +4,7 @@ Instructions for coding agents working in this repository. Read `README.md` for 
 
 ## What this repo is
 
-Harbor serves two public tools on one two-tab local page and connects them: a finished download can be queued for conversion.
+Harbor serves five public tools on one local page, a tab each, and connects them: a finished download can be queued for conversion, unpacked into Games, or indexed by Library or Video.
 
 | Repo | What it is |
 |---|---|
@@ -15,7 +15,7 @@ Harbor serves two public tools on one two-tab local page and connects them: a fi
 | `video-shelf` (public) | Your own video series: `Library` (folders, series, episodes, progress per user), `VideoAPI` and its page, served at `/video` in harbor's Video tab |
 | `dl-queue` (public) | The downloader: `DownloadQueue` with the `on_saved` and `check_after` hooks, `Auth`, `DownloadAPI` |
 
-Both are dependencies in `pyproject.toml`, pinned by git tag.
+All five are dependencies in `pyproject.toml`, pinned by git tag.
 
 | Path | What it is |
 |---|---|
@@ -34,14 +34,20 @@ Both are dependencies in `pyproject.toml`, pinned by git tag.
 | `harbor/perms.py` | `GuardedQueueAPI` (permissions on the queue APIs), `JobOwners` (who queued each job), `can` |
 | `harbor/admin.py` | `AdminAPI` at `/api/admin/`: users and roles, with the no-escalation rule |
 | `harbor/livesettings.py` | The Settings tab: which settings the page may change (`EDITABLE`, `READ_ONLY`), `apply_saved` at start-up, `LiveSettings` (rows, `set`, applying "now" settings to the running queues) |
+| `docs/plan-features.md` | The plan for libraries as tabs, access from other devices, OPDS, history, the audit log, backup and doctor (all released in harbor 0.2.0) |
 | `docs/plan-users.md` | The plan for accounts, permissions and per-user settings, phase by phase |
 | `docs/planned-features.md` | Points to the planned-features list, a Claude Doc (https://claude.ai/artifact/GK7bah81qG4Ae8yDAzXV6x) edited without commits; read it through the Claude Docs tools. Detailed plans stay in `docs/plan-*.md` |
 | `docs/design.md` | How harbor looks (colours, one block copied into every page and the five tools' pages, compared by `SharedColoursTests`; the header of Library, Video and Games, compared by `SharedHeaderTests`; layout, the shared pieces, words) and how a request flows; follow it for new features |
-| `docs/plan-site-credentials.md` | The design for saved sign-in details per site (agreed, not built) |
+| `docs/plan-site-credentials.md` | The design for saved site keys (`sitekeys.py`; released in harbor 0.2.8) |
 | `docs/plan-games.md` | The plan for the RPG Maker MV/MZ library and player (`rpgm-shelf`, a separate public tool; phases 1, 2 and MZ built), phase by phase |
-| `docs/plan-video.md` | The plan for a video series library and player (`video-shelf`, a public tool, plus the built-in `video` module), phase by phase; phases 0 to 3 and 5 built |
+| `docs/plan-video.md` | The plan for a video series library and player (`video-shelf`, a public tool, plus the built-in `video` module), phase by phase; every phase built |
 | `docs/plan-redesign.md` | The plan for a new design of the page (grouped sidebar, phone bar, one add box, one kind of queue row, activity strip), in seven steps, all built |
 | `docs/plan-home.md` | The plan for a Home tab: continue, new, running and finished jobs (both phases built) |
+| `docs/plan-status-space.md` | The plan for a Status section in Admin (doctor's checks, drives, backups, versions) and a disk space guard (`HARBOR_MIN_FREE`); planned, not built |
+| `docs/plan-resume.md` | The plan for downloads that carry on from their `.part` after a clean restart (dl-queue, `QueueStore`); planned, not built |
+| `docs/plan-library-extras.md` | The plan for missing volumes, reading lists and an opt-in AniList lookup for manga, all in cbz-shelf; planned, not built |
+| `docs/plan-chapters.md` | The plan for chapters and Skip intro in video-shelf's player; planned, not built |
+| `docs/plan-app-search.md` | The plan for installing harbor as an app (manifest and icons) and a search dialog over Library, Video and Games; planned, not built |
 | `docs/plan-p2p-debrid.md` | The plan for fetching, then maybe streaming, through a debrid service, and p2p after that (Real-Debrid; phase 1, fetching, and phase 2, streaming, built; neither tried on a real account) |
 | `docs/plan-modules.md` | The plan for turning harbor into a core with modules (Convert, Download, Library, Games, third-party ones), events between modules, phase by phase; all three phases built |
 | `docs/plan-signin.md` | The plan for sign-in providers: today's sign-in as the `local` provider, then Tailscale identity headers (both built; not yet tried on a real tailnet) |

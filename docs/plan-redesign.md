@@ -1,6 +1,6 @@
 # Plan: a new design for harbor's page
 
-Status: direction chosen 2026-12-30 ("A: Sidebar", from a clickable mock-up of two directions). All seven steps are built.
+Status: direction chosen 2026-12-30 ("A: Sidebar", from a clickable mock-up of two directions). All seven steps are built: steps 1 to 6 were released 2026-12-31 in harbor 0.14.0, and step 7 the same day in harbor 0.15.0.
 
 ## What was asked
 
