@@ -1,4 +1,5 @@
-"""Draws the installed app's icons (harbor/ui/icon-*.png) from assets/logo.svg. Run it after a logo change:
+"""Draws the installed app's icons (harbor/ui/icon-*.png) and the Chrome extension's (extension/icons/) from
+assets/logo.svg. Run it after a logo change:
 
     PYTHONPATH=.deps python3 assets/icons.py <path to chrome-headless-shell>
 
@@ -61,8 +62,11 @@ def main() -> None:
     browser = sys.argv[1]
     logo = (ROOT / "assets" / "logo.svg").read_text().strip()
     icon, mask = draw(logo, browser), draw(maskable(logo), browser).convert("RGB")
-    for name, image, size in (("192", icon, 192), ("512", icon, 512), ("maskable", mask, 512)):
-        out = ROOT / "harbor" / "ui" / f"icon-{name}.png"
+    app, extension = ROOT / "harbor" / "ui", ROOT / "extension" / "icons"
+    files = [(app / "icon-192.png", icon, 192), (app / "icon-512.png", icon, 512)]
+    files.append((app / "icon-maskable.png", mask, 512))
+    files += [(extension / f"{size}.png", icon, size) for size in (16, 32, 48, 128)]
+    for out, image, size in files:
         image.resize((size, size), Image.Resampling.LANCZOS).save(out, optimize=True)
         print(out.relative_to(ROOT), out.stat().st_size)
 

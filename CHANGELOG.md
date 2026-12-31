@@ -7,6 +7,7 @@ Each release has a `## <version>` section. The release pipeline publishes that s
 - **Search** (Ctrl+K, `/`, or **Search** in the sidebar): one box over the Library, Video and Games tabs and harbor's own pages. It shows only what you may already see, signed out too. On a phone it is on Home and under **More**. `g` and then a letter jumps to a tab: `h` Home, `l` Library, `v` Video, `p` Games, `d` Downloads, `c` Convert, `a` Admin.
 - **Install harbor as an app** on Android, or from Chrome on a computer: its own icon and window, without the address bar. It still needs harbor running and reachable: nothing works offline.
 - **Admin → Status** (`settings.manage`): what `harbor doctor` checks, free space on each drive harbor uses, when the newest backup was made, and the versions running, with a note when `.env` or an installed version changed since harbor started. It is read when you open it, and changes nothing.
+- **A new logo:** a rounded h whose arch shelters a yellow dot, flat and in the design's own colours, clear at the size of a browser tab. It is also on the sign-in page, the installed app and the Chrome extension (0.3.7: reload it from `chrome://extensions`).
 - With `HARBOR_HOST=::1`, start-up no longer says harbor is reachable from other devices: it listens on this computer only.
 
 ## 0.15.0

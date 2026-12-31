@@ -38,6 +38,7 @@ The six pages (harbor's, built from `harbor/ui/`, and the pages of cbz-webp, dl-
 - **To change a colour:** change `shell.html`, copy the block, release the tools, then pin them here. Until then the test fails.
 - **On the hull**, `nav.side, .phone-bar` in `shell.html` gives the usual tokens other values (`--text` is `--hull-bright`, `--accent` the signal yellow, and so on). Write rules there with the usual tokens, never with a colour for light backgrounds.
 - The extension's badge colour is `--accent`'s light value, written in `background.js`.
+- **The logo** (`assets/logo.svg`) is an h whose arch is the harbor, with something safe inside: `--flag-blue`, white and `--signal`, flat, the same in both themes. Its lines are 8 units wide, 2 pixels in a browser tab; thinner ones blur there.
 
 ### Layout
 
