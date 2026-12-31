@@ -1,6 +1,6 @@
 # Plan: a Status section in Admin, and a disk space guard
 
-Status: planned 2026-12-31, from the planned-features list ("Status in Admin" and "Disk space guard", both marked Plan it). Phase 1 (the Status section) is built and released in harbor 0.16.0. The guard (phases 2 and 3) is built: dl-queue's part is in dl-queue 0.9.0.
+Status: planned 2026-12-31, from the planned-features list ("Status in Admin" and "Disk space guard", both marked Plan it). Phase 1 (the Status section) is built and released in harbor 0.16.0. The guard (phases 2 and 3) is built: dl-queue's part is in dl-queue 0.9.0, harbor's in harbor 0.18.0.
 
 ## What was asked
 
