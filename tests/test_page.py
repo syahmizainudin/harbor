@@ -49,12 +49,16 @@ COPIES = [ROOT / "harbor/login.html", ROOT / "extension/popup.html"] + [
 ]
 
 
-def colour_block(path):
+def shared_block(path, name):
     text = path.read_text(encoding="utf-8")
-    start, end = "/* harbor colours: start", "/* harbor colours: end */"
+    start, end = f"/* harbor {name}: start", f"/* harbor {name}: end */"
     if text.count(start) != 1 or text.count(end) != 1:
-        raise AssertionError(f"{path} needs one block of harbor's colours, between its two comments")
+        raise AssertionError(f"{path} needs one block of harbor's {name}, between its two comments")
     return text[text.index(start) : text.index(end)]
+
+
+def colour_block(path):
+    return shared_block(path, "colours")
 
 
 def contrast(a, b):
@@ -105,6 +109,18 @@ class SharedColoursTests(unittest.TestCase):
     def test_the_extensions_badge_is_the_accent(self):
         accent = re.search(r"--accent: (#[0-9a-f]{6});", colour_block(ORIGINAL))[1]
         self.assertIn(f'color: "{accent}"', (ROOT / "extension/background.js").read_text(encoding="utf-8"))
+
+
+class SharedHeaderTests(unittest.TestCase):
+    """Library, Video and Games start alike (docs/design.md); a drift between the three fails here."""
+
+    def test_the_framed_pages_have_the_same_header_css(self):
+        library, video, games = (
+            shared_block(Path(tool.__file__).parent / "ui.html", "header")
+            for tool in (cbzshelf, videoshelf, rpgmshelf)
+        )
+        self.assertEqual(video, library)
+        self.assertEqual(games, library)
 
 
 class BuiltPageTests(unittest.TestCase):

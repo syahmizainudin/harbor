@@ -1,6 +1,6 @@
 # Plan: a new design for harbor's page
 
-Status: direction chosen 2026-12-30 ("A: Sidebar", from a clickable mock-up of two directions). Steps 1 to 6 are built; step 7 is not.
+Status: direction chosen 2026-12-30 ("A: Sidebar", from a clickable mock-up of two directions). All seven steps are built.
 
 ## What was asked
 
@@ -100,7 +100,11 @@ Each step is a release of its own. Steps 1 to 5 touch only this repo and keep to
    - The shared block holds colours only. Buttons, inputs and headings differ in size from page to page, so sharing those moves things about: that belongs with the headers in step 7.
    - The sidebar and the phone's bar are navy in both themes, and yellow is kept for **Add links** and what is open there.
    - Contrast was measured on the pages as drawn, not only from the table. That found the browser's own grey for hint text, which was too faint in every page and is now in the block.
-7. **The same header in Library, Games and Video.** Title, count, search, sort, favourites and folders in one order and size. One release each in cbz-shelf, rpgm-shelf and video-shelf, in any order.
+7. **The same header in Library, Games and Video** (built). Title, count, search, sort, favourites and folders in one order and size. One release each in cbz-shelf, rpgm-shelf and video-shelf, in any order.
+   - Harbor pins the three together, because a test here compares their header.
+   - Library is now as wide as the other tabs (1100px, was 1240px), so the title stays in place between tabs. A wide window shows about one cover fewer in each row.
+   - Library's tabs moved under the filters, and show only with two or more libraries. Its heading is **Library**, without the tool's logo.
+   - In Video, search and filters moved above Continue watching, which is hidden while searching.
 
 If only the measured problems matter, stop after step 3: the phone bar, the single box and the queue are done by then.
 

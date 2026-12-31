@@ -45,7 +45,11 @@ The six pages (harbor's, built from `harbor/ui/`, and the pages of cbz-webp, dl-
 - **Phone** (720px and narrower): a bar at the bottom (`PhoneBar.svelte`) takes the sidebar's place, with the first four tabs you may use and **More** for the rest and your account. Signed out, the last place is **Sign in**. More's badge counts the jobs in the tabs behind it. The bar's buttons are not `.tab`s; they open the same tabs.
 - **Activity strip** (`Activity.svelte`): one 44px line under the open tab, above the phone's bar, with what is running, what waits and how many need you. It opens a list at the right (the whole width on a phone). Not there for guests, while a book is open, or when nothing is going on, so a page must not count on its height.
 - **The open tab** fills the rest. Its content sits in `.pane-inner` (at most 1100px wide, centred), as a stack of `.panel`s.
-- **Every tab of harbor's own starts with `PageHead`:** its name, one line about it, and any buttons on the right. The framed pages have their own headers.
+- **Every tab of harbor's own starts with `PageHead`:** its name, one line about it, and any buttons on the right.
+- **Library, Video and Games start alike:** the title, how much there is, and **Folders** on the right (for those who manage them); then search, sort, **★ Favourites** and the page's own filters. Below that comes what is the page's own, such as the library tabs.
+  - They are as wide as harbor's own tabs, with the title in the same place, so nothing jumps when you change tab.
+  - The CSS is one block, the same text in the `ui.html` of cbz-shelf, rpgm-shelf and video-shelf, between the comments `harbor header: start` and `harbor header: end`. `SharedHeaderTests` compares them. To change it, change all three, release them, then pin them here.
+  - Every control in it is 36px high. A filter that is on or off is a button with `aria-pressed`, not a tick box.
 - The Library tab frames cbz-shelf's page (`/library`). While a book is open the reader takes the whole window (`body.reading`).
 
 ### Pieces
