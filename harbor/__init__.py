@@ -1,3 +1,3 @@
 """Harbor: download files and convert archives to WebP .cbz from one local web page."""
 
-__version__ = "0.13.0"
+__version__ = "0.14.0"
