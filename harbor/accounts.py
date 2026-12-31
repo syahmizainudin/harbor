@@ -26,6 +26,7 @@ import time
 from pathlib import Path
 
 from .config import xdg_path
+from .perms import LIBRARY_PREFIX, SIGN_IN, guest_may, json_answer, may_browse_folders
 
 COOKIE = "harbor_session"
 TOKEN_HEADER = "X-Harbor-Token"
@@ -1094,8 +1095,6 @@ class HarborSignIn:
         """The sign-in page and action, and what a guest may read (``perms.guest_may``). A request
         with a token or from the extension that isn't signed in is refused, never a guest, so the
         extension still learns it needs a token."""
-        from .perms import guest_may
-
         if (method, path) in self.PUBLIC:
             return True
         return not getattr(self._request, "machine", False) and guest_may(method, path)
@@ -1103,8 +1102,6 @@ class HarborSignIn:
     def allows(self, user, method: str, path: str) -> bool:
         """Permissions on what the console server serves itself, and a reader token's limit: it
         may only read the library (``GET /api/library/...``), never the page, state or anything else."""
-        from .perms import LIBRARY_PREFIX, may_browse_folders
-
         if user and user.get("token_scope") == "reader":
             return method == "GET" and path.startswith(LIBRARY_PREFIX)
         return may_browse_folders(user, self.dir_perms) if path == "/api/dirs" else True
@@ -1162,9 +1159,7 @@ class AccountAPI:
         return self.site_keys is not None and in_browser(me) and "download" in me.get("perms", ())
 
     def get(self, action: str, query: dict):
-        def out(status, obj):
-            return status, {"Content-Type": "application/json"}, json.dumps(obj).encode()
-
+        out = json_answer
         me = self._me()
         if action == "status":  # public: what the sign-in page needs to know
             status = {"accounts": self.accounts.count() > 0, "signed_in": bool(me)}
@@ -1173,7 +1168,7 @@ class AccountAPI:
             return out(200, status)
         if action == "sessions":
             if not me:
-                return out(401, {"error": "sign in first"})
+                return out(401, SIGN_IN)
             if not in_browser(me):
                 return out(403, {"error": "sign in from the browser to see your sessions"})
             return out(200, self.accounts.sessions(me["id"], me.get("_sid", "")))
@@ -1201,7 +1196,7 @@ class AccountAPI:
             acc.audit("sign-in", user["name"], request_agent(), actor=user)
             return 200, {"name": user["name"]}, {"Set-Cookie": acc.cookie(sid)}
         if not me:
-            return 401, {"error": "sign in first"}
+            return 401, SIGN_IN
         if not in_browser(me):  # an extension token can't manage the account
             return 403, {"error": "sign in from the browser to change your account"}
         if action == "logout":

@@ -21,8 +21,8 @@ from cbzwebp.web import current_user
 
 from . import accounts as A
 from .accounts import Accounts, clean_perms
+from .perms import DENIED, SIGN_IN, json_answer
 
-DENIED = {"error": "you don't have permission for this"}
 USER_ACTIONS = {"user-add", "user-role", "user-disable", "user-password", "user-remove", "user-tailscale"}
 ROLE_ACTIONS = {"role-add", "role-update", "role-remove"}
 SETTINGS = "settings.manage"
@@ -64,14 +64,10 @@ class AdminAPI:
         return out
 
     def get(self, action: str, query: dict):
-        import json
-
-        def out(status, obj):
-            return status, {"Content-Type": "application/json"}, json.dumps(obj).encode()
-
+        out = json_answer
         me = current_user()
         if not me:
-            return out(401, {"error": "sign in first"})
+            return out(401, SIGN_IN)
         if action == "audit":
             if "users.manage" not in me["perms"]:
                 return out(403, DENIED)
@@ -86,7 +82,7 @@ class AdminAPI:
     def post(self, action: str, body: dict):
         me = current_user()
         if not me:
-            return 401, {"error": "sign in first"}
+            return 401, SIGN_IN
         mine = set(me["perms"])
         if action in USER_ACTIONS and "users.manage" not in mine:
             return 403, DENIED

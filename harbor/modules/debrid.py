@@ -22,6 +22,7 @@ from dataclasses import dataclass, field
 from urllib.parse import parse_qs, urlsplit
 
 from ..debrid import CHOOSE, CONVERTING, FAILED, NAME as SERVICE, READY, DebridBusy, DebridError, RealDebrid
+from ..perms import DENIED, json_answer
 from . import URL_DEBRID
 
 NAME = "debrid"
@@ -467,12 +468,10 @@ class DebridAPI:
         }
 
     def get(self, action: str, query: dict):
-        def out(status, obj):
-            return status, {"Content-Type": "application/json"}, json.dumps(obj).encode()
-
+        out = json_answer
         me = self._me()
         if me is None:
-            return out(403, {"error": "you don't have permission for this"})
+            return out(403, DENIED)
         if action != "files":
             return out(404, {"error": "not found"})
         try:
@@ -483,7 +482,7 @@ class DebridAPI:
     def post(self, action: str, body: dict) -> tuple[int, dict]:
         me = self._me()
         if me is None:
-            return 403, {"error": "you don't have permission for this"}
+            return 403, DENIED
         try:
             if action == "add":
                 return self._add(me, body)

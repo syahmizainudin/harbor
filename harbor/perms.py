@@ -16,6 +16,7 @@ no current user means a signed-out visitor (a guest): they may read the library,
 
 from __future__ import annotations
 
+import json
 import threading
 from contextlib import contextmanager
 
@@ -26,6 +27,12 @@ QUEUE_WIDE = ("cancel-all", "clear", "pause")
 LANES = "download.lanes"
 DENIED = {"error": "you don't have permission for this"}
 SIGN_IN = {"error": "sign in first"}
+
+
+def json_answer(status: int, obj) -> tuple[int, dict, bytes]:
+    """What an API's ``get`` returns for a JSON answer: status, headers, body."""
+    return status, {"Content-Type": "application/json"}, json.dumps(obj).encode()
+
 
 # What a guest (signed out, with accounts on) may do: open the page, read its state (with no jobs
 # and no settings), read the library and watch videos (with Video on). Their reading progress,

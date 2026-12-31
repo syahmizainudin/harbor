@@ -247,16 +247,13 @@ class HistoryAPI:
         return {"history_saved": self.history.saved(owner)} if ok else {}
 
     def get(self, action: str, query: dict):
-        import json
-
-        def out(status, obj):
-            return status, {"Content-Type": "application/json"}, json.dumps(obj).encode()
+        from .perms import DENIED, json_answer as out
 
         if action != "list":
             return out(404, {"error": "not found"})
         owner, ok = self._scope(str(query.get("all", "")) in ("1", "true"))
         if not ok:
-            return out(403, {"error": "you don't have permission for this"})
+            return out(403, DENIED)
         return out(
             200,
             self.history.list(
