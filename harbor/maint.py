@@ -20,7 +20,7 @@ import stat
 import time
 from pathlib import Path
 
-from .config import Settings, path_setting, xdg_path
+from .config import ConfigError, Settings, check_reach, extra_entries, host_list, path_setting, xdg_path
 
 BACKUP_NAME = re.compile(r"^\d{8}-\d{6}$")
 PINNED = {
@@ -99,7 +99,6 @@ def backup(
 def _extras(settings: Settings, lines: list[str]) -> tuple:
     """The allow-listed third-party modules, for their databases; one that won't load is skipped
     with a line saying so (backup still copies harbor's own files)."""
-    from .config import ConfigError, extra_entries
     from .module import load_extra
 
     if not extra_entries(settings):
@@ -179,90 +178,113 @@ def _video_programs(settings: Settings) -> list[tuple[str, str]]:
         except (OSError, subprocess.SubprocessError):
             why = "Video won't start" if level == FAIL else "no thumbnails, subtitles or converted files"
             var = f"HARBOR_VIDEO_{name.upper()}"
-            out.append(
-                (
-                    level,
-                    f"{name} doesn't run ({program}): {why}; install ffmpeg or set {var}",
-                )
-            )
+            out.append((level, f"{name} doesn't run ({program}): {why}; install ffmpeg or set {var}"))
             continue
         first = (done.stdout.splitlines() or [""])[0]
         out.append((OK, first.split(" Copyright")[0] or f"{name} runs"))
     return out
 
 
-def doctor(settings: Settings) -> list[tuple[str, str]]:
-    """(level, message) for each check."""
+Check = tuple[str, str]  # (level, message)
+
+
+def doctor(settings: Settings) -> list[Check]:
+    """(level, message) for each check, in the order they are printed."""
+    out = _settings_file(settings)
+    extras, lines = _extra_modules(settings)
+    out += lines + _dependencies() + _module_settings(settings)
+    files = data_files(settings, extras)
+    out += _databases(settings, files, extras)
+    out += _site_key_secret(settings)
+    out += _library_folders(settings, files["library"])
+    out += _admin_account(settings, files["accounts"])
+    out += _saved_jobs(files["saved jobs"])
+    out += _reach(settings)
+    return out
+
+
+def _settings_file(settings: Settings) -> list[Check]:
+    if not settings.source:
+        return [(OK, "no .env file; using the defaults")]
+    out = [(OK, f"settings from {settings.source}")]
+    note = _mode_note(Path(settings.source))
+    if note and (settings.api_key or settings.video_tmdb_key):
+        out.append((WARN, f"{note}: it holds the API key"))
+    elif note:
+        out.append((WARN, note))
+    return out
+
+
+def _extra_modules(settings: Settings) -> tuple[tuple, list[Check]]:
+    """The allow-listed third-party modules that load, and a line for each (or why they don't)."""
+    from .module import ORIGINS, load_extra
+
+    if not extra_entries(settings):
+        return (), []
+    try:
+        extras = load_extra(settings)
+    except ConfigError as e:
+        return (), [(FAIL, str(e))]
+    return extras, [
+        (WARN, f"third-party module {m.name} {m.version} from {ORIGINS[m.name]}: runs with full access")
+        for m in extras
+    ]
+
+
+def _dependencies() -> list[Check]:
+    """Each tool is installed, at the version harbor pins, with the API harbor needs."""
     import importlib
 
-    from . import accounts as A
     from .app import missing_dependencies
-    from .module import builtin
 
-    out: list[tuple[str, str]] = []
-    add = out.append
-    if settings.source:
-        add((OK, f"settings from {settings.source}"))
-        note = _mode_note(Path(settings.source))
-        if note and (settings.api_key or settings.video_tmdb_key):
-            add((WARN, f"{note}: it holds the API key"))
-        elif note:
-            add((WARN, note))
-    else:
-        add((OK, "no .env file; using the defaults"))
-
-    from .config import extra_entries
-
-    extras = ()
-    if extra_entries(settings):
-        from .config import ConfigError
-        from .module import ORIGINS, load_extra
-
-        try:
-            extras = load_extra(settings)
-        except ConfigError as e:
-            add((FAIL, str(e)))
-        for m in extras:
-            add(
-                (
-                    WARN,
-                    f"third-party module {m.name} {m.version} from {ORIGINS[m.name]}: runs with full access",
-                )
-            )
-
+    out: list[Check] = []
     pins = _pins()
     for name, module in PINNED.items():
         try:
             have = importlib.import_module(module).__version__
         except ImportError:
-            add((FAIL, f"{name} is not installed (pip install --target .deps .)"))
+            out.append((FAIL, f"{name} is not installed (pip install --target .deps .)"))
             continue
         want = pins.get(name)
         if want and have != want:
-            add((FAIL, f"{name} {have} is installed, harbor pins {want} (pip install --target .deps .)"))
+            out.append(
+                (FAIL, f"{name} {have} is installed, harbor pins {want} (pip install --target .deps .)")
+            )
         else:
-            add((OK, f"{name} {have}"))
-    for m in missing_dependencies():
-        add((FAIL, f"the installed dependencies lack {m}"))
+            out.append((OK, f"{name} {have}"))
+    out.extend((FAIL, f"the installed dependencies lack {m}") for m in missing_dependencies())
+    return out
+
+
+def _module_settings(settings: Settings) -> list[Check]:
+    """What Debrid and Video need besides being turned on."""
+    out: list[Check] = []
     if settings.debrid:
         if settings.accounts and settings.download:
-            add((OK, "Debrid is on: the links people add there are sent to Real-Debrid"))
+            out.append((OK, "Debrid is on: the links people add there are sent to Real-Debrid"))
         else:
-            add((FAIL, "HARBOR_DEBRID needs HARBOR_ACCOUNTS and HARBOR_DOWNLOAD"))
+            out.append((FAIL, "HARBOR_DEBRID needs HARBOR_ACCOUNTS and HARBOR_DOWNLOAD"))
     if settings.video_remote and not (settings.debrid and settings.video):
-        add((WARN, "HARBOR_VIDEO_REMOTE does nothing without HARBOR_DEBRID and HARBOR_VIDEO"))
+        out.append((WARN, "HARBOR_VIDEO_REMOTE does nothing without HARBOR_DEBRID and HARBOR_VIDEO"))
     if settings.video:
         out.extend(_video_programs(settings))
         if settings.video_lookup != "off":
-            add((OK, f"Video looks series up online ({settings.video_lookup}): their titles are sent"))
+            out.append((OK, f"Video looks series up online ({settings.video_lookup}): their titles are sent"))
         if settings.video_lookup in ("tmdb", "both"):
             if settings.video_tmdb_key:
-                add((OK, "HARBOR_VIDEO_TMDB_KEY is set"))
+                out.append((OK, "HARBOR_VIDEO_TMDB_KEY is set"))
             else:
-                add((WARN, "HARBOR_VIDEO_TMDB_KEY is not set: TMDB isn't asked"))
+                out.append((WARN, "HARBOR_VIDEO_TMDB_KEY is not set: TMDB isn't asked"))
+    return out
 
-    files = data_files(settings, extras)
-    expected = {"accounts": len(A.MIGRATIONS)}
+
+def _databases(settings: Settings, files: dict[str, Path], extras: tuple) -> list[Check]:
+    """Each database opens, isn't newer than this harbor, and is private. One whose module is off
+    is only noted."""
+    from .accounts import MIGRATIONS
+    from .module import builtin
+
+    expected = {"accounts": len(MIGRATIONS)}  # label -> the schema this harbor has
     skip = set() if settings.accounts else {"accounts"}
     for m in builtin() + tuple(extras):
         if not m.enabled(settings):
@@ -270,93 +292,102 @@ def doctor(settings: Settings) -> list[tuple[str, str]]:
         elif m.schema:
             try:
                 expected.update(m.schema())
-            except ImportError:  # already reported above; that schema can't be compared
+            except ImportError:  # already reported with the dependencies; that schema can't be compared
                 pass
-    for label in [k for k in files if k != "saved jobs"]:
-        path = files[label]
+    out: list[Check] = []
+    for label, path in files.items():
+        if label == "saved jobs":
+            continue
         if label in skip:
             if label != "accounts" and path.is_file():  # kept for when the module is back on
-                add((OK, f"{label} database {path} is kept; its module is off"))
+                out.append((OK, f"{label} database {path} is kept; its module is off"))
             continue
         if not path.is_file():
-            add((OK, f"{label} database not created yet ({path})"))
+            out.append((OK, f"{label} database not created yet ({path})"))
             continue
         try:
             version = _db_version(path)
         except sqlite3.Error as e:
-            add((FAIL, f"{label} database {path} can't be read: {e}"))
+            out.append((FAIL, f"{label} database {path} can't be read: {e}"))
             continue
         want = expected.get(label)
         if want is not None and version > want:
-            add(
+            out.append(
                 (
                     FAIL,
                     f"{label} database {path} is newer than this harbor (schema {version}, expects {want})",
                 )
             )
         elif want is not None and version < want:
-            add((OK, f"{label} database {path} is upgraded at the next start (schema {version} → {want})"))
+            out.append(
+                (OK, f"{label} database {path} is upgraded at the next start (schema {version} → {want})")
+            )
         else:
-            add((OK, f"{label} database {path}"))
+            out.append((OK, f"{label} database {path}"))
         if note := _mode_note(path):
-            add((WARN, note))
+            out.append((WARN, note))
+    return out
+
+
+def _site_key_secret(settings: Settings) -> list[Check]:
     secret = _secret_key(settings)
-    if settings.accounts and secret.is_file():
-        mode = stat.S_IMODE(secret.stat().st_mode)
-        if mode & 0o077:
-            add((WARN, f"{secret} can be read by other users (mode {mode:o}): chmod 600 {secret}"))
-        else:
-            add((OK, f"site key secret {secret}"))
+    if not (settings.accounts and secret.is_file()):
+        return []
+    mode = stat.S_IMODE(secret.stat().st_mode)
+    if mode & 0o077:
+        return [(WARN, f"{secret} can be read by other users (mode {mode:o}): chmod 600 {secret}")]
+    return [(OK, f"site key secret {secret}")]
 
-    lib = files["library"]
-    if settings.library and lib.is_file():
-        try:
-            with _ro(lib) as c:
-                roots = [r[0] for r in c.execute("SELECT path FROM roots ORDER BY path")]
-            c.close()
-            for r in roots:
-                add(
-                    (OK, f"library folder {r}")
-                    if Path(r).is_dir()
-                    else (WARN, f"library folder {r} is missing")
-                )
-        except sqlite3.Error as e:
-            add((WARN, f"couldn't read the library folders: {e}"))
 
-    acc = files["accounts"]
-    if settings.accounts and acc.is_file():
-        try:
-            with _ro(acc) as c:
-                admins = c.execute(
-                    "SELECT count(*) FROM users WHERE disabled = 0 AND (is_admin = 1 OR role_id = 1)"
-                ).fetchone()[0]
-            c.close()
-            if not admins:
-                add((WARN, "no admin who can sign in: harbor user add NAME --admin"))
-        except sqlite3.Error:
-            pass
-    elif settings.accounts:
-        add((WARN, "no accounts yet: harbor user add NAME --admin"))
-    else:
-        add((WARN, "accounts are off (HARBOR_ACCOUNTS=false): anyone who can reach the page can use it"))
+def _library_folders(settings: Settings, library_db: Path) -> list[Check]:
+    if not (settings.library and library_db.is_file()):
+        return []
+    try:
+        with _ro(library_db) as c:
+            roots = [r[0] for r in c.execute("SELECT path FROM roots ORDER BY path")]
+        c.close()
+    except sqlite3.Error as e:
+        return [(WARN, f"couldn't read the library folders: {e}")]
+    return [
+        (OK, f"library folder {r}") if Path(r).is_dir() else (WARN, f"library folder {r} is missing")
+        for r in roots
+    ]
 
-    state = files["saved jobs"]
-    if state.is_file():
-        try:
-            json.loads(state.read_text(encoding="utf-8"))
-            add((OK, f"saved jobs {state}"))
-        except (OSError, ValueError) as e:
-            add((WARN, f"saved jobs {state} won't load ({e}); harbor moves it to .bad at start"))
 
-    from .config import check_reach, host_list
+def _admin_account(settings: Settings, accounts_db: Path) -> list[Check]:
+    if not settings.accounts:
+        return [(WARN, "accounts are off (HARBOR_ACCOUNTS=false): anyone who can reach the page can use it")]
+    if not accounts_db.is_file():
+        return [(WARN, "no accounts yet: harbor user add NAME --admin")]
+    try:
+        with _ro(accounts_db) as c:
+            admins = c.execute(
+                "SELECT count(*) FROM users WHERE disabled = 0 AND (is_admin = 1 OR role_id = 1)"
+            ).fetchone()[0]
+        c.close()
+    except sqlite3.Error:  # the database check above has said why it can't be read
+        return []
+    return [] if admins else [(WARN, "no admin who can sign in: harbor user add NAME --admin")]
 
-    for problem in check_reach(settings):
-        add((FAIL, problem))
+
+def _saved_jobs(state: Path) -> list[Check]:
+    if not state.is_file():
+        return []
+    try:
+        json.loads(state.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as e:
+        return [(WARN, f"saved jobs {state} won't load ({e}); harbor moves it to .bad at start")]
+    return [(OK, f"saved jobs {state}")]
+
+
+def _reach(settings: Settings) -> list[Check]:
+    """Whether these settings may start harbor, how it is reached, its certificate and its ports."""
+    out: list[Check] = [(FAIL, problem) for problem in check_reach(settings)]
     if settings.host not in ("127.0.0.1", "localhost", "::1") or settings.trust_proxy:
         how = "a reverse proxy" if settings.trust_proxy else f"HTTPS on {settings.host}"
-        add((OK, f"reachable from other devices as {', '.join(host_list(settings))}, through {how}"))
+        out.append((OK, f"reachable from other devices as {', '.join(host_list(settings))}, through {how}"))
     if settings.tailscale_signin:
-        add(
+        out.append(
             (
                 OK,
                 "Tailscale sign-in is on: only `tailscale serve` may pass requests to harbor"
@@ -364,17 +395,12 @@ def doctor(settings: Settings) -> list[tuple[str, str]]:
             )
         )
     if settings.tls_cert and Path(settings.tls_cert).expanduser().is_file():
-        add(_cert_check(Path(settings.tls_cert).expanduser()))
+        out.append(_cert_check(Path(settings.tls_cert).expanduser()))
     if settings.tls_cert and not settings.local_port:
-        add(
-            (
-                WARN,
-                "the Chrome extension can't reach harbor over HTTPS: set HARBOR_LOCAL_PORT for it",
-            )
-        )
+        out.append((WARN, "the Chrome extension can't reach harbor over HTTPS: set HARBOR_LOCAL_PORT for it"))
     if settings.local_port and settings.tls_cert:
-        add(_port_check(settings.local_port))
-    add(_port_check(settings.port, https=bool(settings.tls_cert)))
+        out.append(_port_check(settings.local_port))
+    out.append(_port_check(settings.port, https=bool(settings.tls_cert)))
     return out
 
 

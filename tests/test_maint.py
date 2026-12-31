@@ -97,6 +97,29 @@ class DoctorTests(Base):
         out = maint.doctor(self.settings)
         self.assertEqual([m for lvl, m in out if lvl != maint.OK], [], out)
 
+    def test_checks_come_in_a_fixed_order(self):
+        self.make_files()
+        key = self.dir / "secret.key"
+        key.write_bytes(b"k" * 44)
+        key.chmod(0o600)
+        starts = (
+            "no .env file",
+            "cbz-webp ",
+            "video-shelf ",
+            "accounts database",
+            "history database",
+            "library database",
+            "games database",
+            "site key secret",
+            "library folder",
+            "saved jobs",
+            "port 1 is free",
+        )
+        messages = [m for _, m in maint.doctor(self.settings)]
+        found = [next(i for i, m in enumerate(messages) if m.startswith(s)) for s in starts]
+        self.assertEqual(found, sorted(found), messages)
+        self.assertEqual(found[-1], len(messages) - 1)
+
     def test_problems_are_named_and_nothing_is_changed(self):
         self.make_files()
         os.chmod(self.dir / "library.db", 0o644)
