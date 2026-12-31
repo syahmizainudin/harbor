@@ -205,15 +205,8 @@ class QueueStore:
 
     def _restore_jobs(self, data: dict, api_key: str, notes: list[str]) -> int:
         cq, dq = self._queues
+        self._park(data, notes)
         restored = 0
-        for key, queue, what, setting in (
-            ("convert", cq, "conversion", "HARBOR_CONVERT"),
-            ("downloads", dq, "download", "HARBOR_DOWNLOAD"),
-        ):
-            if queue is None and data.get(key):
-                self._parked[key] = list(data[key])
-                n = len(data[key])
-                notes.append(f"{n} saved {what}(s) wait until {setting} is on again")
         for c in data.get("convert", []) if cq is not None else ():
             try:
                 added, _ = cq.add(
@@ -233,41 +226,52 @@ class QueueStore:
         lanes = {x.name for x in dq.lanes()}
         for d in data.get("downloads", []):
             try:
-                mode = d.get("auth_mode", "none")
-                if mode != "none" and not api_key:
-                    notes.append(
-                        f"not restored: {d['url']}: its API key isn't kept across restarts; add it again"
-                    )
-                    continue
-                if d.get("filename"):
-                    (Path(d["dest_dir"]) / (d["filename"] + PART_SUFFIX)).unlink(missing_ok=True)
-                auth = Auth(mode, api_key if mode != "none" else "", d.get("auth_name", ""))
-                lane = d.get("lane") or ""
-                if lane and lane not in lanes:  # removed since: the default lane, as dl-queue does
-                    notes.append(f"{d['url']}: download lane {lane!r} is gone; queued without a lane")
-                    lane = ""
-                ref = d.get("auth_ref") or ""
-                # Owner recorded during the add: a saved site key is picked for the owner at once.
-                after = d.get("after") or {}
-                for key, why in self.off.items():  # a module that is off since: only save the file
-                    if after.get(key):
-                        after = {k: v for k, v in after.items() if k != key}
-                        notes.append(f"{d['url']}: {why}; the file will only be saved")
-                with self._adding("download", dq, d.get("owner")):
-                    try:
-                        added, _ = dq.add(
-                            [d["url"]], d["dest_dir"], auth, after=after, lane=lane, auth_ref=ref
-                        )
-                    except ValueError:
-                        if not after.get("games"):
-                            raise
-                        # Its games folder was removed (or Games turned off): download it, keep the file.
-                        after = {k: v for k, v in after.items() if k != "games"} | {"convert": False}
-                        added, _ = dq.add(
-                            [d["url"]], d["dest_dir"], auth, after=after, lane=lane, auth_ref=ref
-                        )
-                        notes.append(f"{d['url']}: its games folder is gone; the file will only be saved")
-                restored += len(added)
+                restored += self._restore_download(dq, d, api_key, lanes, notes)
             except (KeyError, TypeError, ValueError, OSError) as e:
                 notes.append(f"not restored: {d.get('url', '?')}: {e}")
         return restored
+
+    def _park(self, data: dict, notes: list[str]) -> None:
+        """Keep the saved jobs of a queue whose module is off, as they are, for when it is back on."""
+        cq, dq = self._queues
+        for key, queue, what, setting in (
+            ("convert", cq, "conversion", "HARBOR_CONVERT"),
+            ("downloads", dq, "download", "HARBOR_DOWNLOAD"),
+        ):
+            if queue is None and data.get(key):
+                self._parked[key] = list(data[key])
+                n = len(data[key])
+                notes.append(f"{n} saved {what}(s) wait until {setting} is on again")
+
+    def _restore_download(self, dq, d: dict, api_key: str, lanes: set[str], notes: list[str]) -> int:
+        """Queue one saved download again; how many were added (0 for one that can't come back).
+        What changed since it was saved (its lane, a module, its games folder) is a note."""
+        mode = d.get("auth_mode", "none")
+        if mode != "none" and not api_key:
+            notes.append(f"not restored: {d['url']}: its API key isn't kept across restarts; add it again")
+            return 0
+        if d.get("filename"):
+            (Path(d["dest_dir"]) / (d["filename"] + PART_SUFFIX)).unlink(missing_ok=True)
+        auth = Auth(mode, api_key if mode != "none" else "", d.get("auth_name", ""))
+        lane = d.get("lane") or ""
+        if lane and lane not in lanes:  # removed since: the default lane, as dl-queue does
+            notes.append(f"{d['url']}: download lane {lane!r} is gone; queued without a lane")
+            lane = ""
+        ref = d.get("auth_ref") or ""
+        after = d.get("after") or {}
+        for key, why in self.off.items():  # a module that is off since: only save the file
+            if after.get(key):
+                after = {k: v for k, v in after.items() if k != key}
+                notes.append(f"{d['url']}: {why}; the file will only be saved")
+        # Owner recorded during the add: a saved site key is picked for the owner at once.
+        with self._adding("download", dq, d.get("owner")):
+            try:
+                added, _ = dq.add([d["url"]], d["dest_dir"], auth, after=after, lane=lane, auth_ref=ref)
+            except ValueError:
+                if not after.get("games"):
+                    raise
+                # Its games folder was removed (or Games turned off): download it, keep the file.
+                after = {k: v for k, v in after.items() if k != "games"} | {"convert": False}
+                added, _ = dq.add([d["url"]], d["dest_dir"], auth, after=after, lane=lane, auth_ref=ref)
+                notes.append(f"{d['url']}: its games folder is gone; the file will only be saved")
+        return len(added)
