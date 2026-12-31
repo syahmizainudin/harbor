@@ -731,15 +731,7 @@ class Accounts:
         role ids (Admin always sees it); ``guests`` whether signed-out visitors may."""
         if not isinstance(guests, bool):
             raise ValueError("guests must be true or false")
-        if roles is not None:
-            if not isinstance(roles, list) or any(
-                isinstance(x, bool) or not isinstance(x, int) for x in roles
-            ):
-                raise ValueError("roles must be null (everyone) or a list of role ids")
-            known = {r["id"] for r in self.roles()}
-            if set(roles) - known:
-                raise KeyError(f"no role {sorted(set(roles) - known)[0]}")
-            roles = sorted(set(roles) - {ADMIN_ROLE})
+        roles = self._role_ids(roles)
         with self._lock:
             if roles is None and guests:
                 self._db.execute("DELETE FROM library_access WHERE library_id = ?", (int(library_id),))
