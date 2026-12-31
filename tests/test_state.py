@@ -4,15 +4,19 @@ import json
 import os
 import stat
 import tempfile
+import threading
 import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from helpers import FileServer, comic_entries, make_zip
 
-from dlqueue.download import Auth
+from dlqueue import download
+from dlqueue.download import Auth, DownloadQueue
 from harbor.app import build
 from harbor.perms import JobOwners
+from harbor import state
 from harbor.state import QueueStore
 
 KEY = FileServer.KEY
@@ -45,6 +49,7 @@ class StoreTests(unittest.TestCase):
             retries=0,
             on_change=store.on_change,
             games_of=games_of,
+            keep_parts=True,
         )
         store.attach(cq, dq, owners)
         self.stores.append(store)
@@ -203,6 +208,209 @@ class StoreTests(unittest.TestCase):
         store2.restore()
         self.assertFalse((self.dir / "slow.part").exists())
         self.assertEqual(len(dq2.jobs()), 1)
+
+    HALF = len(FileServer.RESUME_BODY) // 2  # where /resume cuts the first request off
+
+    def half_way(self, auth=None):
+        """Harbor stopped while a download was half done. The path of its ``.part``."""
+        store, cq, dq = self.start(paused=False)
+        dq.retries, dq.backoff = 5, 30
+        with mock.patch.object(download, "SAFE_BYTES", 1024):
+            (job,), _ = dq.add([self.files_server.base + "/resume/big.bin"], self.dir, auth)
+            deadline = time.time() + 10
+            while not job.message.startswith("retry") and time.time() < deadline:
+                time.sleep(0.02)
+        self.stop(store, cq, dq)
+        self.assertEqual(
+            self.saved()["downloads"][0]["resume"],
+            {"filename": "big.bin", "size": self.HALF, "validator": '"v1"'},
+        )
+        return self.dir / "big.bin.part"
+
+    def finish(self, dq):
+        dq.set_paused(False)
+        dq.wait_idle()
+        self.assertEqual([j.state for j in dq.jobs()], ["done"], [j.message for j in dq.jobs()])
+        self.assertEqual((self.dir / "big.bin").read_bytes(), self.files_server.body)
+        self.assertFalse((self.dir / "big.bin.part").exists())
+        return self.files_server.requests[-1]["headers"].get("Range")
+
+    def test_a_download_carries_on_after_a_restart(self):
+        self.assertTrue(self.half_way().exists())
+        store, _cq, dq = self.start()
+        store.restore()
+        self.assertEqual(self.finish(dq), f"bytes={self.HALF}-")
+        store.flush()
+        self.assertEqual(self.saved()["downloads"], [])
+
+    def test_a_waiting_download_keeps_its_place_over_a_second_restart(self):
+        part = self.half_way()
+        store, cq, dq = self.start()  # paused: its turn doesn't come
+        store.restore()
+        self.stop(store, cq, dq)
+        self.assertTrue(part.exists())
+        store, _cq, dq = self.start()
+        store.restore()
+        self.assertEqual(self.finish(dq), f"bytes={self.HALF}-")
+
+    def test_a_kill_right_after_start_up_loses_nothing(self):
+        part = self.half_way()
+        before = self.saved()
+        store, _cq, _dq = self.start()
+        store.restore()  # then a kill: nothing is stopped or saved again
+        self.assertEqual(self.saved()["downloads"], before["downloads"])
+        self.assertEqual(part.stat().st_size, self.HALF)
+
+    def test_a_given_up_safe_point_is_saved_before_the_file_is_overwritten(self):
+        part = self.half_way()
+        self.files_server.etag, self.files_server.body = '"v2"', b"new" * 90000
+        store, _cq, dq = self.start(delay=60)  # so no batched save can be the one that did it
+        store.restore()
+        self.assertEqual(self.saved()["downloads"][0]["resume"]["size"], self.HALF)
+        seen = []
+        real = DownloadQueue._take
+
+        def take(q, job, n):  # called with the first chunk, before it is written
+            seen.append((self.saved()["downloads"][0]["resume"], job.message))
+            return real(q, job, n)
+
+        with mock.patch.object(DownloadQueue, "_take", take):
+            self.finish(dq)
+        self.assertEqual(seen[0], (None, "starting over: the file changed on the server"))
+        self.assertFalse(part.exists())
+
+    def test_a_download_that_isnt_restored_leaves_no_part(self):
+        part = self.half_way(Auth("bearer", KEY))
+        store, _cq, dq = self.start()
+        notes = store.restore("")  # its key is gone
+        self.assertTrue(any("API key" in n for n in notes), notes)
+        self.assertEqual((dq.jobs(), part.exists()), ([], False))
+
+    def test_a_download_waits_for_a_folder_that_isnt_there(self):
+        self.half_way()
+        data = self.saved()
+        drive, unplugged = self.dir / "drive", self.dir / "unplugged"
+        unplugged.mkdir()
+        (self.dir / "big.bin.part").rename(unplugged / "big.bin.part")
+        data["downloads"][0]["dest_dir"] = str(drive)
+        self.state_file.write_text(json.dumps(data))
+        for _ in range(2):  # two starts without the drive
+            store, cq, dq = self.start()
+            notes = store.restore()
+            self.assertTrue(any("kept until its folder is back" in n for n in notes), notes)
+            self.assertEqual(dq.jobs(), [])
+            self.stop(store, cq, dq)
+            self.assertEqual(self.saved()["downloads"], data["downloads"])
+        unplugged.rename(drive)
+        store, _cq, dq = self.start()
+        store.restore()
+        dq.set_paused(False)
+        dq.wait_idle()
+        self.assertEqual((drive / "big.bin").read_bytes(), FileServer.RESUME_BODY)
+        self.assertEqual(self.files_server.requests[-1]["headers"]["Range"], f"bytes={self.HALF}-")
+        store.flush()
+        self.assertEqual(self.saved()["downloads"], [])
+
+    @unittest.skipIf(os.geteuid() == 0, "root reads every folder")
+    def test_a_folder_that_cant_be_read_doesnt_stop_harbor(self):
+        self.half_way()
+        data = self.saved()
+        locked = self.dir / "locked"
+        (locked / "in").mkdir(parents=True)
+        first = data["downloads"][0]
+        data["downloads"] = [first | {"dest_dir": str(locked / "in")}, first]
+        self.state_file.write_text(json.dumps(data))
+        store, _cq, dq = self.start()
+        locked.chmod(0)
+        try:
+            notes = store.restore()
+        finally:
+            locked.chmod(0o700)
+        self.assertTrue(any("kept until its folder is back" in n for n in notes), notes)
+        self.assertEqual(self.finish(dq), f"bytes={self.HALF}-")  # the one after it is restored
+        store.flush()
+        self.assertEqual(self.saved()["downloads"], data["downloads"][:1])
+
+    def test_a_kept_record_never_removes_a_newer_downloads_file(self):
+        part = self.half_way()
+        data = self.saved()
+        data["downloads"].append(
+            data["downloads"][0] | {"resume": {**data["downloads"][0]["resume"], "size": 5}}
+        )
+        self.state_file.write_text(json.dumps(data))  # the same link twice: added again meanwhile
+        store, _cq, dq = self.start()
+        store.restore()
+        self.assertTrue(part.exists())
+        self.assertEqual(self.finish(dq), f"bytes={self.HALF}-")
+
+    def test_without_restoring_the_kept_files_are_removed(self):
+        part = self.half_way()
+        store, _cq, dq = self.start()
+        self.assertEqual(store.discard(), [])
+        self.assertEqual((part.exists(), dq.jobs()), (False, []))
+
+    def test_a_failed_save_stops_nobody_and_is_tried_again(self):
+        self.half_way()
+        store, _cq, dq = self.start(delay=0.05)
+        store.restore()
+        states = []
+
+        def changed(job):  # as harbor does: the history is told after the store
+            store.on_change(job)
+            states.append(job.state)
+
+        dq.on_change = changed
+        real, failed = os.replace, []
+
+        def replace(a, b):
+            if failed or threading.current_thread().name.startswith("download"):
+                failed.append(1)  # the save made at once, by the download's own thread, then the next
+            if 0 < len(failed) < 3:
+                raise OSError("disk full")
+            return real(a, b)
+
+        with (
+            mock.patch("harbor.state.os.replace", replace),
+            mock.patch.object(state, "SAVE_RETRY", 0.05),
+            mock.patch("builtins.print"),
+        ):
+            self.finish(dq)
+            deadline = time.time() + 5
+            while (self.saved()["downloads"] or states[-1] != "done") and time.time() < deadline:
+                time.sleep(0.02)
+        self.assertGreaterEqual(len(failed), 3)  # failed twice in a row
+        self.assertEqual(states[-1], "done")
+        self.assertEqual(self.saved()["downloads"], [])
+
+    def test_a_safe_point_given_up_during_a_save_isnt_written(self):
+        self.half_way()
+        store, _cq, dq = self.start()
+        store.restore()
+        (job,) = dq.jobs()
+        store._resumable.clear()
+
+        class Ids(set):
+            def add(self, x):  # the download gives it up at the worst moment
+                super().add(x)
+                job.resume = None
+
+        store._resumable = Ids()
+        store.save()
+        self.assertIsNone(self.saved()["downloads"][0]["resume"])
+
+    def test_a_damaged_safe_point_starts_over(self):
+        for bad in ({"filename": "../../x", "size": 5, "validator": "v"}, {"size": 5}, "x"):
+            with self.subTest(bad=bad):
+                part = self.half_way()
+                data = self.saved()
+                data["downloads"][0]["resume"] = bad
+                self.state_file.write_text(json.dumps(data))
+                store, _cq, dq = self.start()
+                store.restore()
+                self.assertFalse(part.exists())
+                self.assertIsNone(self.finish(dq))
+                (self.dir / "big.bin").unlink()
+                self.files_server.counts.clear()
 
     def test_download_needing_a_key_without_env_key(self):
         store, cq, dq = self.start()

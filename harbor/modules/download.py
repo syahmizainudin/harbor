@@ -18,6 +18,7 @@ def make_queue(
     rate: int = 0,
     hours: str = "",
     fair: bool = False,
+    keep_parts: bool = False,
     off: dict[str, str] | None = None,
 ):
     from dlqueue.download import DownloadQueue, parse_hours
@@ -34,6 +35,7 @@ def make_queue(
         rate=rate,
         hours=parse_hours(hours) if hours else None,
         fair=fair,
+        keep_parts=keep_parts,
     ).start()
 
 
@@ -131,6 +133,7 @@ def _open(core) -> State:
         rate=s.download_rate,
         hours=s.download_hours,
         fair=s.download_fair,
+        keep_parts=s.restore,  # else nothing would pick the files up again
         off=off_after_keys(s),
     )
     queue.auth_for = make_auth_for(s, core.owners, core.site_keys)  # key mode "auto", before restoring jobs

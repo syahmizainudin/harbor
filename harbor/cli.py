@@ -381,7 +381,8 @@ def cmd_ui(args) -> int:
         if accounts:
             accounts.close()
         return 2
-    notes[:0] = store.restore(settings.api_key) if settings.restore else []  # before the start-up notes
+    saved = store.restore(settings.api_key) if settings.restore else store.discard()
+    notes[:0] = saved  # before the start-up notes
     start_all(core, opened)  # library scan, watch folders: after restoring saved jobs
     for note in notes:
         print(f"harbor: {note}", flush=True)

@@ -9,8 +9,10 @@ import socket
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import unittest
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from helpers import comic_entries, make_zip
@@ -54,6 +56,8 @@ class SettingTests(unittest.TestCase):
 
 
 class HarborUiTests(unittest.TestCase):
+    RATE = "500K"
+
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.dir = Path(self.tmp.name)
@@ -77,7 +81,7 @@ class HarborUiTests(unittest.TestCase):
                     f"HARBOR_STATE_FILE={self.dir / 'q.json'}",
                     f"HARBOR_WATCH_DIRS={self.inbox}",
                     "HARBOR_WATCH_POLL=5",
-                    "HARBOR_DOWNLOAD_RATE=500K",
+                    f"HARBOR_DOWNLOAD_RATE={self.RATE}",
                     "HARBOR_DOWNLOAD_HOURS=00:00-24:00",
                     "HARBOR_JOBS=1",
                     "HARBOR_THREADS=1",
@@ -86,6 +90,10 @@ class HarborUiTests(unittest.TestCase):
             + "\n"
         )
         env_file.chmod(0o600)
+        self.env_file = env_file
+        self.launch()
+
+    def launch(self):
         env = {
             **os.environ,
             "PYTHONPATH": os.pathsep.join([str(ROOT / ".deps"), str(ROOT)]),
@@ -93,7 +101,7 @@ class HarborUiTests(unittest.TestCase):
             "HOME": str(self.dir),  # nothing may land in the real home folder
         }
         self.proc = subprocess.Popen(
-            [sys.executable, str(ROOT / "bin" / "harbor"), "ui", "--env-file", str(env_file)],
+            [sys.executable, str(ROOT / "bin" / "harbor"), "ui", "--env-file", str(self.env_file)],
             env=env,
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
@@ -153,6 +161,94 @@ class HarborUiTests(unittest.TestCase):
         self.assertTrue((self.inbox / "dropped.cbz").exists())
         self.proc.send_signal(signal.SIGTERM)
         self.assertEqual(self.proc.wait(20), 0)
+
+
+class BigFile:
+    """One file with an ETag and ranges. The first request slows down after ``FAST`` bytes, so a
+    test can stop harbor in the middle of it."""
+
+    MB = 1024 * 1024
+    FAST = 66 * MB
+    BODY = bytes(range(251)) * (76 * MB // 251)  # 251: a byte in the wrong place never matches
+
+    def __init__(self):
+        self.ranges = []
+        outer = self
+
+        class H(BaseHTTPRequestHandler):
+            def log_message(self, *a):
+                pass
+
+            def do_GET(self):
+                rng = self.headers.get("Range")
+                outer.ranges.append(rng)
+                start = int(rng[6:-1]) if rng and self.headers.get("If-Range") == '"v1"' else 0
+                total = len(outer.BODY)
+                self.send_response(206 if start else 200)
+                self.send_header("ETag", '"v1"')
+                self.send_header("Content-Length", str(total - start))
+                if start:
+                    self.send_header("Content-Range", f"bytes {start}-{total - 1}/{total}")
+                self.end_headers()
+                try:
+                    fast = total if len(outer.ranges) > 1 else outer.FAST
+                    self.wfile.write(outer.BODY[start:fast])
+                    for at in range(fast, total, 256 * 1024):
+                        self.wfile.write(outer.BODY[at : at + 256 * 1024])
+                        time.sleep(0.25)
+                except OSError:
+                    pass
+
+        self.httpd = ThreadingHTTPServer(("127.0.0.1", 0), H)
+        self.httpd.daemon_threads = True
+        self.url = f"http://127.0.0.1:{self.httpd.server_address[1]}/big.bin"
+        threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
+
+    def close(self):
+        self.httpd.shutdown()
+        self.httpd.server_close()
+
+
+class CarryOnTests(HarborUiTests):
+    """A real harbor stopped in the middle of a download, then started again."""
+
+    RATE = "0"
+    test_watch_folder_and_limits = None  # only what is new here
+
+    def check(self, how):
+        server = BigFile()
+        self.addCleanup(server.close)
+        conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
+        body = json.dumps({"urls": [server.url], "dest": str(self.dir), "mode": "none"})
+        conn.request("POST", "/api/download/add", body, {"Content-Type": "application/json"})
+        self.assertEqual(conn.getresponse().status, 200)
+        conn.close()
+        saved, deadline = None, time.monotonic() + 30
+        while not saved and time.monotonic() < deadline:
+            time.sleep(0.1)
+            try:
+                saved = json.loads((self.dir / "q.json").read_text())["downloads"][0]["resume"]
+            except (OSError, IndexError):
+                pass
+        self.assertEqual(saved, {"filename": "big.bin", "size": 64 * BigFile.MB, "validator": '"v1"'})
+        self.proc.send_signal(how)
+        self.proc.wait(20)
+        self.proc.stdout.close()
+        self.assertGreaterEqual((self.dir / "big.bin.part").stat().st_size, saved["size"])
+        self.output.clear()
+        self.launch()
+        deadline = time.monotonic() + 30
+        while not (self.dir / "big.bin").exists() and time.monotonic() < deadline:
+            time.sleep(0.1)
+        self.assertEqual(server.ranges, [None, f"bytes={saved['size']}-"], self.output)
+        self.assertTrue((self.dir / "big.bin").read_bytes() == BigFile.BODY, "not the same file")
+        self.assertFalse((self.dir / "big.bin.part").exists())
+
+    def test_after_a_stop(self):
+        self.check(signal.SIGTERM)
+
+    def test_after_a_kill(self):
+        self.check(signal.SIGKILL)
 
 
 if __name__ == "__main__":

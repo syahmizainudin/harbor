@@ -92,6 +92,7 @@ class FileServer:
         self.files = files or {}
         self.requests: list[dict] = []
         self.counts: dict[str, int] = {}
+        self.etag, self.body = '"v1"', self.RESUME_BODY  # what the /resume paths send; change to test
         outer = self
 
         class H(BaseHTTPRequestHandler):
@@ -132,19 +133,19 @@ class FileServer:
                         self.send_error(500, "Broken")
                         return None
                     if parts[0] in ("resume", "noresume"):
-                        body = outer.RESUME_BODY
+                        body = outer.body
                         rng = re.match(r"bytes=(\d+)-$", self.headers.get("Range", ""))
-                        if parts[0] == "resume" and rng and self.headers.get("If-Range") == '"v1"':
+                        if parts[0] == "resume" and rng and self.headers.get("If-Range") == outer.etag:
                             start = int(rng.group(1))
                             self.send_response(206)
-                            self.send_header("ETag", '"v1"')
+                            self.send_header("ETag", outer.etag)
                             self.send_header("Content-Range", f"bytes {start}-{len(body) - 1}/{len(body)}")
                             self.send_header("Content-Length", str(len(body) - start))
                             self.end_headers()
                             self.wfile.write(body[start:])
                             return None
                         self.send_response(200)
-                        self.send_header("ETag", '"v1"')
+                        self.send_header("ETag", outer.etag)
                         self.send_header("Content-Length", str(len(body)))
                         self.end_headers()
                         if n == 1:  # first request: cut off half way

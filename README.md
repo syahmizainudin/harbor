@@ -99,7 +99,7 @@ harbor ui --open        # http://127.0.0.1:8765/
 | | `HARBOR_METHOD` | 4 | Default encoder effort, 0 (fastest) to 6 (smallest files) |
 | | `HARBOR_RETRIES` | 3 | Extra attempts after a temporary download failure |
 | | `HARBOR_STATE_FILE` | `~/.local/state/harbor/queue.json` | Where unfinished jobs are saved |
-| | `HARBOR_RESTORE` | `true` | Add saved jobs back at start-up |
+| | `HARBOR_RESTORE` | `true` | Add saved jobs back at start-up. `false` also removes the partial files kept for them |
 | | `HARBOR_EXTENSION_ORIGINS` | the Harbor extension | Origins allowed besides the page: exact origins, comma-separated, or `off` |
 | | `HARBOR_LIBRARY_DB` | `~/.local/share/harbor/library.db` | The Library tab's database (folders, metadata edits, reading progress) |
 | | `HARBOR_LIBRARY_SCAN` | `true` | Rescan library folders when harbor starts |
@@ -123,12 +123,15 @@ harbor ui --open        # http://127.0.0.1:8765/
 | | `HARBOR_WATCH_POLL` | 30 | Seconds between checks of the watch folders |
 | `--env-file PATH` | | | Read settings from this file |
 
-Ctrl+C stops the console. Running jobs are cancelled, originals are kept, and partial downloads are removed.
+Ctrl+C stops the console. Running jobs are cancelled, originals are kept, and partial downloads are kept for the next start (removed with `HARBOR_RESTORE=false`).
 
 ### Unfinished jobs survive a restart
 
 Harbor saves the queued and running jobs of both tabs within a second of a change, and adds them back the next time it starts. The page shows a note when it does.
-- A running job starts over.
+- **A running download carries on** from its last safe point, noted every 64 MB or every minute, also after a crash or a power cut. It starts over when it had no safe point yet, when the file changed on the server, or when the server can't continue a download.
+- Its partial file (`.part`) stays in the folder while the download is in the queue, paused ones too. Cancel the download to remove it.
+- If the folder isn't there at start-up (a drive that isn't connected), a partly downloaded file waits: start harbor again once the folder is back.
+- A running conversion starts over.
 - Finished and cancelled jobs aren't kept.
 - **The API key is never saved.** A download that needs a key comes back only if harbor has `HARBOR_API_KEY`. Otherwise, the note asks you to add it again.
 

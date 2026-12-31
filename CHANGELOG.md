@@ -2,6 +2,13 @@
 
 Each release has a `## <version>` section. The release pipeline publishes that section as the GitHub release notes, and refuses to release a version without one.
 
+## Unreleased
+
+Pins dl-queue 0.8.0 (was 0.7.2).
+
+- **Downloads carry on after a restart**, even when harbor was killed or the computer was switched off. harbor notes a safe point every 64 MB (every minute on a slow download) and asks the server only for the rest. A file that changed on the server, or a server that can't continue a download, starts over as before, and the row says so. Partial files now stay in the folder, as `.part`, while their download is in the queue. With `HARBOR_RESTORE=false` nothing is kept.
+- A download that isn't restored because its API key is missing no longer leaves its `.part` behind.
+
 ## 0.16.0
 
 Pins stay as they were: cbz-webp 0.5.3, dl-queue 0.7.2, cbz-shelf 0.8.0, rpgm-shelf 0.8.0 and video-shelf 0.9.0.

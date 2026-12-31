@@ -45,7 +45,7 @@ All five are dependencies in `pyproject.toml`, pinned by git tag.
 | `docs/plan-redesign.md` | The plan for a new design of the page (grouped sidebar, phone bar, one add box, one kind of queue row, activity strip), in seven steps, all built |
 | `docs/plan-home.md` | The plan for a Home tab: continue, new, running and finished jobs (both phases built) |
 | `docs/plan-status-space.md` | The plan for a Status section in Admin (doctor's checks, drives, backups, versions) and a disk space guard (`HARBOR_MIN_FREE`); phase 1, Status, built; the guard is not |
-| `docs/plan-resume.md` | The plan for downloads that carry on from their `.part` after a clean restart (dl-queue, `QueueStore`); planned, not built |
+| `docs/plan-resume.md` | The plan for downloads that carry on from their `.part` after any restart, from a safe point (dl-queue 0.8.0, `QueueStore`); both phases built |
 | `docs/plan-library-extras.md` | The plan for missing volumes, reading lists and an opt-in AniList lookup for manga, all in cbz-shelf; planned, not built |
 | `docs/plan-chapters.md` | The plan for chapters and Skip intro in video-shelf's player; planned, not built |
 | `docs/plan-app-search.md` | The plan for installing harbor as an app (manifest and icons) and a search dialog over Library, Video and Games; both parts built; the app not yet tried on a real phone |
@@ -201,8 +201,10 @@ Downloads and conversions write and delete the user's files, and the API key is 
 - The shutdown order in `cli.cmd_ui` matters: save, disable the store, then stop the download queue, then the convert queue. `shutdown()` marks running jobs cancelled, and saving after that would drop them.
 - Saves are batched: `on_change` only marks the store changed and schedules one save `SAVE_DELAY` later. That save re-checks `enabled` under the store's lock, and setting `enabled = False` cancels it, so nothing writes after shutdown disables the store. The snapshot is taken under the same lock as the write. `save()` (shutdown, restore) writes at once; `flush()` writes now if something changed, for tests that read the file right after a change.
 - A job is saved with its owner. The batch delay lets an API add record its owners (`JobOwners.adding`) before the save runs.
-- Only queued and running jobs are saved. Restoring removes a download's recorded `.part` first; resuming across restarts is not supported.
-- Save with a temp file and `os.replace`, mode 0600. A file that won't parse is moved to `.bad`, never deleted.
+- Only queued and running jobs are saved.
+- **Downloads carry on** (dl-queue's `keep_parts`, on with `HARBOR_RESTORE`; plan: `docs/plan-resume.md`). `resume`, the safe point, is saved for queued downloads too, or one still waiting at a second restart would lose its place. A download that gives up its safe point is about to overwrite its `.part`, so `on_change` saves that at once, not with the batch. `restore` keeps the download queue paused until its own save is done, for the same reason. A saved download that isn't carried on has its `.part` removed (`_remove_part`), and with `HARBOR_RESTORE=false` start-up removes them all (`discard`). One whose folder isn't there keeps its record (`_away`), or its `.part` would be left behind for good. `on_change` never raises: harbor tells the history after it.
+- `resume` is an optional key and `FORMAT` stays 1: an older harbor reads the file, removes the `.part` and starts over. A new number would make it set the whole queue aside as `.bad`.
+- Save with a temp file, `fsync` and `os.replace`, mode 0600. A file that won't parse is moved to `.bad`, never deleted.
 
 ## The Chrome extension
 

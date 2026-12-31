@@ -29,6 +29,7 @@ class FakeRD:
         self.fetched: list[dict] = []  # requests for files, with their headers
         self.minted = 0
         self.ranges = True  # not checked with the real service (docs/plan-p2p-debrid.md)
+        self.etag = None  # sent with files when set; not known whether the real service sends one
         self.lock = threading.Lock()
         outer = self
 
@@ -131,8 +132,9 @@ class FakeRD:
         tid, n = where.split("x")
         want = dict((p.split("/")[-1], b) for p, b in [self.added[tid]["t"]["files"][int(n) - 1]])
         data = want[unquote(name)]
+        proof = {"ETag": self.etag} if self.etag else {}
         span = re.fullmatch(r"bytes=(\d+)-", headers.get("Range", ""))
         if span and self.ranges:
             at = int(span[1])
-            return 206, None, {"Content-Range": f"bytes {at}-{len(data) - 1}/{len(data)}"}, data[at:]
-        return 200, None, {}, data
+            return 206, None, {"Content-Range": f"bytes {at}-{len(data) - 1}/{len(data)}", **proof}, data[at:]
+        return 200, None, proof, data

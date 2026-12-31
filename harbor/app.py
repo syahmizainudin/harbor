@@ -178,6 +178,7 @@ def build(
     rate: int = 0,
     hours: str = "",
     fair: bool = False,
+    keep_parts: bool = False,
     games_of: Callable[[], object] | None = None,
     on_unpacked: Callable[[Download, Path, dict], None] | None = None,
     events: Events | None = None,
@@ -213,6 +214,7 @@ def build(
         rate=rate,
         hours=hours,
         fair=fair,
+        keep_parts=keep_parts,
     )
     return convert_queue, download_queue
 

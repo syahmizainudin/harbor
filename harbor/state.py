@@ -7,8 +7,9 @@ At start-up the jobs are added again through the queues' public ``add`` methods.
 
   * The API key is never written. A restored download that needs a key uses the ``.env`` key;
     without one it is skipped with a note.
-  * A running job comes back as queued and starts over. A download's leftover ``.part`` (from
-    a hard stop) is removed first, so it isn't mistaken for another file.
+  * A running job comes back as queued. A conversion starts over. A download carries on from its last
+    safe point (dl-queue's ``Download.resume``), however harbor stopped; without one it starts over,
+    and its leftover ``.part`` is removed first, so it isn't mistaken for another file.
   * Finished and cancelled jobs are not kept, and a download's link to its convert job is not kept.
 """
 
@@ -20,7 +21,7 @@ import threading
 from pathlib import Path
 
 from cbzwebp.jobqueue import ACTIVE, JobQueue
-from dlqueue.download import Auth, DownloadQueue
+from dlqueue.download import Auth, DownloadQueue, check_resume
 from dlqueue.paths import PART_SUFFIX
 
 from .config import xdg_path
@@ -33,6 +34,7 @@ def default_state_file() -> Path:
 
 
 SAVE_DELAY = 0.5  # seconds from the first unsaved change to the save that writes it
+SAVE_RETRY = 5  # seconds until a save that failed (a full disk, say) is tried again
 
 
 class QueueStore:
@@ -45,6 +47,10 @@ class QueueStore:
         self._dirty = False
         self._timer: threading.Timer | None = None
         self._queues: tuple[JobQueue | None, DownloadQueue | None] | None = None
+        # Saved downloads with a safe point whose folder isn't there (a drive not connected yet): kept,
+        # and written back on every save, or their ``.part`` would be left behind for good.
+        self._away: list[dict] = []
+        self._resumable: set[int] = set()  # downloads whose safe point is in the file
         self.owners = None  # perms.JobOwners: who queued each job, kept across restarts
         # Saved jobs of a queue whose module is off: kept as they were and written back on every
         # save, so turning the module off for a while never loses them.
@@ -89,21 +95,46 @@ class QueueStore:
                     self._timer = None
 
     # ------------------------------------------------------------ saving
-    def on_change(self, _job=None) -> None:
-        """Queue ``on_change`` hook: mark the state changed and schedule one save for the batch."""
+    def on_change(self, job=None) -> None:
+        """Queue ``on_change`` hook: mark the state changed and schedule one save for the batch. A
+        download that gave up its safe point is saved at once: it is about to overwrite its
+        ``.part``, which the file must no longer describe."""
         if not (self._enabled and self._queues):
             return
+        # A conversion has no ``resume``; its id could be a download's.
+        now = hasattr(job, "resume") and job.resume is None and job.id in self._resumable
         with self._sched:
             self._dirty = True
-            if self._timer is None:
-                self._timer = threading.Timer(self.delay, self._scheduled_save)
-                self._timer.daemon = True
-                self._timer.start()
+            if not now:
+                self._start_timer(self.delay)
+        if now and self._flush_or_retry():
+            self._resumable.discard(job.id)
+
+    def _start_timer(self, delay: float) -> None:
+        """Schedule a save, unless one is. Call with ``_sched`` held."""
+        if self._timer is None:
+            self._timer = threading.Timer(delay, self._scheduled_save)
+            self._timer.daemon = True
+            self._timer.start()
 
     def _scheduled_save(self) -> None:
         with self._sched:
             self._timer = None
-        self.flush()
+        self._flush_or_retry()
+
+    def _flush_or_retry(self) -> bool:
+        """``flush``; a failure is printed and tried again later, never raised: harbor tells the
+        history of a change after telling this."""
+        try:
+            self.flush()
+            return True
+        except OSError as e:
+            print(f"harbor: couldn't save the unfinished jobs: {e}", flush=True)
+        with self._sched:
+            self._dirty = True
+            if self._enabled:
+                self._start_timer(max(self.delay, SAVE_RETRY))
+        return False
 
     def flush(self) -> None:
         """Save now if a change hasn't been saved yet (and saving is on)."""
@@ -118,13 +149,12 @@ class QueueStore:
 
     def snapshot(self) -> dict:
         cq, dq = self._queues
-        if cq is None or dq is None:
-            full = self._snapshot(cq, dq)
-            for key, queue in (("convert", cq), ("downloads", dq)):
-                if queue is None:
-                    full[key] = list(self._parked[key])
-            return full
-        return self._snapshot(cq, dq)
+        full = self._snapshot(cq, dq)
+        for key, queue in (("convert", cq), ("downloads", dq)):
+            if queue is None:
+                full[key] = list(self._parked[key])
+        full["downloads"] += self._away
+        return full
 
     def _snapshot(self, cq, dq) -> dict:
         return {
@@ -149,6 +179,7 @@ class QueueStore:
                     "auth_mode": j.auth.mode,
                     "auth_name": j.auth.name,
                     "filename": j.filename,
+                    "resume": self._safe_point(j),  # its safe point, also while it waits after a restart
                     "lane": getattr(j, "lane", ""),
                     "auth_ref": getattr(j, "auth_ref", ""),  # "auto": the key is picked again at each try
                     "owner": self._owner("download", j.id),
@@ -157,6 +188,11 @@ class QueueStore:
                 if j.state in ACTIVE
             ],
         }
+
+    def _safe_point(self, job) -> dict | None:
+        if job.resume:
+            self._resumable.add(job.id)
+        return job.resume  # read after that: given up since, it's None here or ``on_change`` saves again
 
     def _write(self) -> None:
         """Snapshot and write, under ``_lock`` so snapshots reach the file in the order taken. A
@@ -169,6 +205,8 @@ class QueueStore:
         fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
         with os.fdopen(fd, "w", encoding="utf-8") as f:
             f.write(data)
+            f.flush()
+            os.fsync(f.fileno())  # a power cut leaves the old file or this one, never half of it
         os.replace(tmp, self.path)
 
     # ------------------------------------------------------------ restoring
@@ -193,15 +231,28 @@ class QueueStore:
         notes: list[str] = []
         restored = 0
         was_enabled, self.enabled = self.enabled, False  # save once at the end, not per job
+        dq = self._queues[1]
+        was_paused = dq is not None and dq.paused
+        if dq is not None:
+            dq.set_paused(True)  # none starts, and changes its ``.part``, before that save
         try:
             restored = self._restore_jobs(data, api_key, notes)
         finally:
             self.enabled = was_enabled
         if was_enabled:
             self.save()
+        if dq is not None:
+            dq.set_paused(was_paused)
         if restored:
             notes.insert(0, f"restored {restored} unfinished job(s) from the last run")
         return notes
+
+    def discard(self) -> list[str]:
+        """Instead of ``restore`` when saved jobs aren't added back (``HARBOR_RESTORE``): remove the
+        partial files the last run kept for them. No notes."""
+        for d in (self.load() or {}).get("downloads", []):
+            self._remove_part(d)
+        return []
 
     def _restore_jobs(self, data: dict, api_key: str, notes: list[str]) -> int:
         cq, dq = self._queues
@@ -226,10 +277,29 @@ class QueueStore:
         lanes = {x.name for x in dq.lanes()}
         for d in data.get("downloads", []):
             try:
-                restored += self._restore_download(dq, d, api_key, lanes, notes)
+                added = self._restore_download(dq, d, api_key, lanes, notes)
             except (KeyError, TypeError, ValueError, OSError) as e:
                 notes.append(f"not restored: {d.get('url', '?')}: {e}")
+                added = 0
+            folder = d.get("dest_dir")
+            if not added and d.get("resume") and folder and not os.path.isdir(str(folder)):  # never raises
+                self._away.append(d)
+                notes.append(f"{d.get('url', '?')}: kept until its folder is back; then restart harbor")
+            elif not added:
+                self._remove_part(d)
+            restored += added
         return restored
+
+    def _remove_part(self, d: dict) -> None:
+        """Remove the ``.part`` of a saved download that isn't carried on, unless it is now the file of
+        another one in the queue (the same link, added again while its folder was away)."""
+        dq = self._queues[1]
+        held = {(j.dest_dir, j.filename) for j in dq.jobs()} if dq is not None else ()
+        try:
+            if d.get("filename") and (d["dest_dir"], d["filename"]) not in held:
+                (Path(d["dest_dir"]) / (d["filename"] + PART_SUFFIX)).unlink(missing_ok=True)
+        except (KeyError, TypeError, OSError):
+            pass  # a damaged entry, or a folder that can't be reached: there is nothing to do
 
     def _park(self, data: dict, notes: list[str]) -> None:
         """Keep the saved jobs of a queue whose module is off, as they are, for when it is back on."""
@@ -250,14 +320,18 @@ class QueueStore:
         if mode != "none" and not api_key:
             notes.append(f"not restored: {d['url']}: its API key isn't kept across restarts; add it again")
             return 0
-        if d.get("filename"):
-            (Path(d["dest_dir"]) / (d["filename"] + PART_SUFFIX)).unlink(missing_ok=True)
+        try:
+            resume = check_resume(d["resume"]) if d.get("resume") else None
+        except ValueError:
+            resume = None
+        if resume is None:
+            self._remove_part(d)
         auth = Auth(mode, api_key if mode != "none" else "", d.get("auth_name", ""))
         lane = d.get("lane") or ""
         if lane and lane not in lanes:  # removed since: the default lane, as dl-queue does
             notes.append(f"{d['url']}: download lane {lane!r} is gone; queued without a lane")
             lane = ""
-        ref = d.get("auth_ref") or ""
+        kept = {"lane": lane, "auth_ref": d.get("auth_ref") or "", "resume": resume}
         after = d.get("after") or {}
         for key, why in self.off.items():  # a module that is off since: only save the file
             if after.get(key):
@@ -266,12 +340,12 @@ class QueueStore:
         # Owner recorded during the add: a saved site key is picked for the owner at once.
         with self._adding("download", dq, d.get("owner")):
             try:
-                added, _ = dq.add([d["url"]], d["dest_dir"], auth, after=after, lane=lane, auth_ref=ref)
+                added, _ = dq.add([d["url"]], d["dest_dir"], auth, after=after, **kept)
             except ValueError:
                 if not after.get("games"):
                     raise
                 # Its games folder was removed (or Games turned off): download it, keep the file.
                 after = {k: v for k, v in after.items() if k != "games"} | {"convert": False}
-                added, _ = dq.add([d["url"]], d["dest_dir"], auth, after=after, lane=lane, auth_ref=ref)
+                added, _ = dq.add([d["url"]], d["dest_dir"], auth, after=after, **kept)
                 notes.append(f"{d['url']}: its games folder is gone; the file will only be saved")
         return len(added)

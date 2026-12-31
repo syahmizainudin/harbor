@@ -12,6 +12,7 @@ from unittest import mock
 from fake_rd import KEY, SECRET, FakeRD, magnet
 from test_permissions import PW, HttpBase
 
+from dlqueue import download
 from harbor import accounts as A
 from harbor import debrid
 from harbor.app import serve_modules
@@ -380,6 +381,27 @@ class RestartTests(DebridBase):
         self.assertEqual([(x["id"], x["state"]) for x in self.items()], [(item["id"], "choose")])
         self.req("Ann", "POST", "/api/debrid/pick", {"id": item["id"], "files": [1]})
         self.assertEqual([j.filename for j in self.downloads(2)], ["a.mkv", "hosted file.bin"])
+
+    def test_a_half_done_download_carries_on_with_a_new_address(self):
+        self.save_key()
+        self.rd.etag, film = '"f1"', bytes(range(251)) * 8000  # 2 MB
+        self.dq.limiter.rate = 1024 * 1024
+        with mock.patch.object(download, "SAFE_BYTES", 1):
+            self.add(self.rd.put(magnet(5), "Film", ("Film.mkv", film)))
+            self.until(lambda: self.dq.jobs() and self.dq.jobs()[0].resume, "a safe point")
+            self.dq.limiter.rate = 1  # and no further
+            self.close()
+        saved = (self.dir / "queue.json").read_text()
+        size = json.loads(saved)["downloads"][0]["resume"]["size"]
+        self.assertTrue(0 < size < len(film))
+        self.open()
+        (job,) = self.downloads(1)
+        self.assertEqual((job.state, job.filename), ("done", "Film.mkv"), job.message)
+        self.assertTrue((self.dl / "Film.mkv").read_bytes() == film)
+        self.assertEqual(self.rd.fetched[-1]["headers"].get("Range"), f"bytes={size}-")
+        self.assertEqual(self.rd.minted, 2)  # a fresh address after the restart
+        for secret in (SECRET, KEY):
+            self.assertNotIn(secret, saved)
 
     def test_off_since_fails_instead_of_saving_a_web_page(self):
         self.save_key()
