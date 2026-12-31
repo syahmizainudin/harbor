@@ -69,8 +69,9 @@ def subscribe(events, games_of) -> None:
 
 def _databases(settings) -> dict[str, Path]:
     from ..app import default_games_db
+    from ..config import path_setting
 
-    return {"games": Path(settings.games_db).expanduser() if settings.games_db else default_games_db()}
+    return {"games": path_setting(settings.games_db, default_games_db())}
 
 
 def _schema() -> dict[str, int]:

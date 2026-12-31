@@ -20,7 +20,7 @@ import stat
 import time
 from pathlib import Path
 
-from .config import Settings, xdg_path
+from .config import Settings, path_setting, xdg_path
 
 BACKUP_NAME = re.compile(r"^\d{8}-\d{6}$")
 PINNED = {
@@ -41,17 +41,14 @@ def data_files(settings: Settings, extras=()) -> dict[str, Path]:
     from .module import builtin
     from .state import default_state_file
 
-    def path(setting: str, default: Path) -> Path:
-        return Path(setting).expanduser() if setting else default
-
     files = {
-        "accounts": path(settings.accounts_db, default_accounts_db()),
-        "history": path(settings.history_db, default_history_db()),
+        "accounts": path_setting(settings.accounts_db, default_accounts_db()),
+        "history": path_setting(settings.history_db, default_history_db()),
     }
     for m in builtin() + tuple(extras):
         if m.databases:
             files.update(m.databases(settings))
-    files["saved jobs"] = path(settings.state_file, default_state_file())
+    files["saved jobs"] = path_setting(settings.state_file, default_state_file())
     return files
 
 

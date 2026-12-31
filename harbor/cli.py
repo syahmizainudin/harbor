@@ -15,7 +15,7 @@ import webbrowser
 
 from . import __version__
 from .accounts import Accounts, default_accounts_db
-from .config import ConfigError, check_reach, host_list, load_settings, watch_list
+from .config import ConfigError, check_reach, host_list, load_settings, path_setting, watch_list
 from .app import missing_dependencies
 from .history import History, default_history_db
 from .perms import JobOwners
@@ -145,16 +145,11 @@ def _read_password(from_stdin: bool) -> str:
 CLI = "command line"  # the audit log's actor for `harbor user ...`
 
 
-def _path(setting: str, default: Path) -> Path:
-    """A path setting, or ``default`` when it is empty."""
-    return Path(setting).expanduser() if setting else default
-
-
 def cmd_user(args) -> int:
     try:
         settings = load_settings({}, args.env_file)
         accounts = Accounts(
-            _path(settings.accounts_db, default_accounts_db()), audit_days=settings.audit_days
+            path_setting(settings.accounts_db, default_accounts_db()), audit_days=settings.audit_days
         )
     except (ConfigError, OSError, sqlite3.Error) as e:
         print(f"harbor: {e}", file=sys.stderr)
@@ -257,7 +252,7 @@ def cmd_ui(args) -> int:
     if settings.accounts:
         try:
             accounts = Accounts(
-                _path(settings.accounts_db, default_accounts_db()),
+                path_setting(settings.accounts_db, default_accounts_db()),
                 settings.session_days,
                 settings.secure_cookie,
                 settings.audit_days,
@@ -274,11 +269,15 @@ def cmd_ui(args) -> int:
             print(f"harbor: settings from the Admin page: {', '.join(used)}", flush=True)
         from .sitekeys import SiteKeys, Vault, key_file
 
-        site_keys = SiteKeys(accounts, Vault(key_file(_path(settings.accounts_db, default_accounts_db()))))
-    store = QueueStore(_path(settings.state_file, default_state_file()))
+        site_keys = SiteKeys(
+            accounts, Vault(key_file(path_setting(settings.accounts_db, default_accounts_db())))
+        )
+    store = QueueStore(path_setting(settings.state_file, default_state_file()))
     owners = JobOwners()  # who queued each job, shared by the hand-off, the saved state and the API
     try:
-        history = History(_path(settings.history_db, default_history_db()), settings.history_days, owners)
+        history = History(
+            path_setting(settings.history_db, default_history_db()), settings.history_days, owners
+        )
     except (OSError, sqlite3.Error) as e:
         print(f"harbor: cannot open the history database: {e}", file=sys.stderr)
         if accounts:

@@ -68,7 +68,9 @@ def default_video_data() -> Path:
 
 
 def _databases(settings) -> dict[str, Path]:
-    return {"video": Path(settings.video_db).expanduser() if settings.video_db else default_video_db()}
+    from ..config import path_setting
+
+    return {"video": path_setting(settings.video_db, default_video_db())}
 
 
 def _schema() -> dict[str, int]:

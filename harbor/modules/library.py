@@ -41,14 +41,11 @@ def subscribe(events, library) -> None:
     events.on("convert.changed", CONVERTED_LIBRARY, index_conversion(library), NAME)
 
 
-def _path(setting: str, default: Path) -> Path:
-    return Path(setting).expanduser() if setting else default
-
-
 def _databases(settings) -> dict[str, Path]:
     from ..app import default_library_db
+    from ..config import path_setting
 
-    return {"library": _path(settings.library_db, default_library_db())}
+    return {"library": path_setting(settings.library_db, default_library_db())}
 
 
 def _schema() -> dict[str, int]:

@@ -58,6 +58,11 @@ def xdg_path(var: str, *parts: str) -> Path:
     return Path(os.environ.get(var) or Path.home() / XDG_DEFAULTS[var], *parts)
 
 
+def path_setting(value: str, default: Path) -> Path:
+    """A path setting, or ``default`` when it is empty."""
+    return Path(value).expanduser() if value else default
+
+
 def find_env_file(explicit: str | None, environ: dict[str, str] | None = None) -> Path | None:
     environ = os.environ if environ is None else environ
     for given in (explicit, environ.get("HARBOR_ENV_FILE")):
