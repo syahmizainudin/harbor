@@ -2,7 +2,9 @@
 
 Each release has a `## <version>` section. The release pipeline publishes that section as the GitHub release notes, and refuses to release a version without one.
 
-## Unreleased
+## 0.15.0
+
+Pins cbz-shelf 0.8.0 and rpgm-shelf 0.8.0 (both were 0.7.2), and video-shelf 0.9.0 (was 0.8.1). cbz-webp 0.5.3 and dl-queue 0.7.2 stay.
 
 - **Library, Video and Games have the same header** (the last step of `docs/plan-redesign.md`): the title and how much there is, **Folders** on the right, then search, sort, **★ Favourites** and the page's own filters, in the same place and size.
 - **Library** is as wide as the other tabs, so a wide window shows about one cover fewer in each row. Its library tabs are under the filters, and show only with two or more libraries.
