@@ -24,9 +24,10 @@ import time
 from pathlib import Path
 from urllib.parse import urlsplit
 
+from .config import LOOPBACK_HOSTS
+
 SITE_KEYS_MAX = 50
 MODES = ("bearer", "header", "query")
-LOOPBACK = ("127.0.0.1", "localhost", "::1")
 _HOST = re.compile(r"^(\*\.)?([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)*[a-z0-9]([a-z0-9-]*[a-z0-9])?$")
 _PATH = re.compile(r"^/[^\s\x00-\x1f]{0,199}$")
 
@@ -80,7 +81,7 @@ def _usable_url(url: str) -> tuple[str, str] | None:
     """(host, path) when a key may be sent to ``url``: https, or a loopback host."""
     parts = urlsplit(url)
     host = (parts.hostname or "").lower()
-    if parts.scheme == "https" or (parts.scheme == "http" and host in LOOPBACK):
+    if parts.scheme == "https" or (parts.scheme == "http" and host in LOOPBACK_HOSTS):
         return host, parts.path or "/"
     return None
 

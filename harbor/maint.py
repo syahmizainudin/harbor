@@ -20,7 +20,16 @@ import stat
 import time
 from pathlib import Path
 
-from .config import ConfigError, Settings, check_reach, extra_entries, host_list, path_setting, xdg_path
+from .config import (
+    LOOPBACK_HOSTS,
+    ConfigError,
+    Settings,
+    check_reach,
+    extra_entries,
+    host_list,
+    path_setting,
+    xdg_path,
+)
 
 BACKUP_NAME = re.compile(r"^\d{8}-\d{6}$")
 PINNED = {
@@ -383,7 +392,7 @@ def _saved_jobs(state: Path) -> list[Check]:
 def _reach(settings: Settings) -> list[Check]:
     """Whether these settings may start harbor, how it is reached, its certificate and its ports."""
     out: list[Check] = [(FAIL, problem) for problem in check_reach(settings)]
-    if settings.host not in ("127.0.0.1", "localhost", "::1") or settings.trust_proxy:
+    if settings.host not in LOOPBACK_HOSTS or settings.trust_proxy:
         how = "a reverse proxy" if settings.trust_proxy else f"HTTPS on {settings.host}"
         out.append((OK, f"reachable from other devices as {', '.join(host_list(settings))}, through {how}"))
     if settings.tailscale_signin:
