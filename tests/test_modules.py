@@ -208,6 +208,7 @@ class ModuleTests(unittest.TestCase):
                 "download_rate",
                 "download_hours",
                 "download_fair",
+                "min_free",
                 "watch_dirs",
                 "watch_poll",
                 "session_days",
@@ -224,13 +225,13 @@ class ModuleTests(unittest.TestCase):
                 "video_lookup",
             ],
         )
-        self.assertEqual(list(livesettings.READ_ONLY), ["watch_delete_original"])
+        self.assertEqual(list(livesettings.READ_ONLY), ["min_free_also", "watch_delete_original"])
         without = [m for m in module.builtin() if m.name not in ("convert", "library")]
         rows = livesettings.editable(without)
         self.assertNotIn("quality", rows)
         self.assertNotIn("library_scan", rows)
         self.assertIn("session_days", rows)  # the core's
-        self.assertEqual(livesettings.read_only(without), {})
+        self.assertEqual(list(livesettings.read_only(without)), ["min_free_also"])
         for m in module.builtin():
             for name in m.editable:
                 with self.subTest(name):

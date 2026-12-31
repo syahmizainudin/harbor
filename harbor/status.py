@@ -17,7 +17,7 @@ import time
 from collections.abc import Callable
 from pathlib import Path
 
-from .config import ConfigError, Settings, find_env_file, watch_list
+from .config import ConfigError, Settings, also_list, find_env_file, watch_list
 from .maint import (
     BACKUP_NAME,
     PINNED,
@@ -27,7 +27,7 @@ from .maint import (
     doctor,
     library_roots,
 )
-from .space import drives
+from .space import drives, given
 
 # Whose folders are named only to those who manage them: the libraries' own pages show paths to nobody else.
 MANAGERS = {"Library": "library.manage", "Video": "video.manage", "Games": "games.manage"}
@@ -69,6 +69,7 @@ class Status:
             "env_changed": _env_file(settings) != self.env_seen,
             "drives": usable,
             "unusable": unusable,
+            "min_free": settings.min_free if settings.download else 0,
             "backups": backups(default_backup_dir()),
             "versions": self._versions(),
         }
@@ -103,7 +104,9 @@ def folders(settings: Settings, extras: tuple = ()) -> list[tuple[str, Path]]:
     files = data_files(settings, extras)
     out: list[tuple[str, Path]] = []
     if settings.download and settings.download_dir:
-        out.append(("Downloads", _given(settings.download_dir)))
+        out.append(("Downloads", given(settings.download_dir)))
+    if settings.download:
+        out += [("Kept free too", given(d)) for d in also_list(settings)]
     for label, name, on in (
         ("Library", "library", settings.library),
         ("Video", "video", settings.video),
@@ -115,7 +118,7 @@ def folders(settings: Settings, extras: tuple = ()) -> list[tuple[str, Path]]:
             except sqlite3.Error:  # doctor's check of that database says why
                 pass
     if settings.convert:
-        out += [("Watch folder", _given(d)) for d in watch_list(settings)]
+        out += [("Watch folder", given(d)) for d in watch_list(settings)]
     own = [("Harbor's data", p) for p in dict.fromkeys(f.parent for f in files.values() if f.is_file())]
     if settings.library:
         own.append(("Library covers", default_library_cache()))
@@ -123,16 +126,6 @@ def folders(settings: Settings, extras: tuple = ()) -> list[tuple[str, Path]]:
         own.append(("Video cache", default_video_data()))
     own.append(("Backups", default_backup_dir()))
     return out + [(label, p) for label, p in own if p.is_dir()]
-
-
-def _given(raw: str) -> Path:
-    """A folder from a setting, as the queues and the watcher read it."""
-    from cbzwebp.core import normalize_path
-
-    try:
-        return normalize_path(raw)
-    except (OSError, RuntimeError):  # a link that leads back to itself: ``drives`` says so
-        return Path(os.path.expanduser(raw))
 
 
 def backups(folder: Path) -> dict:

@@ -312,7 +312,7 @@ class StatusHttpTests(HttpBase):
         code, got = self.req("Ann", "GET", "/api/admin/status")
         self.assertEqual(code, 200, got)
         self.assertEqual(
-            set(got), {"at", "checks", "env_changed", "drives", "unusable", "backups", "versions"}
+            set(got), {"at", "checks", "env_changed", "drives", "unusable", "min_free", "backups", "versions"}
         )
         self.assertLessEqual({c["level"] for c in got["checks"]}, {"ok", "warn", "fail"})
         self.assertIn(f"library folder {(self.dir / 'Comics').resolve()}", [c["text"] for c in got["checks"]])

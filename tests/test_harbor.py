@@ -236,6 +236,7 @@ class ConsoleTests(Base):
                 "download_hours",
                 "download_waiting",
                 "download_lanes",
+                "download_low_space",
                 "harbor",
             },
         )  # the page's JS reads exactly these keys

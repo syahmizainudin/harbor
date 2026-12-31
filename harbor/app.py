@@ -44,7 +44,7 @@ def missing_dependencies() -> list[str]:
     for param in ("can", "visible"):
         if param not in inspect.signature(LibraryAPI).parameters:
             missing.append(f"cbz-shelf LibraryAPI({param}=...)")
-    for param in ("rate", "auth_for", "url_for"):
+    for param in ("rate", "auth_for", "url_for", "min_free"):
         if param not in inspect.signature(DownloadQueue).parameters:
             missing.append(f"dl-queue DownloadQueue({param}=...)")
     try:
@@ -179,6 +179,8 @@ def build(
     hours: str = "",
     fair: bool = False,
     keep_parts: bool = False,
+    min_free: int = 0,
+    space_also=(),
     games_of: Callable[[], object] | None = None,
     on_unpacked: Callable[[Download, Path, dict], None] | None = None,
     events: Events | None = None,
@@ -215,6 +217,8 @@ def build(
         hours=hours,
         fair=fair,
         keep_parts=keep_parts,
+        min_free=min_free,
+        space_also=space_also,
     )
     return convert_queue, download_queue
 

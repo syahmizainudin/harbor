@@ -18,6 +18,7 @@
   const st = $derived(dl.st);
   const jobs = $derived(st?.downloads ?? []);
   const lanes = $derived(st?.download_lanes ?? []);
+  const low = $derived(st?.download_low_space);
   const paused = $derived(!!st?.downloads_paused);
   const rows = $derived(downloadRows(st, mayOpen("convert")));
   const got = $derived(jobs.filter(j => j.state === "done").reduce((s, j) => s + j.done, 0));
@@ -46,6 +47,7 @@
         {#if st.download_hours}
           <span class="chip" title="New downloads start only in these hours">{#if st.download_waiting}<b>waiting until {st.download_hours.split("-")[0]}</b>{:else}hours {st.download_hours}{/if}</span>
         {/if}
+        {#if low}<span class="chip" title="Downloads wait while a drive has less free than this">{#if low.held}<b>{low.held} waiting for space</b>{" · "}{/if}keeps {fmt(low.limit)} free</span>{/if}
         {#if st.download_fair}<span class="chip" title="The next download comes from the site with the fewest running">taking turns between sites</span>{/if}
         {#each lanes as l (l.name)}
           <span class="chip" title={laneTitle(l)}>{l.name} <b>{l.running}/{l.workers}</b>{#if l.queued}{` +${l.queued}`}{/if}{#if l.paused}{" · "}<b>paused</b>{:else if l.waiting}{" · waiting"}{/if}{#if dl.lanePause}<button class="link" onclick={() => post("/api/download/lane-pause", { name: l.name, paused: !l.paused })}>{l.paused ? "Resume" : "Pause"}</button>{/if}</span>

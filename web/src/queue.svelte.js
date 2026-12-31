@@ -1,6 +1,7 @@
 // What the two queues' lists show, kept outside them so the activity strip and Home can open a row there, and
 // what a row's button does, the same wherever the row is.
 import { tick } from "svelte";
+import { admin } from "./admin.svelte.js";
 import { $ as el, api } from "./core.js";
 import { refresh } from "./poll.js";
 import { openAt, openTab } from "./tabs.js";
@@ -11,8 +12,9 @@ class View {
 }
 export const views = { download: new View(), convert: new View() };
 
-// Opens the row's queue with that row open. Its details, and choosing files, are only there.
+// Opens the row's queue with that row open, or the Admin section it is about. Its details, and choosing files, are only there.
 export async function showRow(row) {
+  if (row.section) { admin.choose(row.section); openTab("admin"); return; }
   const view = views[row.tab];
   view.filter = "all";
   view.open = new Set(view.open).add(row.key);

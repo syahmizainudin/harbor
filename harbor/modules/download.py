@@ -3,6 +3,7 @@ modules that answer ``download.saved``; what an add's answer carries besides, to
 
 from __future__ import annotations
 
+import sys
 from typing import ClassVar
 
 NAME = "download"
@@ -19,6 +20,8 @@ def make_queue(
     hours: str = "",
     fair: bool = False,
     keep_parts: bool = False,
+    min_free: int = 0,
+    space_also=(),
     off: dict[str, str] | None = None,
 ):
     from dlqueue.download import DownloadQueue, parse_hours
@@ -36,6 +39,8 @@ def make_queue(
         hours=parse_hours(hours) if hours else None,
         fair=fair,
         keep_parts=keep_parts,
+        min_free=min_free,
+        space_also=space_also,
     ).start()
 
 
@@ -122,9 +127,17 @@ class State:
 
 def _open(core) -> State:
     from ..app import make_auth_for, queue_lanes
+    from ..config import also_list
     from ..module import off_after_keys
+    from ..space import there
 
     s = core.settings
+    also = there(also_list(s))
+    for folder, is_there in also:
+        if not is_there:  # the page's notes go to everyone: no path there
+            why = "doesn't answer" if is_there is None else "isn't there"
+            core.notes.append(f"HARBOR_MIN_FREE_ALSO: a folder {why}, so its drive isn't checked")
+            print(f"harbor: HARBOR_MIN_FREE_ALSO: {folder} {why}", file=sys.stderr, flush=True)
     queue = make_queue(
         core.events,
         workers=s.downloads,
@@ -134,6 +147,8 @@ def _open(core) -> State:
         hours=s.download_hours,
         fair=s.download_fair,
         keep_parts=s.restore,  # else nothing would pick the files up again
+        min_free=s.min_free,
+        space_also=[folder for folder, _ in also],
         off=off_after_keys(s),
     )
     queue.auth_for = make_auth_for(s, core.owners, core.site_keys)  # key mode "auto", before restoring jobs
@@ -178,6 +193,8 @@ def _apply(core, st: State, name: str, value) -> None:
         q.set_paused(q.paused)  # wakes the workers, so a lifted window starts downloads now
     elif name == "download_fair":
         q.fair = value
+    elif name == "min_free":
+        q.set_min_free(value)
 
 
 EDITABLE = {
@@ -189,6 +206,7 @@ EDITABLE = {
     "download_rate": ("Download", "Speed limit for all downloads, such as 5M (0: none)", "now"),
     "download_hours": ("Download", "Hours new downloads may start, such as 01:00-07:00", "now"),
     "download_fair": ("Download", "Take turns between sites", "now"),
+    "min_free": ("Download", "Free space to keep, such as 5G: downloads wait below it (0: off)", "now"),
 }
 LANES = "download.lanes"
 
@@ -268,11 +286,14 @@ def _module():
             "download_rate",
             "download_hours",
             "download_fair",
+            "min_free",
+            "min_free_also",
             "api_key",
         ),
         permissions=(("download", "Download files"), (LANES, "Manage download lanes")),
         dir_perms=("download",),
         editable=EDITABLE,
+        read_only={"min_free_also": ("Download", "Other drives that must have that much free too")},
         apply=_apply,
         admin=_admin,
         part="download",

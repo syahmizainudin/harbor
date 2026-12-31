@@ -2,13 +2,14 @@
 // no page; web/test/settingrows.test.js runs it. Drafts are what you typed or ticked and haven't saved:
 // {setting name: text}. "" goes back to the default, as an emptied field always has.
 
-// Speeds are bytes a second; the forms take dl-queue's sizes ("500K", "5M").
+// Speeds and sizes are in bytes; the forms take dl-queue's sizes ("500K", "5M").
 export function rateText(n) {
   if (!n) return "";
   for (const [u, f] of [["G", 1024 ** 3], ["M", 1024 ** 2], ["K", 1024]]) if (n % f === 0) return n / f + u;
   return String(n);
 }
-const shown = (r, v) => (r.name === "download_rate" && /^\d+$/.test(v) ? rateText(+v) || "0" : v);
+const SIZES = ["download_rate", "min_free"];
+const shown = (r, v) => (SIZES.includes(r.name) && /^\d+$/.test(v) ? rateText(+v) || "0" : v);
 
 // Row: the server's, plus head (its group's name on the first of a group), isBool, field (what the input
 // holds), checked, changed (Save would send it) and note.

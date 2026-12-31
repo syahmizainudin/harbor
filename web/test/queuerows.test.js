@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { activity, convertRow, convertRows, counts, debridRow, downloadRow, downloadRows, FILTERS, historyRow, pausedQueues, shown, stripLine, videoRow } from "../src/queuerows.js";
+import { activity, convertRow, convertRows, counts, debridRow, downloadRow, downloadRows, FILTERS, historyRow, lowSpaceRows, pausedQueues, shown, stripLine, videoRow } from "../src/queuerows.js";
 
 const dl = o => ({ id: 1, name: "a.zip", url: "https://x.test/a.zip", dest_dir: "/d", after: {}, lane: "", auth_ref: "", auth_mode: "none", state: "queued", done: 0, total: 0, message: "", output: null, linked_id: null, finished_at: null, ...o });
 const cv = o => ({ id: 1, name: "a.zip", path: "/d/a.zip", quality: 80, method: 4, delete_original: false, state: "queued", done: 0, total: 0, bytes_in: 0, bytes_out: 0, message: "", kept: [], finished_at: null, ...o });
@@ -134,4 +134,30 @@ test("the strip's line", () => {
   assert.deepEqual(line([dl({}), dl({ id: 2 })], { downloads_paused: true, paused: true }), { flag: "wait", name: "", pct: undefined, rest: "2 waiting, downloads paused", need: "" });
   assert.deepEqual(line([dl({ state: "failed" })]), { flag: "fail", name: "a.zip", pct: undefined, rest: "Failed", need: "1 needs you" });
   assert.deepEqual([line([dl({ state: "failed" }), dl({ id: 2, state: "failed" })])].map(l => [l.need, l.rest]), [["2 need you", ""]]);
+});
+
+test("a download that waits for space says what it needs, and when another drive is the short one", () => {
+  const r = o => { const x = downloadRow(dl({ waiting: "space", ...o })); return [x.word, x.text, x.group]; };
+  const GB = 1024 ** 3;
+  assert.deepEqual(r({ lane: "night" }), ["Waiting for space", "", "waiting"]); // the size isn't known yet
+  assert.deepEqual(r({ total: 12 * GB }), ["Waiting for space", "needs 12.0 GB", "waiting"]);
+  assert.deepEqual(r({ total: 12 * GB, done: 4 * GB, waiting: "space-also" }), ["Waiting for space", "needs 8.0 GB, another drive is short", "waiting"]);
+  assert.deepEqual(r({ waiting: "" }), ["Waiting", "", "waiting"]);
+  assert.equal(r({ state: "running" })[0], "Downloading");
+});
+
+test("a short drive needs you, first, and opens Status where there is an Admin", () => {
+  const GB = 1024 ** 3, low = { limit: 5 * GB, held: 1, drives: [{ mount: "/mnt/c", free: 2 * GB, own: false }] };
+  const st = { downloads: [dl({ state: "failed", finished_at: 5 }), dl({ id: 2, waiting: "space-also" })], download_low_space: low };
+  const rows = activity(st, { download: true, admin: true });
+  assert.deepEqual(rows.map(r => r.key), ["s/mnt/c", "d1", "d2"]);
+  assert.deepEqual([rows[0].name, rows[0].text, rows[0].section], ["/mnt/c", "2.0 GB free, and 5.0 GB is kept free, so downloads wait", "status"]);
+  assert.deepEqual(activity(st, { admin: true }).map(r => r.key), ["s/mnt/c"]); // someone without the Downloads tab
+  assert.equal(lowSpaceRows(st, false)[0].section, "");
+  const fits = free => lowSpaceRows({ download_low_space: { ...low, drives: [{ mount: "/d", free, own: true }] } }, true)[0].text;
+  assert.equal(fits(8 * GB), "8.0 GB free: not enough for a waiting download with 5.0 GB kept free"); // short only for its size
+  assert.equal(lowSpaceRows({ download_low_space: { ...low, drives: [{ mount: null, free: 0, own: true }] } }, true)[0].name, "A drive");
+  for (const none of [null, {}, { download_low_space: null }, { download_low_space: { ...low, drives: [] } }]) assert.deepEqual(lowSpaceRows(none, true), []);
+  assert.deepEqual(pausedQueues(st, rows), ["short of space"]);
+  assert.deepEqual(pausedQueues({ ...st, downloads_paused: true }, rows), ["downloads paused", "short of space"]);
 });

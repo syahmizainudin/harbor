@@ -57,3 +57,9 @@ test("versions: a restart after an update, a wrong one, one that isn't there", (
     ["–", "not installed", true],
   ]);
 });
+
+test("a drive with less free than downloads leave is low", () => {
+  const row = keep => { const [d] = driveRows([{ mount: "/", total: 10 * GB, free: 4 * GB, folders: [] }], keep); return [d.low, d.text]; };
+  assert.deepEqual(row(5 * GB), [true, "4.0 GB free of 10.0 GB, under the 5.0 GB to keep free"]);
+  assert.deepEqual([row(4 * GB)[0], row(0)[0], row(undefined)[0]], [false, false, false]);
+});

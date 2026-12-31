@@ -32,6 +32,7 @@ test("speeds as sizes", () => {
   const r = { name: "download_rate", value: String(5 * 1024 ** 2), running: "0", default: "0", saved: "5242880" };
   assert.deepEqual([one(r).field, one(r, "5M").changed, one(r).default], ["5M", false, "0"]);
   assert.deepEqual([rateText(0), rateText(1500), rateText(500 * 1024)], ["", "1500", "500K"]);
+  assert.equal(one({ ...r, name: "min_free", value: String(5 * 1024 ** 3) }).field, "5G");
 });
 
 test("a locked row shows the server's value, whatever was typed before", () => {

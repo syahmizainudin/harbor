@@ -1,11 +1,11 @@
 # Plan: a Status section in Admin, and a disk space guard
 
-Status: planned 2026-12-31, from the planned-features list ("Status in Admin" and "Disk space guard", both marked Plan it). Phase 1 (the Status section) is built. The guard is not, and questions 3 and 4 are open.
+Status: planned 2026-12-31, from the planned-features list ("Status in Admin" and "Disk space guard", both marked Plan it). Phase 1 (the Status section) is built and released in harbor 0.16.0. The guard (phases 2 and 3) is built: dl-queue's part is in dl-queue 0.9.0.
 
 ## What was asked
 
 - "Status in Admin": the checks of `harbor doctor` on the page, with free space per folder, the last backup and the versions in use.
-- "Disk space guard": downloads and conversions wait, with a note, while the drive they write to has less than a set number of GB free.
+- "Disk space guard": downloads and conversions wait, with a note, while the drive they write to has less than a set number of GB free. (Conversions were left out later, see the answers.)
 
 They are one plan because both need the same thing first: the free space of every drive harbor writes to.
 
@@ -40,31 +40,54 @@ A new section in Admin, **Status**, for `settings.manage` (it shows server paths
 
 ## Part 3: the guard
 
-One setting, `HARBOR_MIN_FREE` (such as `5G`; empty or 0 is off), also on the Settings tab as a "now" setting.
+Downloads wait while a drive is short of space. Off until a limit is set.
 
-| Where | What it does when the drive is short | Lands in |
+| Setting | What it is | Where |
 |---|---|---|
-| A queued download | Stays queued, with "waiting for space on /mnt/d" on its row, the way quiet hours hold downloads. It starts when space returns | dl-queue: `DownloadQueue(min_free=)`, checked in `_next_runnable` with the lanes and hours |
-| A running download | Carries on. If the drive fills, it fails with "the disk is full" in plain words instead of the system's error text. The downloads behind it then wait instead of failing one after another | dl-queue: `_failure` names `ENOSPC` |
-| A queued conversion | Stays queued with the same note. A conversion needs up to the archive's own size beside it | cbz-webp: `JobQueue(min_free=)` |
-| The page | A note on Downloads and Convert, a line in the activity strip, and a row under **Needs you** on Home | `/api/state` keys `download_low_space`, `convert_low_space`: how many jobs are held and the limit. No folder: a held job's row already names its own folder to its owner, and the drives are in Status. Guests get neither key. `test_page_and_merged_state` pins both |
+| `HARBOR_MIN_FREE` | The space to keep free, such as `5G`. Empty or 0 is off, the default | `.env`, and the Settings tab as a "now" setting |
+| `HARBOR_MIN_FREE_ALSO` | Folders on other drives that must have that space too, such as `/mnt/c` | `.env` only, like every path. One that isn't there, or doesn't answer within two seconds, is a start-up note |
 
-- **A held job is not a failed job.** Nothing is cancelled and nothing is deleted to make room. Harbor never frees space by itself.
-- **A file's size is known only once its download has started**, so a queued download is held by the limit alone. A download that then learns its file is larger than the space left above the limit stops at once with "not enough space: needs 12 GB, 8 GB free", before it writes anything, instead of filling the drive. **Retry** starts it again.
-- The check is one `disk_usage` call per folder, cached for a few seconds, so a queue of 500 downloads costs one call.
-- Videos watched while they arrive, and video conversions, keep their own caps and are left alone.
+**Why the second one.** A disk can be a file on another disk. Under WSL the Linux disk reports its own size, often far more than is left on the Windows drive its file is on, so a guard that believes the first number never holds anything. Harbor doesn't look for that drive itself: only WSL needs it, and it would mean asking Windows. The named drives are listed in Status too. Deleting files inside Linux usually doesn't give space back to the Windows drive, so the README says to free space on that drive itself.
+
+### What a download does (dl-queue)
+
+`DownloadQueue(min_free=, space_also=)`, and a way to change `min_free` while it runs.
+
+- **A queued download** stays queued while a drive it needs has less than the limit, the way quiet hours hold downloads, and starts by itself when space returns. Its row says "waiting for space". With the size it still needs, once that is known. When the short drive is one from `HARBOR_MIN_FREE_ALSO`, it says only "another drive is short".
+- **One whose size doesn't fit.** The size is known only once the server has answered. If what is left to fetch (the total minus what is on the disk already) would take the drive under the limit, nothing is written and the download goes back to waiting with the space it needs, without using up a retry. Smaller downloads behind it may start.
+- **The size is checked once**, before a file name is picked, a safe point is given up or a byte is written. After that the download is running and finishes, also after a retry. So a waiting download has either no file and no name, or the `.part`, safe point and name it came with.
+- **It isn't asked again and again.** The drive's answer is stored, one function decides for a queued download and for one just answered, and a download that was put back waits a few seconds before the server is asked again. What has been written since a drive answered is taken off its answer, or a running download would seem to make room.
+- **It keeps its partial file.** A download carried on from a safe point (`docs/plan-resume.md`) that has to wait keeps its `.part` and its safe point. Failing it instead would delete both.
+- **No size from the server:** the limit alone decides.
+- **Running downloads are counted.** What the others still have to write to that drive is taken off its free space first, or several big ones would each see the same room. For a drive from `HARBOR_MIN_FREE_ALSO`, all running downloads count.
+- **A drive that fills anyway** (another program, no size): the download fails with "the disk is full" in plain words, and its `.part` is removed, as today.
+- **Asking for free space never holds the queue's lock.** `disk_usage` on a drive that doesn't answer can hang. Each folder is asked in a thread of its own that a stop doesn't wait for, every few seconds and only while something is queued. No answer, an old one, or an error, means the download starts as it does today: the guard never blocks a queue because it can't tell.
+
+### What the page shows (harbor)
+
+- The held download's row, a note on Downloads, and the activity strip.
+- `/api/state` gets `download_low_space`: the limit, how many of the downloads you can see are held, and, only with `settings.manage`, the short drives. A drive downloads go to is named only with `jobs.see_all`: the state doesn't say whose they are. Guests don't get the key. It holds only answers the queue already has: a poll never asks a drive.
+- **Needs you on Home** gets a row for people with `settings.manage` only, naming the drive.
+- In Status, a drive under the limit is red. One with more free, but not enough for a waiting download's size, isn't, and its row on Home says so.
+
+### Left alone
+
+- **Conversions.** One that deletes its original usually frees space, so holding it could keep a drive full. One that runs out of room fails, its `.part` is removed and the original stays.
+- **Unpacking into Games** isn't checked: a game's unpacked size isn't counted when its zip is downloaded.
+- Videos watched while they arrive, and video conversions, have their own caps.
+- Nothing is cancelled or deleted to make room. Harbor never frees space by itself.
 
 ## Phases
 
 1. **Status, in harbor only:** `space.py`, `AdminAPI` `status`, `Status.svelte` with its rows worked out in `statusrows.js` and tested in `web/test/`. Tests in `tests/test_status.py` (no `settings.manage`: 403; guest: 401). **Built.**
-2. **The guard in dl-queue**, released, then harbor: the setting, the state key, the notes on the page, the pin.
-3. **The guard in cbz-webp**, released, then harbor. `BaseQueue` is shared by copy, so if the hold goes there, both tools change together (`SharedCodeInStepTests`).
+2. **The guard in dl-queue**, with its tests, then a release. **Built, in dl-queue 0.9.0.**
+3. **The guard in harbor:** the two settings, the state key, the notes on the page, Home, Status, the pin. **Built.**
 
-Phase 1 is useful by itself and touches no tool. Phases 2 and 3 can swap.
+## Answers (2026-12-31)
 
-## Questions
+1. **Which drive?** The one written to, plus the drives named in `HARBOR_MIN_FREE_ALSO`.
+2. **Conversions?** Not held. cbz-webp doesn't change.
+3. **The default limit?** Off.
+4. **Home?** Only people with `settings.manage` see a low drive under Needs you.
 
-1. **Who sees Status?** Assumed for phase 1, not yet confirmed: `settings.manage`. Alternative: a new `status.read` permission, so someone can see it without being able to change settings.
-2. **Scheduled doctor?** Assumed for phase 1, not yet confirmed: no, only when the section opens. Alternative: run it once a day and put problems under Needs you.
-3. **The default limit.** Recommended: off, as every new behaviour here starts. Alternative: on at 2 GB, since a full drive hurts more than a held download.
-4. **Home.** Recommended: a low drive shows under Needs you for people with `settings.manage` only. Alternative: everyone whose job is held sees why (the row's note already tells them).
+Two assumptions from phase 1 stay as they were built, and were not asked again: Status is for `settings.manage`, and the checks run only when the section opens.

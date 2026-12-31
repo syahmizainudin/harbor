@@ -115,6 +115,8 @@ class Settings:
     download_rate: int = 0  # bytes a second for all downloads together; 0 = no limit
     download_hours: str = ""  # "01:00-07:00": new downloads start only then
     download_fair: bool = False  # take turns between sites instead of first queued, first started
+    min_free: int = 0  # bytes downloads leave free on a drive, waiting while there is less; 0 = off
+    min_free_also: str = ""  # folders on other drives that must have that much free too, ";"-separated
     watch_dirs: str = ""  # folders whose new archives are converted on their own, ";"-separated
     watch_delete_original: bool = False  # never follows HARBOR_DELETE_ORIGINAL: nobody reviews these
     watch_poll: int = 30  # seconds between checks of the watch folders
@@ -258,6 +260,18 @@ def _rate(v: str, name: str) -> int:
         raise ConfigError(f"{name}: {e}") from None
 
 
+def _space(v: str, name: str) -> int:
+    from dlqueue.download import parse_size
+
+    try:
+        size = -1 if "/" in v else parse_size(v)  # "5G/s" is a speed
+    except ValueError:
+        size = -1
+    if 0 < size < 1024**2 or size < 0:  # "5" would be five bytes: on, and never holding anything
+        raise ConfigError(f"{name}: give the size with a unit, such as 5G or 500M (0: off), not {v!r}")
+    return size
+
+
 def _hours(v: str, name: str) -> str:
     from dlqueue.download import parse_hours
 
@@ -357,6 +371,8 @@ VARS = {
     "download_rate": ("HARBOR_DOWNLOAD_RATE", _rate),
     "download_hours": ("HARBOR_DOWNLOAD_HOURS", _hours),
     "download_fair": ("HARBOR_DOWNLOAD_FAIR", _bool),
+    "min_free": ("HARBOR_MIN_FREE", _space),
+    "min_free_also": ("HARBOR_MIN_FREE_ALSO", _text),
     "watch_dirs": ("HARBOR_WATCH_DIRS", _text),
     "watch_delete_original": ("HARBOR_WATCH_DELETE_ORIGINAL", _bool),
     "watch_poll": ("HARBOR_WATCH_POLL", _int(5, 3600)),
@@ -388,6 +404,10 @@ VARS = {
 
 def watch_list(s: Settings) -> list[str]:
     return [d.strip() for d in s.watch_dirs.split(";") if d.strip()]
+
+
+def also_list(s: Settings) -> list[str]:
+    return [d.strip() for d in s.min_free_also.split(";") if d.strip()]
 
 
 LOOPBACK_HOSTS = ("127.0.0.1", "::1", "localhost")

@@ -6,7 +6,7 @@ class Home {
   st = $state.raw(null); // the latest /api/state; null until the first poll
   active = $state(false); // Home is the open tab
   // What needs you, runs or waits in the queues this user has, for Home and the activity strip.
-  activity = $derived(activity(this.st, { download: shell.on.download && can("download"), convert: shell.on.convert && can("convert") }));
+  activity = $derived(activity(this.st, { download: shell.on.download && can("download"), convert: shell.on.convert && can("convert"), admin: shell.perms !== null && can("settings.manage") }));
   busy = $derived([...(this.st?.jobs ?? []), ...(this.st?.downloads ?? [])].some(j => j.state === "running"));
 }
 

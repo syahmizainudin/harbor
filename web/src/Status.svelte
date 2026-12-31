@@ -62,9 +62,9 @@
   {/if}
 
   <h3>Drives</h3>
-  {#each driveRows(got.drives) as d, i (i)}
-    <div class="drive">
-      <div class="top"><b class="mono">{d.mount}</b><span>{d.text}</span></div>
+  {#each driveRows(got.drives, got.min_free) as d, i (i)}
+    <div class="drive" class:low={d.low}>
+      <div class="top"><b class="mono">{d.mount}</b><span class:bad={d.low}>{d.text}</span></div>
       <div class="prog" role="img" aria-label="{d.pct} % used"><i style="width:{d.pct}%"></i></div>
       <ul>{#each d.folders as f, i (i)}<li><span class="note">{f.labels.join(", ")}</span><span class={f.unnamed ? "note" : "mono"}>{f.path}</span></li>{/each}</ul>
     </div>
@@ -99,6 +99,7 @@
   .drive { padding: 10px 0; border-top: 1px solid var(--line); }
   .top { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; }
   .drive .prog { width: 100%; }
+  .low .prog i { background: var(--bad); }
   .drive li { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 10px; align-items: baseline; padding: 2px 0; }
   .versions li { display: grid; grid-template-columns: 110px 80px minmax(0, 1fr); gap: 10px; padding: 4px 0; border-top: 1px solid var(--line); }
   .warn { color: var(--warn); }

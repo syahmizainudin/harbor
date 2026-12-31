@@ -48,7 +48,10 @@ export function downloadRow(j, convert, mayConvert = true) {
     acts: jobActs("/api/download/", j), more: [], links: [],
   };
   if (j.state === "running") { row.word = "Downloading"; row.pct = percent(j.done, j.total); }
-  if (j.state === "queued" && !row.text && j.lane) row.text = `lane “${j.lane}”`;
+  if (j.state === "queued" && j.waiting) {
+    row.word = "Waiting for space";
+    row.text = [j.total > j.done && `needs ${fmt(j.total - j.done)}`, j.waiting === "space-also" && "another drive is short"].filter(Boolean).join(", ");
+  } else if (j.state === "queued" && !row.text && j.lane) row.text = `lane “${j.lane}”`;
   if (j.state === "done" && /^(not |after-download step failed)/.test(row.text)) { row.word = "Saved"; row.tone = "warn"; }
 
   // A link without a file type (Real-Debrid's are codes) may still turn out to be an archive.
@@ -154,20 +157,33 @@ function arrange(rows) {
 }
 
 // What is going on in both queues, for the activity strip and Home: everything that needs you, runs or waits,
-// each with its tab. A conversion that follows a listed download is that download's row, so it counts once.
-// may: which of the two tabs this user has.
+// each with its tab, and the drives downloads wait for. A conversion that follows a listed download is that download's row, so it counts once.
+// may: which of the two tabs this user has, and Admin.
 export function activity(st, may) {
   const linked = new Set(may.download ? (st?.downloads ?? []).map(j => j.linked_id).filter(Boolean) : []);
   const rows = [
+    ...lowSpaceRows(st, may.admin),
     ...(may.download ? downloadRows(st, !!may.convert) : []).map(r => ({ ...r, tab: "download" })),
     ...(may.convert ? convertRows({ jobs: (st?.jobs ?? []).filter(j => !linked.has(j.id)) }) : []).map(r => ({ ...r, tab: "convert" })),
   ];
   return arrange(rows).filter(r => r.group !== "finished");
 }
-// The queues that are paused while something waits in them.
+// The drives with too little room for the downloads that wait. The server names them only to people who can
+// change the settings, so nobody else gets a row. Its name opens Admin's Status, where there is an Admin.
+export function lowSpaceRows(st, mayAdmin) {
+  const low = st?.download_low_space;
+  return (low?.drives ?? []).map((d, i) => ({
+    key: `s${d.mount ?? i}`, name: d.mount ?? "A drive", flag: "you", word: "Short of space", group: "need", tone: "warn", at: 0,
+    text: d.free < low.limit ? `${d.free ? fmt(d.free) : "0 B"} free, and ${fmt(low.limit)} is kept free, so downloads wait`
+      : `${fmt(d.free)} free: not enough for a waiting download with ${fmt(low.limit)} kept free`,
+    tab: "download", section: mayAdmin ? "status" : "", size: "", stages: [], now: 0, acts: [], more: [], links: [], facts: [],
+  }));
+}
+// The queues that are paused while something waits in them, and whether downloads wait for space.
 export const pausedQueues = (st, rows) =>
   [["download", st?.downloads_paused, "downloads paused"], ["convert", st?.paused, "conversions paused"]]
-    .filter(([tab, paused]) => paused && rows.some(r => r.tab === tab && r.group === "waiting")).map(([, , words]) => words);
+    .filter(([tab, paused]) => paused && rows.some(r => r.tab === tab && r.group === "waiting")).map(([, , words]) => words)
+    .concat(rows.some(r => r.word === "Waiting for space") ? "short of space" : []);
 
 // The strip's one line: {flag, name, pct, rest, need}. Null when there is nothing to say.
 export function stripLine(rows, paused = []) {

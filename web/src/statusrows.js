@@ -18,8 +18,9 @@ export function checkRows(checks) {
 }
 
 // One row per drive: how full it is and the folders on it, each folder once with everything it is for. The
-// folders of a library someone doesn't manage come without a path: one row says how many.
-export function driveRows(drives) {
+// folders of a library someone doesn't manage come without a path: one row says how many. keep: the space
+// downloads leave free (0: off); a drive with less is low.
+export function driveRows(drives, keep = 0) {
   return drives.map(d => {
     const folders = [];
     for (const { label, path } of d.folders) {
@@ -35,7 +36,8 @@ export function driveRows(drives) {
     }
     const pct = d.total ? Math.min(100, Math.round((100 * (d.total - d.free)) / d.total)) : 0;
     for (const f of folders) if (f.unnamed) f.path = `${f.unnamed} folder${s(f.unnamed)}`;
-    return { mount: d.mount ?? "A drive", pct, text: `${size(d.free)} free of ${size(d.total)}`, folders };
+    const low = d.free < keep;
+    return { mount: d.mount ?? "A drive", pct, low, text: `${size(d.free)} free of ${size(d.total)}${low ? `, under the ${fmt(keep)} to keep free` : ""}`, folders };
   });
 }
 

@@ -2,6 +2,13 @@
 
 Each release has a `## <version>` section. The release pipeline publishes that section as the GitHub release notes, and refuses to release a version without one.
 
+## Unreleased
+
+Pins dl-queue 0.9.0 (was 0.8.0). Install the pinned packages before you restart: this harbor doesn't start with dl-queue 0.8.0.
+
+- **Space to keep free** (`HARBOR_MIN_FREE`, such as `5G`; also on the Settings tab; off by default): downloads wait while their drive has less than that, say "Waiting for space", and start by themselves when there is room. One whose size doesn't fit goes back to waiting before anything is written, and keeps what it already had. `HARBOR_MIN_FREE_ALSO` names other drives that need the room too: under WSL, the Windows drive the Linux disk is stored on. People with `settings.manage` see a short drive under Needs you on Home; one with less free than the limit is red in Admin → Status.
+- A download that fails because the disk is full says so in plain words.
+
 ## 0.17.0
 
 Pins dl-queue 0.8.0 (was 0.7.2). cbz-webp 0.5.3, cbz-shelf 0.8.0, rpgm-shelf 0.8.0 and video-shelf 0.9.0 stay. Install the pinned packages before you restart: harbor 0.17.0 doesn't start with dl-queue 0.7.2.

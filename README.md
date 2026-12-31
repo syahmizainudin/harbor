@@ -118,6 +118,8 @@ harbor ui --open        # http://127.0.0.1:8765/
 | | `HARBOR_LOCAL_PORT` | | With harbor's own HTTPS: a plain-HTTP port on 127.0.0.1 for the Chrome extension |
 | | `HARBOR_DOWNLOAD_RATE` | no limit | Speed limit for all downloads together, such as `5M` or `500K` |
 | | `HARBOR_DOWNLOAD_HOURS` | always | Start downloads only between these local times, such as `01:00-07:00` |
+| | `HARBOR_MIN_FREE` | 0 (off) | Space to keep free on a drive, such as `5G`: downloads wait while there is less |
+| | `HARBOR_MIN_FREE_ALSO` | | Folders on other drives that must have that space too, separated by `;` (under WSL: `/mnt/c`) |
 | | `HARBOR_WATCH_DIRS` | | Folders whose new archives are converted on their own, separated by `;` |
 | | `HARBOR_WATCH_DELETE_ORIGINAL` | `false` | Delete watched originals after converting. Doesn't follow `HARBOR_DELETE_ORIGINAL` |
 | | `HARBOR_WATCH_POLL` | 30 | Seconds between checks of the watch folders |
@@ -413,6 +415,11 @@ The tabs are in a sidebar on the left; **« Collapse** shrinks it to icons, and 
 `{1..20}` in a URL stands for 20 URLs, one per number, and `{01..20}` keeps the zero padding. One range per URL, at most 500 URLs per add. This works from the Chrome extension too.
 
 With `HARBOR_DOWNLOAD_RATE`, all downloads together stay under that speed. With `HARBOR_DOWNLOAD_HOURS`, new downloads start only in those hours, and the tab shows "waiting until …" outside them. A download that is already running finishes.
+
+**Space to keep free:** with `HARBOR_MIN_FREE=5G` (also on the Settings tab), downloads wait while the drive they go to has less than 5 GB free, and start by themselves when there is room again. The row says "Waiting for space". A file's size is known only once the site answers: one that doesn't fit goes back to waiting before anything is written, and smaller ones may go first. Running downloads finish. Someone with `settings.manage` also sees the short drive under **Needs you** on Home. Off by default. Conversions don't wait, unpacking a game into Games isn't checked, and harbor never deletes anything to make room.
+
+- **Under WSL**, the Linux disk is a file on a Windows drive and reports its own size, not what is left on that drive. If downloads go to the Linux disk, set `HARBOR_MIN_FREE_ALSO=/mnt/c` too. Deleting files inside Linux usually doesn't give the space back to Windows, so free some on the Windows drive itself.
+- A drive that can't be asked how much is free holds nothing back.
 
 **Download lanes** (with accounts): in the Admin page's **Download lanes** section, someone with `download.lanes` adds lanes such as *manga* or *night*, each with how many downloads run at once, an optional speed limit and optional hours. A lane's limit caps that lane, and the overall limit above still covers all downloads; a lane without hours follows `HARBOR_DOWNLOAD_HOURS`. The Downloads tab then has a **Lane** menu (presets remember it, so the Chrome extension uses it too), and the queue shows each lane's running and waiting downloads. Changes apply at once. A lane can be kept to some roles (**Who can use it**; Admin always can): others don't see it in the Lane menu and can't add to it. Someone with `download.lanes` can **Pause** one lane from its chip on the Downloads tab or its row on the Admin page; its queued downloads wait, running ones finish, and other lanes carry on. Removing a lane lets its queued downloads run in the default lane, which keeps `HARBOR_DOWNLOADS`, `HARBOR_DOWNLOAD_HOURS` and the overall limit. Without accounts there are no lanes.
 

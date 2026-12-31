@@ -24,6 +24,7 @@ from pathlib import Path
 from .config import (
     ConfigError,
     Settings,
+    also_list,
     check_reach,
     extra_entries,
     host_list,
@@ -31,6 +32,7 @@ from .config import (
     reaches_others,
     xdg_path,
 )
+from .space import given
 
 BACKUP_NAME = re.compile(r"^\d{8}-\d{6}$")
 PINNED = {
@@ -280,8 +282,18 @@ def _dependencies(pins: dict[str, str]) -> list[Check]:
 
 
 def _module_settings(settings: Settings) -> list[Check]:
-    """What Debrid and Video need besides being turned on."""
+    """What Download, Debrid and Video need besides being turned on."""
     out: list[Check] = []
+    if settings.download:
+        if settings.min_free:
+            size = f"{settings.min_free / 1024**3:.6g} GB"
+            out.append((OK, f"downloads wait while a drive has less than {size} free"))
+        elif settings.min_free_also:  # the command line doesn't read what the Settings tab saved
+            where = "HARBOR_MIN_FREE, or the Settings tab"
+            out.append((WARN, f"HARBOR_MIN_FREE_ALSO does nothing until a limit is set ({where})"))
+        for folder in also_list(settings):
+            if not os.path.isdir(given(folder)):
+                out.append((WARN, f"HARBOR_MIN_FREE_ALSO: {folder} isn't there: its drive isn't checked"))
     if settings.debrid:
         if settings.accounts and settings.download:
             out.append((OK, "Debrid is on: the links people add there are sent to Real-Debrid"))

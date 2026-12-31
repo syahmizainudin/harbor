@@ -25,6 +25,7 @@ from cbzwebp.web import current_user
 SEE_ALL = "jobs.see_all"
 QUEUE_WIDE = ("cancel-all", "clear", "pause")
 LANES = "download.lanes"
+SETTINGS = "settings.manage"
 DENIED = {"error": "you don't have permission for this"}
 SIGN_IN = {"error": "sign in first"}
 
@@ -222,6 +223,7 @@ class GuardedQueueAPI:
             st[self.list_key] = []
             if "download_lanes" in st:
                 st["download_lanes"] = []
+            st.pop("download_low_space", None)
             return st
         if user is not None and self.kind == "convert" and "defaults" in st:  # their own quality and effort
             prefs = user.get("prefs", {})
@@ -232,7 +234,21 @@ class GuardedQueueAPI:
         if user is not None and st.get("download_lanes") and LANES not in user.get("perms", ()):
             hidden = self._lanes_hidden(user)
             st["download_lanes"] = [x for x in st["download_lanes"] if x["name"] not in hidden]
+        if user is not None and st.get("download_low_space"):
+            st["download_low_space"] = self._low_space(st, user.get("perms", ()))
         return st
+
+    def _low_space(self, st: dict, perms) -> dict:
+        """What ``perms`` may know about drives short of space: how many of the downloads they see wait,
+        and the drives only with ``settings.manage``. Without ``jobs.see_all`` a drive downloads go to
+        isn't named: it doesn't say whose they are, and it may be a folder they don't know of."""
+        low = st["download_low_space"]
+        drives = low["drives"] if SETTINGS in perms else []
+        return {
+            "limit": low["limit"],
+            "held": sum(bool(j["waiting"]) for j in st["downloads"]),
+            "drives": [d | {"mount": None} if d["own"] and SEE_ALL not in perms else d for d in drives],
+        }
 
     def _lanes_hidden(self, user) -> set[str]:
         """The lanes ``user`` may not put downloads in (their role isn't on the lane's list). Lane
