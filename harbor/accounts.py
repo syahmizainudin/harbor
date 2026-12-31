@@ -480,6 +480,44 @@ class Accounts:
         )
         return self._public(rows[0]) if login and rows else None
 
+    def set_password(self, name: str, password: str, keep_session: str | None = None) -> None:
+        """Change a password and end the user's other sessions (all of them unless ``keep_session``)."""
+        user = self.get(name)
+        pass_hash = hash_password(check_new_password(password))  # slow on purpose: not under the lock
+        with self._lock:
+            self._db.execute("UPDATE users SET pass_hash = ? WHERE id = ?", (pass_hash, user["id"]))
+            keep = _sha(keep_session) if keep_session else ""
+            self._db.execute("DELETE FROM sessions WHERE user_id = ? AND id_hash != ?", (user["id"], keep))
+
+    def set_disabled(self, name: str, disabled: bool) -> None:
+        with self._lock:
+            user = self.get(name)
+            if disabled and self._would_leave_no_admin(user):
+                raise ValueError("this is the only admin who can sign in; add or enable another admin first")
+            self._db.execute("UPDATE users SET disabled = ? WHERE id = ?", (int(disabled), user["id"]))
+            if disabled:
+                self._db.execute("DELETE FROM sessions WHERE user_id = ?", (user["id"],))
+                self._db.execute("DELETE FROM tokens WHERE user_id = ?", (user["id"],))
+
+    def remove(self, name: str) -> None:
+        with self._lock:
+            user = self.get(name)
+            if self._would_leave_no_admin(user):
+                raise ValueError("this is the only admin who can sign in; add or enable another admin first")
+            self._x("DELETE FROM users WHERE id = ?", (user["id"],))
+
+    def _active_admins(self) -> int:
+        return self._q("SELECT count(*) FROM users WHERE role_id = ? AND disabled = 0", (ADMIN_ROLE,))[0][0]
+
+    def _would_leave_no_admin(self, user: dict) -> bool:
+        """Whether taking admin away from ``user`` (a role change, disabling, removal) would leave no
+        admin who can sign in. Call it under ``_lock``, with ``user`` read under the same lock."""
+        return user["admin"] and not user["disabled"] and self._active_admins() <= 1
+
+    def first_admin(self) -> dict | None:
+        rows = self._q(f"{self.USER_SQL} WHERE u.role_id = ? ORDER BY u.id LIMIT 1", (ADMIN_ROLE,))
+        return self._public(rows[0]) if rows else None
+
     # ------------------------------------------------------------ preferences
     def prefs(self, user_id: int) -> dict:
         rows = self._q("SELECT prefs_json FROM prefs WHERE user_id = ?", (int(user_id),))
@@ -623,7 +661,89 @@ class Accounts:
             finally:
                 self._rules = None
 
+    def _role_ids(self, roles) -> list | None:
+        """None (every role), or a checked, sorted list of role ids without Admin."""
+        if roles is None:
+            return None
+        if not isinstance(roles, list) or any(isinstance(x, bool) or not isinstance(x, int) for x in roles):
+            raise ValueError("roles must be null (everyone) or a list of role ids")
+        known = {r["id"] for r in self.roles()}
+        if set(roles) - known:
+            raise KeyError(f"no role {sorted(set(roles) - known)[0]}")
+        return sorted(set(roles) - {ADMIN_ROLE})
+
     # ------------------------------------------------------------ library access
+    def library_rules(self) -> dict[int, dict]:
+        """Library id -> ``{"roles": None or [role ids], "guests": bool}``, for libraries that
+        aren't open to everyone. Kept in memory: it's read on every library request."""
+        with self._lock:
+            if self._rules is None:
+                self._rules = {
+                    r["library_id"]: {
+                        "roles": None if r["roles_json"] is None else json.loads(r["roles_json"]),
+                        "guests": bool(r["guests"]),
+                    }
+                    for r in self._db.execute("SELECT * FROM library_access").fetchall()
+                }
+            return self._rules
+
+    def set_library_access(self, library_id: int, roles: list | None, guests: bool) -> dict:
+        """Who may see a library: ``roles`` None for every role with library.read, or a list of
+        role ids (Admin always sees it); ``guests`` whether signed-out visitors may."""
+        if not isinstance(guests, bool):
+            raise ValueError("guests must be true or false")
+        roles = self._role_ids(roles)
+        with self._lock:
+            if roles is None and guests:
+                self._db.execute("DELETE FROM library_access WHERE library_id = ?", (int(library_id),))
+            else:
+                self._db.execute(
+                    """INSERT INTO library_access(library_id, roles_json, guests) VALUES (?, ?, ?)
+                       ON CONFLICT(library_id) DO UPDATE
+                       SET roles_json = excluded.roles_json, guests = excluded.guests""",
+                    (int(library_id), None if roles is None else json.dumps(roles), int(guests)),
+                )
+            self._rules = None
+        return {"id": int(library_id), "roles": roles, "guests": guests}
+
+    def forget_libraries(self, keep: set[int]) -> None:
+        """Drop the rules of libraries that no longer exist."""
+        with self._lock:
+            gone = [lid for lid in self.library_rules() if lid not in keep]
+            for lid in gone:
+                self._db.execute("DELETE FROM library_access WHERE library_id = ?", (lid,))
+            if gone:
+                self._rules = None
+
+    # ------------------------------------------------------------ video folders hidden from guests
+    def video_guest_hidden(self) -> frozenset[int]:
+        """The video folder ids guests may not see. Kept in memory: read on every guest request."""
+        with self._lock:
+            if self._video_hidden is None:
+                rows = self._db.execute("SELECT root_id FROM video_hidden").fetchall()
+                self._video_hidden = frozenset(r["root_id"] for r in rows)
+            return self._video_hidden
+
+    def set_video_guests(self, root_id: int, guests: bool) -> None:
+        """Whether signed-out visitors may see a video folder."""
+        if not isinstance(guests, bool):
+            raise ValueError("guests must be true or false")
+        with self._lock:
+            if guests:
+                self._db.execute("DELETE FROM video_hidden WHERE root_id = ?", (int(root_id),))
+            else:
+                self._db.execute("INSERT OR IGNORE INTO video_hidden(root_id) VALUES (?)", (int(root_id),))
+            self._video_hidden = None
+
+    def forget_video_roots(self, keep: set[int]) -> None:
+        """Drop the guest rules of video folders that no longer exist."""
+        with self._lock:
+            gone = self.video_guest_hidden() - keep
+            for rid in gone:
+                self._db.execute("DELETE FROM video_hidden WHERE root_id = ?", (rid,))
+            if gone:
+                self._video_hidden = None
+
     # ------------------------------------------------------------ download lanes
     def lanes(self) -> list[dict]:
         """Download lanes in order: name, workers, rate (bytes a second), hours ('' for none) and
@@ -645,17 +765,6 @@ class Accounts:
         if lane["roles"] is None or (user and user.get("admin")):
             return True
         return bool(user) and user.get("role_id") in lane["roles"]
-
-    def _role_ids(self, roles) -> list | None:
-        """None (every role), or a checked, sorted list of role ids without Admin."""
-        if roles is None:
-            return None
-        if not isinstance(roles, list) or any(isinstance(x, bool) or not isinstance(x, int) for x in roles):
-            raise ValueError("roles must be null (everyone) or a list of role ids")
-        known = {r["id"] for r in self.roles()}
-        if set(roles) - known:
-            raise KeyError(f"no role {sorted(set(roles) - known)[0]}")
-        return sorted(set(roles) - {ADMIN_ROLE})
 
     def set_lane(self, name: str, workers, rate: str, hours: str, roles: list | None = None) -> dict:
         """Add a lane, or change the one with this name (any case). ``rate`` like "5M" ("" or "0":
@@ -712,114 +821,6 @@ class Accounts:
                     "ON CONFLICT(name) DO UPDATE SET value = excluded.value",
                     (name, value),
                 )
-
-    def library_rules(self) -> dict[int, dict]:
-        """Library id -> ``{"roles": None or [role ids], "guests": bool}``, for libraries that
-        aren't open to everyone. Kept in memory: it's read on every library request."""
-        with self._lock:
-            if self._rules is None:
-                self._rules = {
-                    r["library_id"]: {
-                        "roles": None if r["roles_json"] is None else json.loads(r["roles_json"]),
-                        "guests": bool(r["guests"]),
-                    }
-                    for r in self._db.execute("SELECT * FROM library_access").fetchall()
-                }
-            return self._rules
-
-    def set_library_access(self, library_id: int, roles: list | None, guests: bool) -> dict:
-        """Who may see a library: ``roles`` None for every role with library.read, or a list of
-        role ids (Admin always sees it); ``guests`` whether signed-out visitors may."""
-        if not isinstance(guests, bool):
-            raise ValueError("guests must be true or false")
-        roles = self._role_ids(roles)
-        with self._lock:
-            if roles is None and guests:
-                self._db.execute("DELETE FROM library_access WHERE library_id = ?", (int(library_id),))
-            else:
-                self._db.execute(
-                    """INSERT INTO library_access(library_id, roles_json, guests) VALUES (?, ?, ?)
-                       ON CONFLICT(library_id) DO UPDATE
-                       SET roles_json = excluded.roles_json, guests = excluded.guests""",
-                    (int(library_id), None if roles is None else json.dumps(roles), int(guests)),
-                )
-            self._rules = None
-        return {"id": int(library_id), "roles": roles, "guests": guests}
-
-    def video_guest_hidden(self) -> frozenset[int]:
-        """The video folder ids guests may not see. Kept in memory: read on every guest request."""
-        with self._lock:
-            if self._video_hidden is None:
-                rows = self._db.execute("SELECT root_id FROM video_hidden").fetchall()
-                self._video_hidden = frozenset(r["root_id"] for r in rows)
-            return self._video_hidden
-
-    def set_video_guests(self, root_id: int, guests: bool) -> None:
-        """Whether signed-out visitors may see a video folder."""
-        if not isinstance(guests, bool):
-            raise ValueError("guests must be true or false")
-        with self._lock:
-            if guests:
-                self._db.execute("DELETE FROM video_hidden WHERE root_id = ?", (int(root_id),))
-            else:
-                self._db.execute("INSERT OR IGNORE INTO video_hidden(root_id) VALUES (?)", (int(root_id),))
-            self._video_hidden = None
-
-    def forget_video_roots(self, keep: set[int]) -> None:
-        """Drop the guest rules of video folders that no longer exist."""
-        with self._lock:
-            gone = self.video_guest_hidden() - keep
-            for rid in gone:
-                self._db.execute("DELETE FROM video_hidden WHERE root_id = ?", (rid,))
-            if gone:
-                self._video_hidden = None
-
-    def forget_libraries(self, keep: set[int]) -> None:
-        """Drop the rules of libraries that no longer exist."""
-        with self._lock:
-            gone = [lid for lid in self.library_rules() if lid not in keep]
-            for lid in gone:
-                self._db.execute("DELETE FROM library_access WHERE library_id = ?", (lid,))
-            if gone:
-                self._rules = None
-
-    def set_password(self, name: str, password: str, keep_session: str | None = None) -> None:
-        """Change a password and end the user's other sessions (all of them unless ``keep_session``)."""
-        user = self.get(name)
-        pass_hash = hash_password(check_new_password(password))  # slow on purpose: not under the lock
-        with self._lock:
-            self._db.execute("UPDATE users SET pass_hash = ? WHERE id = ?", (pass_hash, user["id"]))
-            keep = _sha(keep_session) if keep_session else ""
-            self._db.execute("DELETE FROM sessions WHERE user_id = ? AND id_hash != ?", (user["id"], keep))
-
-    def set_disabled(self, name: str, disabled: bool) -> None:
-        with self._lock:
-            user = self.get(name)
-            if disabled and self._would_leave_no_admin(user):
-                raise ValueError("this is the only admin who can sign in; add or enable another admin first")
-            self._db.execute("UPDATE users SET disabled = ? WHERE id = ?", (int(disabled), user["id"]))
-            if disabled:
-                self._db.execute("DELETE FROM sessions WHERE user_id = ?", (user["id"],))
-                self._db.execute("DELETE FROM tokens WHERE user_id = ?", (user["id"],))
-
-    def remove(self, name: str) -> None:
-        with self._lock:
-            user = self.get(name)
-            if self._would_leave_no_admin(user):
-                raise ValueError("this is the only admin who can sign in; add or enable another admin first")
-            self._x("DELETE FROM users WHERE id = ?", (user["id"],))
-
-    def _active_admins(self) -> int:
-        return self._q("SELECT count(*) FROM users WHERE role_id = ? AND disabled = 0", (ADMIN_ROLE,))[0][0]
-
-    def _would_leave_no_admin(self, user: dict) -> bool:
-        """Whether taking admin away from ``user`` (a role change, disabling, removal) would leave no
-        admin who can sign in. Call it under ``_lock``, with ``user`` read under the same lock."""
-        return user["admin"] and not user["disabled"] and self._active_admins() <= 1
-
-    def first_admin(self) -> dict | None:
-        rows = self._q(f"{self.USER_SQL} WHERE u.role_id = ? ORDER BY u.id LIMIT 1", (ADMIN_ROLE,))
-        return self._public(rows[0]) if rows else None
 
     # ------------------------------------------------------------ signing in
     def _check_lock(self, key: str, now: float) -> None:
