@@ -393,6 +393,12 @@ def watch_list(s: Settings) -> list[str]:
 LOOPBACK_HOSTS = ("127.0.0.1", "::1", "localhost")
 
 
+def reaches_others(s: Settings) -> bool:
+    """Whether other devices can reach harbor: it listens beyond this computer, or a proxy on this
+    computer passes their requests on."""
+    return s.host not in LOOPBACK_HOSTS or s.trust_proxy
+
+
 def check_reach(s: Settings) -> list[str]:
     """Why these settings may not start harbor (empty when they may). Anything that lets another
     device reach harbor needs HTTPS (its own or a proxy's), the Secure cookie, accounts, and the

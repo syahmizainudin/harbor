@@ -129,6 +129,19 @@ class ReachRuleTests(unittest.TestCase):
     def test_default_is_local_and_fine(self):
         self.assertEqual(check_reach(Settings()), [])
 
+    def test_start_up_says_reachable_only_beyond_this_computer(self):
+        for host in ("127.0.0.1", "localhost", "::1"):
+            with self.subTest(host=host):
+                self.assertIsNone(cli._reach_note(Settings(host=host)))
+        lan = Settings(host="0.0.0.0", allowed_hosts="harbor.lan")
+        self.assertEqual(
+            cli._reach_note(lan), "reachable from other devices as harbor.lan (listening on 0.0.0.0)"
+        )
+        proxied = Settings(host="::1", trust_proxy=True, allowed_hosts="harbor.example")
+        self.assertEqual(
+            cli._reach_note(proxied), "reachable from other devices as harbor.example (listening on ::1)"
+        )
+
     def test_lan_needs_https_cookie_accounts_and_names(self):
         text = " | ".join(check_reach(Settings(host="0.0.0.0", accounts=False)))
         for words in (

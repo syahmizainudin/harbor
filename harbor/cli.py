@@ -16,7 +16,15 @@ from pathlib import Path
 from . import __version__
 from .accounts import Accounts, default_accounts_db, register_modules
 from .app import missing_dependencies, serve_modules
-from .config import ConfigError, check_reach, host_list, load_settings, path_setting, watch_list
+from .config import (
+    ConfigError,
+    check_reach,
+    host_list,
+    load_settings,
+    path_setting,
+    reaches_others,
+    watch_list,
+)
 from .events import Events
 from .history import History, default_history_db
 from .module import (
@@ -259,6 +267,14 @@ def _apply_saved_settings(settings, accounts: Accounts) -> None:
         print(f"harbor: settings from the Admin page: {', '.join(used)}", flush=True)
 
 
+def _reach_note(settings) -> str | None:
+    """The start-up line naming how other devices reach harbor; None when only this computer can."""
+    if not reaches_others(settings):
+        return None
+    names = ", ".join(host_list(settings))
+    return f"reachable from other devices as {names} (listening on {settings.host})"
+
+
 def _audit_unpacked(accounts: Accounts, owners: JobOwners):
     """``games.unpacked``: a download unpacked into Games is audited like an unpack from the Games
     page, with the download's owner as the actor."""
@@ -370,9 +386,8 @@ def cmd_ui(args) -> int:
     for note in notes:
         print(f"harbor: {note}", flush=True)
     url = f"http{'s' if settings.tls_cert else ''}://127.0.0.1:{settings.port}/"
-    if settings.host not in ("127.0.0.1", "localhost") or settings.trust_proxy:
-        names = ", ".join(host_list(settings))
-        print(f"harbor: reachable from other devices as {names} (listening on {settings.host})", flush=True)
+    if reach := _reach_note(settings):
+        print(f"harbor: {reach}", flush=True)
     local = getattr(server, "local_server", None)
     if local is not None:
         threading.Thread(target=local.serve_forever, name="local-http", daemon=True).start()
