@@ -25,7 +25,7 @@ from dlqueue.web import DownloadAPI
 
 from . import __version__, page
 from .events import Events
-from .config import Settings, xdg_path
+from .config import Settings, host_list, watch_list, xdg_path
 
 UI_HTML = page.build()
 LOGIN_HTML = (Path(__file__).parent / "login.html").read_bytes()
@@ -343,8 +343,6 @@ class HarborAPI:
         user = current_user()
         if self.guests and user is None:  # no folders, key names or notes for guests
             return {"harbor": {"version": __version__}}
-        from .config import watch_list
-
         defaults = {
             **self.settings.page_defaults(),
             "convert_downloads": True,
@@ -566,58 +564,18 @@ def serve_harbor(
 def serve_modules(port: int, core, opened: list) -> ThreadingHTTPServer:
     """Serve the opened modules' APIs and pages with the core's: page defaults at /api/harbor/,
     history, and with accounts the sign-in, account and admin APIs."""
-    from .accounts import AccountAPI, HarborSignIn
-    from .admin import AdminAPI
-    from .config import host_list
+    from .history import HistoryAPI
 
-    settings, accounts = core.settings, core.accounts
-    apis: dict = {}
-    pages: dict = {}
-    from .module import GuestHiddenAPI, builtin, check_served
-
-    ours = builtin()
-    tabs = []
-    for m, state in opened:
-        m_apis = m.apis(core, state) if m.apis else {}
-        m_pages = m.pages() if m.pages else {}
-        if m not in ours:  # a third-party module serves only under its own name, and nothing to guests
-            check_served(m, m_apis, m_pages)
-            if core.guests:
-                m_apis = {prefix: GuestHiddenAPI(api) for prefix, api in m_apis.items()}
-            if m.tab:
-                tabs.append({"name": m.name, "label": m.label, "page": m.tab, "perm": m.tab_perm})
-        apis.update(m_apis)
-        pages.update(m_pages)
+    settings = core.settings
+    apis, pages, tabs = _served_by_modules(core, opened)
     apis["/api/harbor/"] = HarborAPI(settings, core.notes, core.guests, [m.name for m, _ in opened], tabs)
     if core.history is not None:
-        from .history import HistoryAPI
-
         apis["/api/history/"] = HistoryAPI(core.history, core.guests)
     auth = None
-    if accounts is not None:
-        from .livesettings import LiveSettings
-
-        appliers = {
-            name: (lambda n, v, m=m, st=st: m.apply(core, st, n, v))
-            for m, st in opened
-            if m.apply
-            for name in m.editable
-        }
-        live = LiveSettings(settings, accounts, core.history, [m for m, _ in opened], appliers)
-        parts = [m.admin(core, st) for m, st in opened if m.admin]
-        apis["/api/account/"] = AccountAPI(accounts, core.site_keys)
-        from .accounts import permissions
-
-        apis["/api/admin/"] = AdminAPI(
-            accounts, live, parts, permissions(core.modules), tailscale=settings.tailscale_signin
-        )
+    if core.accounts is not None:
+        apis.update(_account_apis(core, opened))
         pages["/login"] = LOGIN_HTML
-        providers = []
-        if settings.tailscale_signin:
-            from .tailscale import TailscaleSignIn
-
-            providers.append(TailscaleSignIn(accounts))
-        auth = HarborSignIn(accounts, {p for m, _ in opened for p in m.dir_perms}, providers)
+        auth = _sign_in(core, opened)
     server = serve(
         port,
         UI_HTML,
@@ -643,6 +601,65 @@ def serve_modules(port: int, core, opened: list) -> ThreadingHTTPServer:
             server.server_close()
             raise
     return server
+
+
+def _served_by_modules(core, opened: list) -> tuple[dict, dict, list]:
+    """The opened modules' APIs (by prefix) and pages (by path), and the third-party modules' tabs.
+    A third-party module serves only under its own name, and nothing to guests."""
+    from .module import GuestHiddenAPI, builtin, check_served
+
+    apis: dict = {}
+    pages: dict = {}
+    tabs = []
+    ours = builtin()
+    for m, state in opened:
+        m_apis = m.apis(core, state) if m.apis else {}
+        m_pages = m.pages() if m.pages else {}
+        if m not in ours:
+            check_served(m, m_apis, m_pages)
+            if core.guests:
+                m_apis = {prefix: GuestHiddenAPI(api) for prefix, api in m_apis.items()}
+            if m.tab:
+                tabs.append({"name": m.name, "label": m.label, "page": m.tab, "perm": m.tab_perm})
+        apis.update(m_apis)
+        pages.update(m_pages)
+    return apis, pages, tabs
+
+
+def _account_apis(core, opened: list) -> dict:
+    """With accounts: your own account at /api/account/, and the Admin page's API at /api/admin/
+    with the modules' parts and the settings they let it change."""
+    from .accounts import AccountAPI, permissions
+    from .admin import AdminAPI
+    from .livesettings import LiveSettings
+
+    settings, accounts = core.settings, core.accounts
+    appliers = {
+        name: (lambda n, v, m=m, st=st: m.apply(core, st, n, v))
+        for m, st in opened
+        if m.apply
+        for name in m.editable
+    }
+    live = LiveSettings(settings, accounts, core.history, [m for m, _ in opened], appliers)
+    parts = [m.admin(core, st) for m, st in opened if m.admin]
+    return {
+        "/api/account/": AccountAPI(accounts, core.site_keys),
+        "/api/admin/": AdminAPI(
+            accounts, live, parts, permissions(core.modules), tailscale=settings.tailscale_signin
+        ),
+    }
+
+
+def _sign_in(core, opened: list):
+    """The server's ``auth``: harbor's own sign-in, then Tailscale's when it is on."""
+    from .accounts import HarborSignIn
+
+    providers = []
+    if core.settings.tailscale_signin:
+        from .tailscale import TailscaleSignIn
+
+        providers.append(TailscaleSignIn(core.accounts))
+    return HarborSignIn(core.accounts, {p for m, _ in opened for p in m.dir_perms}, providers)
 
 
 def tls_context(settings: Settings):
