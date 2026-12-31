@@ -194,7 +194,8 @@ class GuestSetTests(unittest.TestCase):
         from harbor.perms import GUEST_PERMS, guest_may
 
         self.assertEqual(GUEST_PERMS, frozenset({"library.read", "video.watch"}))
-        for path in ("/", "/library", "/video", "/api/state", "/api/library/books"):
+        install = ("/api/harbor/manifest", "/api/harbor/icon")  # asked for without cookies
+        for path in ("/", "/library", "/video", "/api/state", "/api/library/books", *install):
             self.assertTrue(guest_may("GET", path), path)
         for action in (
             *("series", "show", "episode", "stream", "converted", "thumb", "poster", "subs"),
@@ -209,6 +210,8 @@ class GuestSetTests(unittest.TestCase):
             ("POST", "/api/video/favourite"),
             ("POST", "/api/video/watched"),
             ("POST", "/api/video/add-root"),
+            ("GET", "/api/harbor/other"),
+            ("POST", "/api/harbor/manifest"),
             ("GET", "/api/games/state"),
             ("GET", "/games"),
             ("GET", "/api/history/list"),
@@ -326,6 +329,22 @@ class SignInHttpTests(SignInBase):
         self.assertNotIn("admin_users", st)
         # Signed in, the job is there.
         self.assertEqual(len(self.req("GET", "/api/state", cookie=sid)[2]["jobs"]), 1)
+
+    def test_the_app_can_be_installed_signed_out(self):
+        # A browser asks for the manifest and its icons without cookies.
+        status, headers, raw = self.req("GET", "/api/harbor/manifest")
+        got = json.loads(raw)
+        self.assertEqual((status, headers["Content-Type"]), (200, "application/manifest+json"))
+        self.assertEqual((got["start_url"], got["display"]), ("/", "standalone"))
+        for icon in got["icons"]:
+            conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
+            conn.request("GET", icon["src"])
+            resp = conn.getresponse()
+            self.assertEqual((resp.status, resp.getheader("Content-Type")), (200, "image/png"))
+            self.assertTrue(resp.read().startswith(b"\x89PNG"))
+            conn.close()
+        for bad in ("icon", "icon?name=../../login", "icon?name=1", "other"):
+            self.assertIn(self.req("GET", f"/api/harbor/{bad}")[0], (401, 404), bad)
 
     def test_signed_out_reading_is_not_saved(self):
         bid = self.req("GET", "/api/library/search")[2]["items"][0]["id"]

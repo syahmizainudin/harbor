@@ -14,6 +14,7 @@ import PhoneBar from "./PhoneBar.svelte";
 import Picker from "./Picker.svelte";
 import { refresh, startPolling } from "./poll.js";
 import { loadStored } from "./prefs.js";
+import Search from "./Search.svelte";
 import SideAccount from "./SideAccount.svelte";
 import SignIn from "./SignIn.svelte";
 import { startTabs } from "./tabs.js";
@@ -25,7 +26,7 @@ mount(Home, { target: $("homeApp") });
 mount(Convert, { target: $("convertApp") });
 mount(Download, { target: $("downloadApp") });
 mount(Admin, { target: $("adminApp") });
-for (const dialog of [Account, SignIn, Picker]) mount(dialog, { target: $("dialogsApp") });
+for (const dialog of [Account, SignIn, Picker, Search]) mount(dialog, { target: $("dialogsApp") });
 flushSync(); // bind:this and the dialogs' open() are set before anything below uses them
 
 loadStored();

@@ -41,8 +41,8 @@ The six pages (harbor's, built from `harbor/ui/`, and the pages of cbz-webp, dl-
 
 ### Layout
 
-- **Sidebar** (`nav.side`, 200px, collapses to 58px icons): the logo, **Add links** (for those with `download`), one `.tab` per section with an icon and an optional `.badge` count, and the account or **Sign in** button at the bottom. The tabs are in groups with a gap between them: what you read, watch and play; the queues; then third-party tabs and Admin (`web/src/nav.js`). A group with no tab leaves no gap.
-- **Phone** (720px and narrower): a bar at the bottom (`PhoneBar.svelte`) takes the sidebar's place, with the first four tabs you may use and **More** for the rest and your account. Signed out, the last place is **Sign in**. More's badge counts the jobs in the tabs behind it. The bar's buttons are not `.tab`s; they open the same tabs.
+- **Sidebar** (`nav.side`, 200px, collapses to 58px icons): the logo, **Add links** (for those with `download`), **Search**, one `.tab` per section with an icon and an optional `.badge` count, and the account or **Sign in** button at the bottom. The tabs are in groups with a gap between them: what you read, watch and play; the queues; then third-party tabs and Admin (`web/src/nav.js`). A group with no tab leaves no gap.
+- **Phone** (720px and narrower): a bar at the bottom (`PhoneBar.svelte`) takes the sidebar's place, with the first four tabs you may use and **More** for the rest, Search and your account. Home has a Search button too, because signed out there may be no More. Signed out, the last place is **Sign in**. More's badge counts the jobs in the tabs behind it. The bar's buttons are not `.tab`s; they open the same tabs.
 - **Activity strip** (`Activity.svelte`): one 44px line under the open tab, above the phone's bar, with what is running, what waits and how many need you. It opens a list at the right (the whole width on a phone). Not there for guests, while a book is open, or when nothing is going on, so a page must not count on its height.
 - **The open tab** fills the rest. Its content sits in `.pane-inner` (at most 1100px wide, centred), as a stack of `.panel`s.
 - **Every tab of harbor's own starts with `PageHead`:** its name, one line about it, and any buttons on the right.
@@ -89,6 +89,7 @@ The six pages (harbor's, built from `harbor/ui/`, and the pages of cbz-webp, dl-
 - **Saved with the account:** defaults and presets, through `POST /api/account/prefs`; see `AGENTS.md`, "Per-user defaults".
 - **Polling:** one `refresh()` at a time, every second on Convert and Downloads, and on Home while a job runs, every 5 seconds elsewhere or in a hidden tab, and at once after an action.
 - **Signed out:** on harbor's page a 401 opens the sign-in dialog without leaving the page. The Library frame (cbz-shelf) sends the window to `/login`, which comes back to the dialog.
+- **Keys:** Ctrl+K or `/` opens Search, `g` and a letter jumps to a tab (`JUMP` in `searchrows.js`). None of them acts while someone types or a dialog is open, except Ctrl+K, which works while typing.
 - **Phone width:** panels and forms wrap. A wide table goes in a wrapper with `overflow-x: auto` (as the roles matrix does), so it scrolls inside its panel, never the page.
 
 ### Words

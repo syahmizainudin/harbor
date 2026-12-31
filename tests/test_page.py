@@ -10,6 +10,7 @@ import cbzwebp
 import dlqueue
 import rpgmshelf
 import videoshelf
+from PIL import Image
 
 from harbor import page
 
@@ -164,6 +165,45 @@ class BuiltPageTests(unittest.TestCase):
     def test_the_built_part_is_packaged(self):
         toml = (page.UI.parent.parent / "pyproject.toml").read_text()
         self.assertIn(f'"ui/{page.APP}"', toml)
+        self.assertIn('"ui/*.png"', toml)
+
+
+class InstallTests(unittest.TestCase):
+    """What a browser needs to install harbor as an app (docs/plan-app-search.md)."""
+
+    def test_the_icons_are_there_in_their_sizes(self):
+        for icon in page.manifest("1.2.3")["icons"]:
+            name = re.fullmatch(r"/api/harbor/icon\?name=(\w+)&v=1\.2\.3", icon["src"])[1]
+            with self.subTest(name), Image.open(page.UI / f"icon-{name}.png") as im:
+                self.assertEqual((im.format, f"{im.width}x{im.height}"), ("PNG", icon["sizes"]))
+                corner = im.convert("RGBA").getpixel((0, 0))[3]
+                # Android cuts the shape out of a maskable icon itself, so that one fills its square.
+                self.assertEqual(corner, 255 if icon["purpose"] == "maskable" else 0)
+        self.assertEqual({p.stem for p in page.UI.glob("*.png")}, {f"icon-{n}" for n in page.ICONS})
+
+    def test_the_maskable_drawing_is_in_the_middle_circle(self):
+        with Image.open(page.UI / "icon-maskable.png") as im:
+            im, half = im.convert("RGB"), im.width / 2
+            for y in range(0, im.height, 4):
+                row = im.getpixel((0, y))  # the background: one colour across
+                for x in range(0, im.width, 4):
+                    if (x - half) ** 2 + (y - half) ** 2 > (0.4 * im.width) ** 2:
+                        far = max(abs(a - b) for a, b in zip(im.getpixel((x, y)), row, strict=True))
+                        self.assertLess(far, 12, (x, y))
+
+    def test_the_colours_are_the_hull(self):
+        light, dark = re.findall(r"--hull: (#[0-9a-f]{6});", colour_block(ORIGINAL))
+        built = page.build().decode()
+        for colour, theme in ((light, "light"), (dark, "dark")):
+            tag = f'<meta name="theme-color" content="{colour}" media="(prefers-color-scheme: {theme})">'
+            self.assertIn(tag, built)
+        got = page.manifest("1")
+        self.assertEqual({got["theme_color"], got["background_color"]}, {light})
+
+    def test_the_head_asks_only_harbor(self):
+        head = page.build().decode().split("<style>")[0]
+        links = re.findall(r'(?:href|src)="([^"]{0,30})', head)
+        self.assertEqual([x for x in links if not x.startswith("data:")], ["/api/harbor/manifest"])
 
 
 class ReadPartTests(unittest.TestCase):

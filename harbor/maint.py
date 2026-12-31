@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import http.client
 import json
+import os
 import re
 import shutil
 import socket
@@ -197,18 +198,26 @@ def _video_programs(settings: Settings) -> list[tuple[str, str]]:
 Check = tuple[str, str]  # (level, message)
 
 
-def doctor(settings: Settings) -> list[Check]:
-    """(level, message) for each check, in the order they are printed."""
+def doctor(
+    settings: Settings, loaded: tuple | None = None, pins: dict | None = None, folders: bool = True
+) -> list[Check]:
+    """(level, message) for each check, in the order they are printed. The running harbor's Status
+    section gives ``loaded``, its third-party modules, and ``pins``, the versions it started with:
+    then no module is loaded again, and its ports, which it holds itself, aren't checked. Without
+    ``folders`` the lines naming the library's folders are left out, for someone who may not see them."""
     out = _settings_file(settings)
-    extras, lines = _extra_modules(settings)
-    out += lines + _dependencies() + _module_settings(settings)
+    extras, lines = _extra_modules(settings) if loaded is None else (loaded, _extra_lines(loaded))
+    out += lines + _dependencies(_pins() if pins is None else pins) + _module_settings(settings)
     files = data_files(settings, extras)
     out += _databases(settings, files, extras)
     out += _site_key_secret(settings)
-    out += _library_folders(settings, files["library"])
+    if folders:
+        out += _library_folders(settings, files["library"])
     out += _admin_account(settings, files["accounts"])
     out += _saved_jobs(files["saved jobs"])
     out += _reach(settings)
+    if loaded is None:
+        out += _ports(settings)
     return out
 
 
@@ -226,7 +235,7 @@ def _settings_file(settings: Settings) -> list[Check]:
 
 def _extra_modules(settings: Settings) -> tuple[tuple, list[Check]]:
     """The allow-listed third-party modules that load, and a line for each (or why they don't)."""
-    from .module import ORIGINS, load_extra
+    from .module import load_extra
 
     if not extra_entries(settings):
         return (), []
@@ -234,20 +243,25 @@ def _extra_modules(settings: Settings) -> tuple[tuple, list[Check]]:
         extras = load_extra(settings)
     except ConfigError as e:
         return (), [(FAIL, str(e))]
-    return extras, [
+    return extras, _extra_lines(extras)
+
+
+def _extra_lines(extras: tuple) -> list[Check]:
+    from .module import ORIGINS
+
+    return [
         (WARN, f"third-party module {m.name} {m.version} from {ORIGINS[m.name]}: runs with full access")
         for m in extras
     ]
 
 
-def _dependencies() -> list[Check]:
+def _dependencies(pins: dict[str, str]) -> list[Check]:
     """Each tool is installed, at the version harbor pins, with the API harbor needs."""
     import importlib
 
     from .app import missing_dependencies
 
     out: list[Check] = []
-    pins = _pins()
     for name, module in PINNED.items():
         try:
             have = importlib.import_module(module).__version__
@@ -348,19 +362,32 @@ def _site_key_secret(settings: Settings) -> list[Check]:
     return [(OK, f"site key secret {secret}")]
 
 
+def library_roots(db: Path) -> list[str]:
+    """The folders in a library's database: the three libraries (books, videos, games) keep them alike."""
+    with _ro(db) as c:
+        roots = [r[0] for r in c.execute("SELECT path FROM roots ORDER BY path")]
+    c.close()
+    return roots
+
+
 def _library_folders(settings: Settings, library_db: Path) -> list[Check]:
     if not (settings.library and library_db.is_file()):
         return []
     try:
-        with _ro(library_db) as c:
-            roots = [r[0] for r in c.execute("SELECT path FROM roots ORDER BY path")]
-        c.close()
+        roots = library_roots(library_db)
     except sqlite3.Error as e:
         return [(WARN, f"couldn't read the library folders: {e}")]
-    return [
-        (OK, f"library folder {r}") if Path(r).is_dir() else (WARN, f"library folder {r} is missing")
-        for r in roots
-    ]
+    out: list[Check] = []
+    for r in roots:
+        try:
+            there = stat.S_ISDIR(os.stat(r).st_mode)
+        except (FileNotFoundError, NotADirectoryError):
+            there = False
+        except OSError as e:  # no permission, or a drive that doesn't answer
+            out.append((WARN, f"library folder {r} can't be read: {e.strerror or e}"))
+            continue
+        out.append((OK, f"library folder {r}") if there else (WARN, f"library folder {r} is missing"))
+    return out
 
 
 def _admin_account(settings: Settings, accounts_db: Path) -> list[Check]:
@@ -390,7 +417,7 @@ def _saved_jobs(state: Path) -> list[Check]:
 
 
 def _reach(settings: Settings) -> list[Check]:
-    """Whether these settings may start harbor, how it is reached, its certificate and its ports."""
+    """Whether these settings may start harbor, how it is reached, and its certificate."""
     out: list[Check] = [(FAIL, problem) for problem in check_reach(settings)]
     if reaches_others(settings):
         how = "a reverse proxy" if settings.trust_proxy else f"HTTPS on {settings.host}"
@@ -407,6 +434,11 @@ def _reach(settings: Settings) -> list[Check]:
         out.append(_cert_check(Path(settings.tls_cert).expanduser()))
     if settings.tls_cert and not settings.local_port:
         out.append((WARN, "the Chrome extension can't reach harbor over HTTPS: set HARBOR_LOCAL_PORT for it"))
+    return out
+
+
+def _ports(settings: Settings) -> list[Check]:
+    out: list[Check] = []
     if settings.local_port and settings.tls_cert:
         out.append(_port_check(settings.local_port))
     out.append(_port_check(settings.port, https=bool(settings.tls_cert)))

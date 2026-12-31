@@ -1,19 +1,16 @@
-<!-- The Admin tab: users, roles, library access, audit log, series, lanes and settings. Mounted into
+<!-- The Admin tab: users, roles, library access, audit log, series, lanes, settings and status. Mounted into
      #adminApp in harbor/ui/admin.html. An input shows the state; when the server refuses a change, put the input
      back by hand (Svelte only writes it when the state changes). Write a leading space as {" "}. -->
 <script>
   import { untrack } from "svelte";
   import { admin as adm } from "./admin.svelte.js";
-  import { api, fmt, say, store } from "./core.js";
+  import { api, fmt, say } from "./core.js";
   import PageHead from "./PageHead.svelte";
   import { refresh } from "./poll.js";
   import { rateText } from "./settingrows.js";
   import Settings from "./Settings.svelte";
+  import Status from "./Status.svelte";
 
-  const SECTIONS = [
-    ["users", "Users"], ["roles", "Roles and permissions"], ["libs", "Library access"], ["video", "Video guests"], ["audit", "Audit log"],
-    ["series", "Series"], ["lanes", "Download lanes"], ["settings", "Settings"],
-  ];
   const msg = {}; // each section's message line, written with say()
 
   const can = p => adm.perms === null || adm.perms.includes(p);
@@ -24,15 +21,13 @@
   const libs = $derived(st?.admin_libraries ?? null);
   const videoFolders = $derived(st?.admin_video_folders ?? null); // with Video on and roles.manage
   const others = $derived(roles.filter(r => !r.locked));
-  const offered = $derived(SECTIONS.filter(([k]) => (k === "libs" ? !!libs : k === "video" ? !!videoFolders : adm.allowed[k])));
+  const offered = $derived(adm.offered);
   const tab = $derived(offered.some(([k]) => k === adm.tab) ? adm.tab : offered[0]?.[0] ?? "");
   const editable = $derived(can("roles.manage"));
   const me = u => st?.account && u.name === st.account.name;
 
   function showSection(k) {
-    if (k === tab) return;
-    adm.tab = k;
-    store.set("adminTab", k);
+    if (k !== tab) adm.choose(k);
   }
   // The audit log and the series load when their section is shown, and again each time the tab opens.
   $effect(() => {
@@ -412,6 +407,10 @@
 <section class="panel" hidden={tab !== "settings"}>
   <div class="bar-head"><strong>Settings</strong><span class="note">Change what you like, then save it all with Save changes. A setting given in .env (or the environment) is locked: remove it there to manage it here. Some apply at once; the others are used after harbor restarts. Start-up, security and path settings, and the API key, stay in .env.</span></div>
   <Settings />
+</section>
+
+<section class="panel" hidden={tab !== "status"}>
+  {#if adm.allowed.status}<Status shown={tab === "status"} />{/if}
 </section>
 
 <section class="panel" hidden={tab !== "series"}>

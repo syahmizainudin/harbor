@@ -28,6 +28,8 @@ from pathlib import Path
 
 UI = Path(__file__).parent / "ui"
 APP = "app.js"  # written by ``npm run build`` in web/
+ICONS = ("192", "512", "maskable")  # ui/icon-<name>.png, the installed app's, drawn by assets/icons.py
+HULL = "#12305a"  # --hull in shell.html: the installed app's title bar and start screen
 
 # Sidebar order; ``web/src/nav.js`` has the groups. Every part is always in the page;
 # ``applyAccess`` hides the tabs a user can't use.
@@ -81,3 +83,29 @@ def build(ui: Path = UI, parts: tuple[str, ...] = PARTS) -> bytes:
         return "".join(p.get(m.group(1), "") for p in loaded)
 
     return _SLOT.sub(fill, shell).encode()
+
+
+def manifest(version: str) -> dict:
+    """What a browser needs to install harbor as an app. ``version`` is in the icons' addresses, so an
+    installed app takes a new logo after an update."""
+    icons = [
+        {
+            "src": f"/api/harbor/icon?name={name}&v={version}",
+            "sizes": "192x192" if name == "192" else "512x512",
+            "type": "image/png",
+            "purpose": "maskable" if name == "maskable" else "any",
+        }
+        for name in ICONS
+    ]
+    return {
+        "id": "/",
+        "name": "Harbor",
+        "short_name": "Harbor",
+        "description": "Your library, videos, games, downloads and conversions.",
+        "start_url": "/",
+        "scope": "/",
+        "display": "standalone",
+        "background_color": HULL,
+        "theme_color": HULL,
+        "icons": icons,
+    }

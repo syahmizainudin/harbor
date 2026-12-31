@@ -5,8 +5,10 @@ import { admin as adm } from "./admin.svelte.js";
 import { convert as cv } from "./convert.svelte.js";
 import { $, store, visit } from "./core.js";
 import { download as dl } from "./download.svelte.js";
+import { search } from "./dialogs.js";
 import { home } from "./home.svelte.js";
 import { groupStarts } from "./nav.js";
+import { isSearchKey } from "./searchrows.js";
 import { can, shell } from "./shell.svelte.js";
 
 // Reloading keeps the open tab; a new visit starts on Home.
@@ -14,12 +16,43 @@ const startTab = visit.get("tab"); // a third-party module's tab is only known a
 
 const FRAMES = { library: "libFrame", games: "gamesFrame", video: "videoFrame" }; // each frames the page at /<tab>
 
+// While a book is open, the reader has the whole window. Search can leave it for another tab and come back.
+// The reader then keeps its size, out of sight: with none (hidden), an EPUB's page would scroll to its end
+// and save that as your place.
+let reading = false;
+function setReading(open, tab = shell.tab) {
+  const here = tab === "library", away = open && !here;
+  reading = open;
+  document.body.classList.toggle("reading", open && here);
+  $("pane-library").classList.toggle("away", away);
+  $("pane-library").hidden = !here && !away;
+}
+// The reader calls focus() when a book, and then its chapter, has loaded, also when you left before that or
+// opened a dialog over it. What you type would then turn the pages of a book you can't see, so its focus()
+// does nothing until the library is in front again.
+const inFront = () => shell.tab === "library" && !document.querySelector("dialog[open]");
+const quieted = new WeakSet(); // a page loaded later is another document
+function quiet(frame) {
+  const page = frame.contentDocument, win = page?.defaultView; // null for a page of another site
+  if (!win || quieted.has(page)) return;
+  quieted.add(page);
+  for (const it of [win, win.HTMLElement.prototype]) {
+    const focus = it.focus;
+    it.focus = function (...how) { if (inFront()) focus.apply(this, how); };
+  }
+  page.addEventListener("load", e => { if (e.target.tagName === "IFRAME") quiet(e.target); }, true); // a chapter, before the reader's own load handler
+}
+
 export function showTab(name) {
+  quiet($("libFrame"));
   for (const t of document.querySelectorAll(".tab")) {
     const on = t.dataset.tab === name;
     t.setAttribute("aria-selected", on);
-    $("pane-" + t.dataset.tab).hidden = !on;
+    if (t.dataset.tab !== "library") $("pane-" + t.dataset.tab).hidden = !on;
   }
+  setReading(reading, name);
+  const full = document.fullscreenElement; // a video or a book left by Search
+  if (full && !$("pane-" + name)?.contains(full)) document.exitFullscreen().catch(() => {});
   // The library loads the first time its tab opens, not with every harbor page view.
   if (FRAMES[name] && !$(FRAMES[name]).src) $(FRAMES[name]).src = "/" + name;
   const frame = $("pane-" + name)?.querySelector("iframe[data-src]"); // a third-party module's tab
@@ -28,6 +61,7 @@ export function showTab(name) {
   shell.tab = name;
   home.active = name === "home";
   visit.set("tab", name);
+  if (reading && name === "library") $("libFrame").focus(); // the reader's keys work at once
 }
 
 // Opens a framed tab at an address of its page ("#series/3"), or as it was left without one.
@@ -35,8 +69,15 @@ export function openAt(name, hash) {
   if (hash) {
     const frame = $(FRAMES[name]);
     // Until the page is there (never opened, still loading, or signed out), it is loaded at the address.
-    if (frame.contentWindow?.location.pathname === "/" + name) frame.contentWindow.location.hash = hash;
-    else frame.src = "/" + name + hash;
+    if (frame.contentWindow?.location.pathname === "/" + name) {
+      frame.contentWindow.location.hash = hash;
+      // The library's page changes what is under an open book, not the book itself; loaded again, it saves
+      // the place and shows the address. It opens another book by itself.
+      if (name === "library" && reading && !hash.startsWith("#book/")) {
+        setReading(false);
+        frame.contentWindow.location.reload();
+      }
+    } else frame.src = "/" + name + hash;
   }
   showTab(name);
 }
@@ -85,6 +126,7 @@ export const mayOpen = tab => TAB_NEEDS[tab]();
 export function applyAccess() {
   for (const [tab, ok] of Object.entries(TAB_NEEDS)) $("tab-" + tab).hidden = !ok();
   $("addLinks").hidden = !mayOpen("download");
+  $("searchBtn").hidden = false;
   listTabs();
   const current = currentTab();
   if (!current || !TAB_NEEDS[current]()) {
@@ -107,6 +149,7 @@ export function applyAccess() {
     audit: can("users.manage") && perms !== null,
     lanes: on().download && can("download.lanes") && perms !== null,
     settings: can("settings.manage") && perms !== null,
+    status: can("settings.manage") && perms !== null,
   });
   adm.wake();
 }
@@ -155,6 +198,7 @@ export function startTabs(onTabClick) {
   for (const t of document.querySelectorAll(".tab")) t.onclick = () => openTab(t.dataset.tab);
   clicked = onTabClick;
   $("addLinks").onclick = addLinks;
+  $("searchBtn").onclick = () => search.open();
   showTab(TAB_NEEDS[startTab] ? startTab : "home");
   if (startTab === "admin") $("tab-admin").hidden = false;
   $("collapse").onclick = () => setNarrow(!document.body.classList.contains("narrow"));
@@ -162,6 +206,19 @@ export function startTabs(onTabClick) {
   // The library's reader says when a book opens or closes; the sidebar steps aside while it's open.
   window.addEventListener("message", e => {
     if (e.origin !== location.origin || e.source !== $("libFrame").contentWindow) return;
-    if (e.data?.type === "shelf-reader") document.body.classList.toggle("reading", !!e.data.open);
+    quiet($("libFrame"));
+    if (e.data?.type === "shelf-reader") setReading(!!e.data.open);
   });
+  // A book can open before the library's page has loaded in full, so a key pressed here does this too.
+  $("libFrame").addEventListener("load", e => quiet(e.target));
+  document.addEventListener("keydown", () => quiet($("libFrame")), true);
+  // A dialog closed over an open book: the reader's keys work again.
+  document.addEventListener("close", () => {
+    if (reading && shell.tab === "library" && !document.querySelector("dialog[open]")) $("libFrame").focus();
+  }, true);
+  // Keys pressed inside a framed tab go to its page, so each page it loads is listened to as well.
+  for (const id of Object.values(FRAMES))
+    $(id).addEventListener("load", e => e.target.contentWindow.addEventListener("keydown", k => {
+      if (isSearchKey(k)) { k.preventDefault(); search.open(); }
+    }));
 }

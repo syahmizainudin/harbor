@@ -1,6 +1,6 @@
 # Plan: a Status section in Admin, and a disk space guard
 
-Status: planned 2026-12-31, from the planned-features list ("Status in Admin" and "Disk space guard", both marked Plan it). Nothing is built. The questions at the end are open.
+Status: planned 2026-12-31, from the planned-features list ("Status in Admin" and "Disk space guard", both marked Plan it). Phase 1 (the Status section) is built. The guard is not, and questions 3 and 4 are open.
 
 ## What was asked
 
@@ -19,7 +19,7 @@ They are one plan because both need the same thing first: the free space of ever
 
 One small function in harbor, `space.py`: for a list of folders, the drive each is on (`os.stat().st_dev`), and that drive's total and free bytes (`shutil.disk_usage`). Folders on one drive are grouped, so a drive is listed once with the folders that use it.
 
-The folders: the default download folder, each library, video and games folder, watch folders, the data folder (`~/.local/share/harbor/`), the video cache and the default backup folder. A folder that doesn't exist is listed as missing, not skipped.
+The folders: the default download folder, each library, video and games folder, watch folders, the data folder (`~/.local/share/harbor/`), the library's covers, the video cache and the default backup folder. A folder of yours that doesn't exist is listed as missing, not skipped; harbor's own are listed once they exist.
 
 ## Part 2: the Status section
 
@@ -28,14 +28,15 @@ A new section in Admin, **Status**, for `settings.manage` (it shows server paths
 | Block | What it shows | From |
 |---|---|---|
 | Checks | Each doctor line with its level: ok, warning, problem | `maint.doctor`, minus the port check, which only makes sense while harbor is stopped |
-| Drives | One row per drive: free, total, a bar, and the folders on it. Red under the guard's limit | Part 1 |
+| Drives | One row per drive: free, total, a bar, and the folders on it. Red under the guard's limit, once there is one (part 3) | Part 1 |
 | Backups | When the newest backup in the default folder was made, and how many are kept | The folder's `YYYYmmdd-HHMMSS` names |
-| Versions | Harbor and each tool: running version, pinned version | `maint._pins` and each tool's `__version__` |
+| Versions | Harbor and each tool: running version, with a note when it isn't the pinned one, or when another is installed since the start | `maint._pins` and each tool's `__version__` |
 
 - **Asked for when the section opens** and on a **Check again** button: `GET /api/admin/status`. It is never part of `/api/state`, because doctor opens every database and that is too much for a one-second poll.
 - **Read-only.** Doctor opens databases with `mode=ro` and changes nothing; the section has no button that changes anything.
+- **Folder paths** of Library, Video and Games go only to people who manage that library, because their own pages show them to nobody else. Others see the drive and how many folders.
 - **No secrets.** Doctor's text already never holds a key (`AGENTS.md`); a test reads the answer for the `.env` key and the TMDB token.
-- Doctor reads the settings harbor is running with (`core.settings`), not a fresh read of `.env`, so the page shows the running state. A note says so when `.env` changed after start.
+- Doctor reads the settings harbor is running with (`LiveSettings.in_use`), not a fresh read of `.env`, so the page shows the running state. For the same reason it uses the pins and third-party modules harbor started with: loading a module again would reset its settings. A note says so when `.env` changed after start.
 
 ## Part 3: the guard
 
@@ -55,7 +56,7 @@ One setting, `HARBOR_MIN_FREE` (such as `5G`; empty or 0 is off), also on the Se
 
 ## Phases
 
-1. **Status, in harbor only:** `space.py`, `AdminAPI` `status`, `Status.svelte` with its rows worked out in `statusrows.js` and tested in `web/test/`. A case in `tests/test_permissions.py` (no `settings.manage`: 403; guest: 401).
+1. **Status, in harbor only:** `space.py`, `AdminAPI` `status`, `Status.svelte` with its rows worked out in `statusrows.js` and tested in `web/test/`. Tests in `tests/test_status.py` (no `settings.manage`: 403; guest: 401). **Built.**
 2. **The guard in dl-queue**, released, then harbor: the setting, the state key, the notes on the page, the pin.
 3. **The guard in cbz-webp**, released, then harbor. `BaseQueue` is shared by copy, so if the hold goes there, both tools change together (`SharedCodeInStepTests`).
 
@@ -63,7 +64,7 @@ Phase 1 is useful by itself and touches no tool. Phases 2 and 3 can swap.
 
 ## Questions
 
-1. **Who sees Status?** Recommended: `settings.manage`. Alternative: a new `status.read` permission, so someone can see it without being able to change settings.
-2. **Scheduled doctor?** Recommended: no, only when the section opens. Alternative: run it once a day and put problems under Needs you.
+1. **Who sees Status?** Assumed for phase 1, not yet confirmed: `settings.manage`. Alternative: a new `status.read` permission, so someone can see it without being able to change settings.
+2. **Scheduled doctor?** Assumed for phase 1, not yet confirmed: no, only when the section opens. Alternative: run it once a day and put problems under Needs you.
 3. **The default limit.** Recommended: off, as every new behaviour here starts. Alternative: on at 2 GB, since a full drive hurts more than a held download.
 4. **Home.** Recommended: a low drive shows under Needs you for people with `settings.manage` only. Alternative: everyone whose job is held sees why (the row's note already tells them).

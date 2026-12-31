@@ -40,7 +40,7 @@ def json_answer(status: int, obj) -> tuple[int, dict, bytes]:
 # video-shelf's own guest answer), so turning a page or pausing never sends them to sign in.
 # Favourites, watched marks, editing and everything else need an account.
 GUEST_PERMS = frozenset({"library.read", "video.watch"})
-GUEST_PAGES = frozenset({"/", "/library", "/video", "/api/state"})
+GUEST_PAGES = frozenset({"/", "/library", "/video", "/api/state", "/api/harbor/manifest", "/api/harbor/icon"})
 LIBRARY_PREFIX = "/api/library/"
 VIDEO_PREFIX = "/api/video/"
 # By name: anything video-shelf adds later stays signed-in only until it is listed here.

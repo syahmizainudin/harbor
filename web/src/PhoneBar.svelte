@@ -2,7 +2,7 @@
      account) or Sign in. It takes the sidebar's place below 720px (harbor/ui/shell.html); which tab goes
      where is nav.js. The icons are the sidebar buttons' own, copied by tabs.js, never polled data. -->
 <script>
-  import { account, signIn } from "./dialogs.js";
+  import { account, search, signIn } from "./dialogs.js";
   import { phoneBar } from "./nav.js";
   import { shell } from "./shell.svelte.js";
   import { openTab } from "./tabs.js";
@@ -13,6 +13,7 @@
   const inMore = $derived(nav.rest.some(t => t.name === shell.tab));
 
   function go(name) { dlg.close(); openTab(name); }
+  function find() { dlg.close(); search.open(); }
   function person() { dlg.close(); (shell.account ? account : signIn).open(); }
   // Turned to a width with the sidebar, the sheet has no place to show, and an open one would block the page.
   matchMedia("(max-width: 720px)").addEventListener("change", e => { if (!e.matches) dlg.close(); });
@@ -41,6 +42,7 @@
       <button aria-current={t.name === shell.tab ? "page" : undefined} onclick={() => go(t.name)}>
         {@html t.icon}<span class="txt">{t.label}</span><span class="badge">{shell.counts[t.name] || ""}</span></button>
     {/each}
+    <button onclick={find}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5L21 21"/></svg><span class="txt">Search</span></button>
     {#if shell.accountsOn}
       <button class="person" onclick={person}>{@render who()}<span class="txt">{shell.account ? `Your account (${shell.account.name})` : "Sign in"}</span></button>
     {/if}

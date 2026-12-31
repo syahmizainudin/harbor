@@ -3,3 +3,4 @@
 export const signIn = { open(_why) {} };
 export const picker = { open(_target, _start) {} };
 export const account = { open() {} };
+export const search = { open() {} };

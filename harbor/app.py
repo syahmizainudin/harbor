@@ -10,6 +10,7 @@ All the queue, file and server logic lives in the tools. Harbor's features are m
 
 from __future__ import annotations
 
+import json
 from collections.abc import Callable
 from typing import ClassVar
 from http.server import ThreadingHTTPServer
@@ -320,7 +321,8 @@ USER_PAGE_PREFS = (
 
 
 class HarborAPI:
-    """Page defaults from settings, at /api/harbor/ (state only; no actions)."""
+    """Page defaults from settings, at /api/harbor/, and what installs harbor as an app: the manifest
+    and its icons, for guests too (browsers ask for a manifest without cookies). No actions."""
 
     def __init__(
         self,
@@ -358,6 +360,15 @@ class HarborAPI:
         if self.tabs:
             out["tabs"] = self.tabs
         return {"harbor": out}
+
+    def get(self, action: str, query: dict) -> tuple[int, dict, bytes]:
+        if action == "manifest":
+            body = json.dumps(page.manifest(__version__)).encode()
+            return 200, {"Content-Type": "application/manifest+json"}, body
+        if action == "icon" and query.get("name") in page.ICONS:
+            body = (page.UI / f"icon-{query['name']}.png").read_bytes()
+            return 200, {"Content-Type": "image/png", "Cache-Control": "public, max-age=604800"}, body
+        return 404, {"Content-Type": "application/json"}, b'{"error": "not found"}'
 
     def post(self, action: str, body: dict) -> tuple[int, dict]:
         return 404, {"error": "not found"}
@@ -632,6 +643,8 @@ def _account_apis(core, opened: list) -> dict:
     from .accounts import AccountAPI, permissions
     from .admin import AdminAPI
     from .livesettings import LiveSettings
+    from .module import builtin
+    from .status import Status
 
     settings, accounts = core.settings, core.accounts
     appliers = {
@@ -642,10 +655,17 @@ def _account_apis(core, opened: list) -> dict:
     }
     live = LiveSettings(settings, accounts, core.history, [m for m, _ in opened], appliers)
     parts = [m.admin(core, st) for m, st in opened if m.admin]
+    ours = builtin()
+    status = Status(live.in_use, tuple(m for m in core.modules if m not in ours))
     return {
         "/api/account/": AccountAPI(accounts, core.site_keys),
         "/api/admin/": AdminAPI(
-            accounts, live, parts, permissions(core.modules), tailscale=settings.tailscale_signin
+            accounts,
+            live,
+            parts,
+            permissions(core.modules),
+            tailscale=settings.tailscale_signin,
+            status=status,
         ),
     }
 

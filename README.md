@@ -13,6 +13,8 @@ Harbor puts five tools on one local web page. Its tabs:
 - **Downloads** ([dl-queue](https://github.com/syahmizainudin/dl-queue)) downloads files from direct URLs, optionally with an API key, and magnets through your own Real-Debrid account when that is on: see [Real-Debrid](#real-debrid).
 - **Convert** ([cbz-webp](https://github.com/syahmizainudin/cbz-webp)) recompresses the images inside `.zip` and `.cbz` archives to WebP and saves them as `.cbz`.
 
+**Search** (Ctrl+K, or `/`) looks through Library, Video and Games at once, for what you may already see, and opens harbor's own pages. Pressing `g` and then a letter jumps to a tab; the box lists the letters.
+
 Downloaded archives can go straight into the Convert queue. A converted file that lands in a library folder joins the library right away. So a list of URLs becomes compressed `.cbz` books, ready to read.
 
 ## Install
@@ -62,7 +64,7 @@ harbor user add YOUR-NAME --admin     # asks for a password (8 or more character
   | `download.lanes` | The Admin tab's Download lanes section: add, change and remove lanes, choose who can use each, and pause or resume one lane |
   | `users.manage` | The Admin tab's Users section |
   | `roles.manage` | The Admin tab's roles and permissions matrix |
-  | `settings.manage` | The Admin tab's Settings section: change server settings not locked in `.env` |
+  | `settings.manage` | The Admin tab's Settings section: change server settings not locked in `.env`. And its Status section: checks, drives, backups and versions |
   | `games.play` | The Games tab: see the games, play, keep your own saves (Member has it) |
   | `games.manage` | The Games tab's Folders: add, remove and rescan game folders, unpack game zips, and Download → Add to Games |
   | `debrid.use` | Fetch links through your own Real-Debrid account on the Downloads tab (needs `download` too; only Admin has it at first) |
@@ -71,7 +73,7 @@ harbor user add YOUR-NAME --admin     # asks for a password (8 or more character
 
   The folder browser needs `convert`, `download` or `library.manage`. Someone who manages users or roles but isn't an admin can only hand out permissions they have themselves, so they can't make anyone (or themselves) an admin.
 - **Your defaults:** the Convert and Downloads fields (quality, effort, deleting originals, download folder, how the API key is sent, converting downloads) are saved with your account as you change them, so they follow you to any browser and the Chrome extension uses them. **Account → Go back to harbor's defaults** returns to the `.env` values. The text reader's size, width and colours are saved with your account too. The API key itself is never saved per user.
-- **Admin tab:** a list of sections at the side (a menu on a phone): Users (add, change role, reset password, disable, remove), Roles and permissions (the roles × permissions matrix), Library access, Video guests (with Video on), Audit log, Series (rename and edit the shared details of any series), Download lanes and Settings. You see only the sections you may use, and the page remembers the one you had open.
+- **Admin tab:** a list of sections at the side (a menu on a phone): Users (add, change role, reset password, disable, remove), Roles and permissions (the roles × permissions matrix), Library access, Video guests (with Video on), Audit log, Series (rename and edit the shared details of any series), Download lanes, Settings and Status. You see only the sections you may use, and the page remembers the one you had open.
 - **Libraries and who sees them:** in the Library tab, **Folders → Libraries…** splits the library into named libraries (Manga, Novels…), each with one or more folders. They show as tabs under the filters, next to **All**. By default everyone who can read the library sees every library, signed-out visitors included. In **Admin → Library access**, untick **Every role** to pick the roles that see a library, and untick **Guests** to hide it from signed-out visitors. Admin always sees everything. Hidden books don't appear anywhere: not in lists, search, counts or Continue reading, and opening one by its address answers "not found". Someone who manages roles but isn't an admin can only change libraries they can see, and only for roles within their own permissions.
 - **What's stored:** passwords as salted scrypt hashes, and only hashes of session ids and tokens, in `HARBOR_ACCOUNTS_DB` (`~/.local/share/harbor/harbor.db`, readable only by you).
 - **What it protects:** harbor still listens only on `127.0.0.1`. Accounts keep people who share this computer's browser apart. They don't protect against someone who can read your files in WSL.
@@ -149,6 +151,8 @@ harbor doctor                  # checks settings, dependencies, databases, libra
 `harbor backup` is safe while harbor runs: it copies each database with SQLite's backup API, and leaves the originals alone. It keeps the newest `--keep` (7) backups in that folder and deletes older ones, and only its own timestamped folders. To restore, stop harbor (`pm2 stop harbor`), copy the files from a backup folder back to where they were, and start it again.
 
 `harbor doctor` changes nothing. It opens the databases read-only, so it never upgrades them, and exits with 1 if it finds a problem. Warnings, such as a `.env` other users can read, don't count as problems. Both commands take `--env-file`.
+
+**Admin → Status** (with accounts, for `settings.manage`) shows the same checks for the harbor that is running, except the port, with the free space on each drive harbor uses, the newest backup in the default folder (not ones made with `--to`), and the versions. Library, Video and Games folders are named only to those who manage them. After you change `.env` or update a tool, it says that harbor needs a restart.
 
 ### Keep it running in the background
 
@@ -305,6 +309,12 @@ Then an admin opens **Admin → Users → Tailscale login** and enters the login
 - **Only Tailscale Serve may pass requests to harbor** while this is on. Another reverse proxy could pass on a made-up login. Harbor must stay on `HARBOR_HOST=127.0.0.1`, and refuses to start otherwise. Programs running on this computer can claim any login.
 - **Never use Tailscale Funnel**, which puts harbor on the public internet. Harbor signs nobody in through it, but signed-out visitors could still read your library.
 - Games need one more address: see the next section.
+
+### Install it as an app
+
+On Android, open harbor's HTTPS address in Chrome, then choose **Add to Home screen** and **Install** in Chrome's menu. Harbor gets its own icon and opens without the address bar. The phone must trust harbor's certificate, so use a Tailscale name or a certificate authority the phone already trusts. On a computer, Chrome offers **Install** in the address bar, also at `http://localhost:8765`.
+
+The app is the same page: harbor must be running and reachable, and nothing works offline. Not yet tried on a real phone.
 
 ### Playing games from other devices
 

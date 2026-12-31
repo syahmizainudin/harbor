@@ -5,6 +5,7 @@
 <script>
   import { untrack } from "svelte";
   import { api, $ as el } from "./core.js";
+  import { search } from "./dialogs.js";
   import { home } from "./home.svelte.js";
   import { ago, CONTINUE, finishedJobs, finishedKey, liveFailures, NEED, newCards, NEW, playingCards, readingCards, RUNNING, watchingCards } from "./homerows.js";
   import PageHead from "./PageHead.svelte";
@@ -83,7 +84,8 @@
   }
 </script>
 
-<PageHead title="Home" note="What to continue, what’s new and what’s running.">{#if mayOpen("download")}<button class="primary phone-only" onclick={addLinks}>Add links</button>{/if}</PageHead>
+<PageHead title="Home" note="What to continue, what’s new and what’s running."><div class="phone-only"><div class="actions"><button onclick={() => search.open()}>Search</button>
+  {#if mayOpen("download")}<button class="primary" onclick={addLinks}>Add links</button>{/if}</div></div></PageHead>
 
 <svelte:document onvisibilitychange={() => { if (!document.hidden && ready) load(); }} />
 

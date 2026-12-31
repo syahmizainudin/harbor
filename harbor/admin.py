@@ -12,7 +12,8 @@ Modules add their own actions (``module.AdminPart``): library access (Library, `
 and download lanes (Download, ``download.lanes``). Their permission is checked here, and they keep
 the same no-escalation rule through ``within``.
 
-Server settings (``settings.manage``): the Settings tab, through ``livesettings.LiveSettings``.
+Server settings (``settings.manage``): the Settings tab, through ``livesettings.LiveSettings``,
+and the Status section, through ``status.Status``.
 """
 
 from __future__ import annotations
@@ -28,12 +29,16 @@ USERS, ROLES, SETTINGS = "users.manage", "roles.manage", "settings.manage"
 
 
 class AdminAPI:
-    def __init__(self, accounts: Accounts, live=None, parts=(), permissions=None, tailscale=False):
+    def __init__(
+        self, accounts: Accounts, live=None, parts=(), permissions=None, tailscale=False, status=None
+    ):
         """``live``: ``livesettings.LiveSettings``, for the Settings tab. ``parts``: the loaded
         modules' ``AdminPart``s. ``permissions``: the ones shown, the core's and the loaded modules'
         (``accounts.permissions(modules)``; all when not given). A role keeps the others it has: a
         module that is off never loses its permissions through a role edit. ``tailscale``: people can
-        sign in through Tailscale, so the page shows each account's linked login."""
+        sign in through Tailscale, so the page shows each account's linked login. ``status``:
+        ``status.Status``, for the Status section."""
+        self.status = status
         self.tailscale = tailscale
         self.accounts = accounts
         self.live = live
@@ -89,6 +94,10 @@ class AdminAPI:
                     int(query.get("limit", 100)), int(query.get("offset", 0)), query.get("action", "")
                 ),
             )
+        if action == "status" and self.status is not None:
+            if SETTINGS not in me["perms"]:
+                return out(403, DENIED)
+            return out(200, self.status.report(me["perms"]))
         return out(404, {"error": "not found"})
 
     def post(self, action: str, body: dict):

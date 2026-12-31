@@ -15,6 +15,8 @@ at start-up too, so it keeps the quality and effort harbor started with until a 
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 from .config import VARS, ConfigError, Settings
 
 # Rows the core owns, and the order of the groups on the page. Each module adds its own rows
@@ -114,6 +116,11 @@ class LiveSettings:
         self.appliers = appliers or {}
         # What the running harbor started with, for "applies after restart" settings.
         self.running = {name: getattr(settings, name) for name in self.editable}
+
+    def in_use(self) -> Settings:
+        """The settings the running harbor uses: a changed "restart" one is still its old value."""
+        restart = {n: self.running[n] for n, (_, _, applies) in self.editable.items() if applies == "restart"}
+        return replace(self.settings, **restart)
 
     def rows(self) -> list[dict]:
         saved = self.accounts.saved_settings()
